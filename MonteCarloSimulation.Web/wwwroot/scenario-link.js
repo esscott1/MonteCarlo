@@ -1,11 +1,14 @@
 // A Scenario runner link (Share scenario): the inputs of a run, as /api/run takes them, packed into the page's hash -
-// index.html#s=1.<base64url> - so the link holds every number and nothing is stored. The values only, no field names,
-// joined by ~ in version 1's fixed order (FIELDS); the annuity's own values follow only when it's included. A version's
-// order never changes: a new input means a new version beside this one, which old links still decode with.
+// index.html#s=2.<base64url> - so the link holds every number and nothing is stored. The values only, no field names,
+// joined by ~ in a version's fixed order. A version's order never changes: a new input means a new version beside it,
+// which old links still decode with. Version 2 (written now): FIELDS, then the money-arriving rows (a count, then each
+// row's ARRIVAL_FIELDS) and the annuities (a count, then each one's ANNUITY_FIELDS). Version 1 (read only): one
+// inheritance among its fields and an annuity whose values follow when it's included; it opens as one row of each.
 // Also which paid features a link's inputs use (mirroring FreeTier.LockedInputs/LockedAnnuity and SplitAccounts), so
 // app.js can send a visitor without them to the access page first. No page text here; app.js says what happened.
 window.ScenarioLink = (function () {
-    const VERSION = '1';
+    const VERSION = '2';
+    const MAX_ROWS = 3;
 
     // [request field, how it's written]: num as is, monthly the annual amount ÷ 12 (as the page shows it), pct a fraction
     // as a percent, date yyyymmdd, bool 0/1, and the enums by their first letter. cola is the COLA's rate, from when
@@ -16,18 +19,27 @@ window.ScenarioLink = (function () {
         ['initialTaxableBalance', 'num'], ['initialRothBasis', 'num'], ['initialRothUnrealizedGain', 'num'],
         ['initialBrokerageBasis', 'num'], ['initialBrokerageUnrealizedGain', 'num'], ['enableRothConversions', 'bool'],
         ['socialSecurityMonthlyAmount', 'num'], ['socialSecurityStartDate', 'date'],
-        ['newMoney', 'num'], ['yearNewMoney', 'num'], ['annualStandardDeduction', 'num'],
+        ['annualStandardDeduction', 'num'],
         ['stockAllocation', 'pct'], ['bondAllocation', 'pct'], ['cashAllocation', 'pct'],
         ['stockReturn', 'pct'], ['stockStdDev', 'pct'], ['bondReturn', 'pct'], ['bondStdDev', 'pct'],
         ['cashReturn', 'pct'], ['cashStdDev', 'pct'], ['stockBondCorrelation', 'num'],
-        ['includeAnnuity', 'bool'],
     ];
-    const ANNUITY_FIELDS = [
-        ['annuityMonthlyAmount', 'num'], ['annuityInvestment', 'num'], ['annuityType', { spia: 's', dia: 'd' }],
-        ['annuityStartDate', 'date?'], ['annuityTaxDeferred', 'bool'], ['annuityCola', 'bool'], ['annuityColaRate', 'cola'],
+    const ARRIVAL_FIELDS = [['amount', 'num'], ['years', 'num'], ['kind', { afterTax: 'a', taxDeferred: 't' }]];
+    // Version 1's annuity, and version 2's after it: what pays for it (already owned, a balance or a money-arriving row)
+    // and, for a balance, its purchase date
+    const V1_ANNUITY_FIELDS = [
+        ['monthlyAmount', 'num'], ['investment', 'num'], ['type', { spia: 's', dia: 'd' }],
+        ['startDate', 'date?'], ['taxDeferred', 'bool'], ['cola', 'bool'], ['colaRate', 'cola'],
     ];
-    // What a request without an annuity sends for its fields (app.js's annuityRequest reads them from the form anyway)
-    const NO_ANNUITY = { annuityMonthlyAmount: 0, annuityInvestment: 0, annuityType: 'spia', annuityStartDate: null, annuityTaxDeferred: false, annuityCola: false };
+    const PAID_WITH = { owned: 'o', taxDeferred: 't', brokerage: 'b', roth: 'r', arrival1: '1', arrival2: '2', arrival3: '3' };
+    const BALANCE_SOURCES = ['taxDeferred', 'brokerage', 'roth'];
+    const ANNUITY_FIELDS = [...V1_ANNUITY_FIELDS, ['paidWith', PAID_WITH], ['purchaseDate', 'date?']];
+
+    // Version 1's order: FIELDS with the one inheritance after the Social Security start date and the annuity flag last,
+    // then, when it's flagged, the annuity's values (V1_ANNUITY_FIELDS)
+    const V1_FIELDS = [
+        ...FIELDS.slice(0, 14), ['newMoney', 'num'], ['yearNewMoney', 'num'], ...FIELDS.slice(14), ['includeAnnuity', 'bool'],
+    ];
 
     const NUMBER = /^-?\d+(\.\d+)?(e[+-]?\d+)?$/i;
     const DATE = /^(\d{4})(\d{2})(\d{2})$/;
@@ -49,6 +61,7 @@ window.ScenarioLink = (function () {
 
     // The value, or undefined when the text isn't one
     function read(text, how) {
+        if (text === undefined) return undefined;
         if (typeof how === 'object') return Object.keys(how).find((key) => how[key] === text);
         if (how === 'bool') return text === '1' ? true : text === '0' ? false : undefined;
         if (how === 'date?' && text === '') return null;
@@ -58,6 +71,7 @@ window.ScenarioLink = (function () {
             const date = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
             return date.getUTCMonth() === +m[2] - 1 && date.getUTCDate() === +m[3] ? `${m[1]}-${m[2]}-${m[3]}` : undefined;
         }
+        if (how === 'cola') return NUMBER.test(text) ? null : undefined;
         if (!NUMBER.test(text)) return undefined;
         const n = Number(text);
         if (!Number.isFinite(n)) return undefined;
@@ -69,39 +83,94 @@ window.ScenarioLink = (function () {
 
     // The hash (without #) for a request as the page sends it to /api/run
     function encode(request) {
-        const fields = request.includeAnnuity ? [...FIELDS, ...ANNUITY_FIELDS] : FIELDS;
-        const values = fields.map(([name, how]) => write(how === 'date?' && request.annuityType !== 'dia' ? null : request[name], how));
+        const arrivals = (request.moneyArrivals ?? []).slice(0, MAX_ROWS);
+        const annuities = (request.annuities ?? []).slice(0, MAX_ROWS);
+        const values = [
+            ...FIELDS.map(([name, how]) => write(request[name], how)),
+            String(arrivals.length),
+            ...arrivals.flatMap((arrival) => ARRIVAL_FIELDS.map(([name, how]) => write(name === 'kind' ? arrival.kind ?? 'afterTax' : arrival[name], how))),
+            String(annuities.length),
+            // A SPIA leaves out the start date it doesn't use, and only a balance's purchase has a purchase date
+            ...annuities.flatMap((annuity) => ANNUITY_FIELDS.map(([name, how]) => write(annuityValue(annuity, name), how))),
+        ];
         return `s=${VERSION}.${toBase64Url(values.join('~'))}`;
+    }
+
+    function annuityValue(annuity, name) {
+        const paidWith = PAID_WITH[annuity.paidWith] ? annuity.paidWith : 'owned';
+        switch (name) {
+            case 'startDate': return annuity.type === 'dia' ? annuity.startDate : null;
+            case 'paidWith': return paidWith;
+            case 'purchaseDate': return BALANCE_SOURCES.includes(paidWith) ? annuity.purchaseDate : null;
+            default: return annuity[name];
+        }
+    }
+
+    // Reads fields from values starting at at into target, or returns false when one isn't a value (cola is checked, not kept)
+    function readInto(target, fields, values, at) {
+        for (let i = 0; i < fields.length; i++) {
+            const value = read(values[at + i], fields[i][1]);
+            if (value === undefined) return false;
+            if (fields[i][1] !== 'cola') target[fields[i][0]] = value;
+        }
+        return true;
+    }
+
+    // A count of rows: 0 to 3, nothing else
+    const count = (text) => (/^[0-3]$/.test(text ?? '') ? Number(text) : undefined);
+
+    function decodeV2(values) {
+        const request = {};
+        if (!readInto(request, FIELDS, values, 0)) return null;
+        let at = FIELDS.length;
+        const rows = (fields) => {
+            const n = count(values[at++]);
+            if (n === undefined) return null;
+            const list = [];
+            for (let i = 0; i < n; i++, at += fields.length) {
+                const row = {};
+                if (!readInto(row, fields, values, at)) return null;
+                list.push(row);
+            }
+            return list;
+        };
+        request.moneyArrivals = rows(ARRIVAL_FIELDS);
+        if (!request.moneyArrivals) return null;
+        request.annuities = rows(ANNUITY_FIELDS);
+        if (!request.annuities || at !== values.length) return null;
+        if (request.annuities.some((annuity) => annuity.type === 'dia' && !annuity.startDate)) return null;
+        return request;
+    }
+
+    // Version 1: its one inheritance and its annuity, if included, as one row each
+    function decodeV1(values) {
+        const withAnnuity = values.length === V1_FIELDS.length + V1_ANNUITY_FIELDS.length;
+        if (values.length !== V1_FIELDS.length && !withAnnuity) return null;
+        const flat = {};
+        if (!readInto(flat, V1_FIELDS, values, 0)) return null;
+        if (flat.includeAnnuity !== withAnnuity) return null;
+        // Its annuity is one already owned
+        const annuity = { paidWith: 'owned', purchaseDate: null };
+        if (withAnnuity && !readInto(annuity, V1_ANNUITY_FIELDS, values, V1_FIELDS.length)) return null;
+        if (withAnnuity && annuity.type === 'dia' && !annuity.startDate) return null;
+        const { newMoney, yearNewMoney, includeAnnuity, ...request } = flat;
+        request.moneyArrivals = newMoney !== 0 ? [{ amount: newMoney, years: yearNewMoney, kind: 'afterTax' }] : [];
+        request.annuities = withAnnuity ? [annuity] : [];
+        return request;
     }
 
     // The request a hash holds (with or without its #), or null when it isn't a link of a version this page reads. A link
     // is taken whole or not at all.
     function decode(hash) {
         const m = /^#?s=(\d+)\.([A-Za-z0-9_-]+)$/.exec(hash || '');
-        if (!m || m[1] !== VERSION) return null;
+        if (!m || (m[1] !== '1' && m[1] !== VERSION)) return null;
         let values;
         try {
             values = fromBase64Url(m[2]).split('~');
         } catch {
             return null;
         }
-        const withAnnuity = values.length === FIELDS.length + ANNUITY_FIELDS.length;
-        if (values.length !== FIELDS.length && !withAnnuity) return null;
-        const fields = withAnnuity ? [...FIELDS, ...ANNUITY_FIELDS] : FIELDS;
-        const request = {};
-        for (let i = 0; i < fields.length; i++) {
-            if (fields[i][1] === 'cola') {
-                if (!NUMBER.test(values[i])) return null;
-                continue;
-            }
-            const value = read(values[i], fields[i][1]);
-            if (value === undefined) return null;
-            request[fields[i][0]] = value;
-        }
-        if (request.includeAnnuity !== withAnnuity) return null;
-        if (!withAnnuity) Object.assign(request, NO_ANNUITY);
-        else if (request.annuityType === 'dia' && !request.annuityStartDate) return null;
-        return request;
+        return m[1] === '1' ? decodeV1(values) : decodeV2(values);
     }
 
     // The paid features a request's inputs use: those the server refuses for Free (FreeTier.LockedInputs/LockedAnnuity),
@@ -110,13 +179,15 @@ window.ScenarioLink = (function () {
     // returns, std. devs and correlation as the API takes them), shares (/api/me's freeDefaults, or null) }.
     function featuresNeeded(request, defaults) {
         const needed = [];
+        const arrivals = request.moneyArrivals ?? [];
+        const annuities = request.annuities ?? [];
         if (request.enableRothConversions) needed.push('roth-conversions');
-        if (request.newMoney !== 0) needed.push('inheritance');
+        if (arrivals.some((arrival) => arrival.amount !== 0)) needed.push('inheritance');
         const deduction = defaults.standardDeduction[request.filingStatus === 'married' ? 'married' : 'single'];
         if (Math.abs(request.annualStandardDeduction - deduction) > 0.005) needed.push('standard-deduction');
         if (Object.keys(defaults.assetMix).some((name) => Math.abs(request[name] - defaults.assetMix[name]) > 1e-9)) needed.push('custom-returns');
-        if (request.includeAnnuity) needed.push('annuity');
-        if (request.includeAnnuity && request.annuityCola) needed.push('annuity-cola');
+        if (annuities.length > 0) needed.push('annuity');
+        if (annuities.some((annuity) => annuity.cola)) needed.push('annuity-cola');
         const shares = defaults.shares;
         if (shares) {
             const roth = request.initialRothBasis + request.initialRothUnrealizedGain;

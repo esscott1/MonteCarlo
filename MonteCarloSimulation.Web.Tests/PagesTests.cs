@@ -106,7 +106,7 @@ namespace MonteCarloSimulation.Web.Tests
                 name => Assert.Contains($@"name=""{name}""", Panel("panel-assets")));
             Assert.All(new[] { "initialTaxableBalance", "enableRothConversions", "initialRothBasis", "initialRothUnrealizedGain", "initialBrokerageBasis", "initialBrokerageUnrealizedGain" },
                 name => Assert.Contains($@"name=""{name}""", Panel("panel-money")));
-            Assert.All(new[] { "socialSecurityAt62", "socialSecurityAt67", "socialSecurityAt70", "annualStandardDeduction", "newMoney", "yearNewMoney" },
+            Assert.All(new[] { "socialSecurityAt62", "socialSecurityAt67", "socialSecurityAt70", "annualStandardDeduction", "arrivalAmount0", "arrivalYears0", "arrivalKind0" },
                 name => Assert.Contains($@"name=""{name}""", Panel("panel-income")));
 
             // The Annuity tab only shows what the Optimizer decided: nothing to enter (every field read-only or disabled)
@@ -197,10 +197,12 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.All(new[] { "retirementDate", "birthdate", "years", "iterations" }, name => Assert.Contains($@"name=""{name}""", Panel("panel-demographics")));
             Assert.All(new[] { "initialTaxableBalance", "initialRothBasis", "initialRothUnrealizedGain", "initialBrokerageBasis", "initialBrokerageUnrealizedGain", "enableRothConversions" },
                 name => Assert.Contains($@"name=""{name}""", Panel("panel-money")));
-            Assert.All(new[] { "socialSecurityMonthlyAmount", "socialSecurityStartDate", "annualStandardDeduction", "newMoney", "yearNewMoney" },
+            Assert.All(new[] { "socialSecurityMonthlyAmount", "socialSecurityStartDate", "annualStandardDeduction", "arrivalAmount0", "arrivalYears0", "arrivalKind0" },
                 name => Assert.Contains($@"name=""{name}""", Panel("panel-income")));
-            Assert.All(new[] { "includeAnnuity", "annuityMonthlyAmount", "annuityInvestment", "annuityType", "annuityStartDate", "annuityTaxDeferred", "annuityCola", "annuitySex" },
+            // The annuity rows' fields are in their template (app.js numbers each row's names); Add annuity adds one
+            Assert.All(new[] { "annuityMonthlyAmount", "annuityInvestment", "annuityPaidWith", "annuityPurchaseDate", "annuityType", "annuityStartDate", "annuityTaxDeferred", "annuityCola", "annuitySex" },
                 name => Assert.Contains($@"name=""{name}""", Panel("panel-annuity")));
+            Assert.Contains(@"id=""annuity-add""", Panel("panel-annuity"));
 
             // Asset Classes: each class's allocation (60/30/10), return and std. dev. (8/19, 4.5/4, 3.5/1),
             // and the stock-bond correlation (0.1)
@@ -355,10 +357,15 @@ namespace MonteCarloSimulation.Web.Tests
             })
                 Assert.Matches($@"name=""{name}""[^>]*value=""{Regex.Escape(value)}""[^>]*data-requires=""custom-returns""", html);
             Assert.Matches(@"name=""enableRothConversions""[^>]*data-requires=""roth-conversions"" data-free-value=""false""", html);
-            Assert.Matches(@"name=""newMoney""[^>]*data-requires=""inheritance"" data-free-value=""0""", html);
+            // The first money-arriving row: $1,000,000 after-tax in year 10, a Free visitor's held at $0 after-tax; Add hides
+            Assert.Matches(@"name=""arrivalAmount0""[^>]*value=""1,000,000""[^>]*data-requires=""inheritance"" data-free-value=""0""", html);
+            Assert.Matches(@"name=""arrivalYears0""[^>]*value=""10""[^>]*data-requires=""inheritance""", html);
+            Assert.Matches(@"name=""arrivalKind0""[^>]*data-requires=""inheritance"" data-free-value=""afterTax""", html);
+            Assert.Matches(@"class=""secondary-button arrival-add"" data-requires=""inheritance"" data-locked=""hide""", html);
             if (path == "/index.html")
             {
-                Assert.Matches(@"name=""includeAnnuity""[^>]*data-requires=""annuity"" data-free-value=""false""", html);
+                // A Free visitor can't add an annuity: Add annuity is locked (paywall.js disables a locked button)
+                Assert.Matches(@"id=""annuity-add"" data-requires=""annuity""", html);
                 Assert.Matches(@"name=""annuityCola""[^>]*data-requires=""annuity-cola"" data-free-value=""false""", html);
             }
             // Both pages: the annuitant's gender (Pro) locks at Male
@@ -459,8 +466,8 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Contains(@"data-i18n=""form.taxDeferred""", panel[..panel.IndexOf(@"data-i18n=""form.roth""", StringComparison.Ordinal)]);
         }
 
-        // Other Income: Social Security spans the first column's two rows, so Inheritance and then the Taxes box, holding
-        // only the standard deduction, stack in the second
+        // Other Income: Social Security spans the first column's two rows, so Money arriving (one row to start) and then
+        // the Taxes box, holding only the standard deduction, stack in the second
         [Theory]
         [InlineData("/index.html")]
         [InlineData("/optimal.html")]
@@ -470,8 +477,10 @@ namespace MonteCarloSimulation.Web.Tests
             string panel = Regex.Match(html, @"id=""panel-income""(.*?)(?=<div class=""tab-panel)", RegexOptions.Singleline).Groups[1].Value;
             var boxes = Regex.Matches(panel, @"<fieldset class=""([^""]+)"">(.*?)</fieldset>", RegexOptions.Singleline);
 
-            Assert.Equal(new[] { "subgroup span-two-rows", "subgroup", "subgroup" }, boxes.Select(m => m.Groups[1].Value));
-            Assert.Contains(@"name=""newMoney""", boxes[1].Groups[2].Value);
+            Assert.Equal(new[] { "subgroup span-two-rows", "subgroup money-arriving", "subgroup" }, boxes.Select(m => m.Groups[1].Value));
+            Assert.Equal(new[] { "arrivalAmount0", "arrivalYears0", "arrivalKind0" },
+                Regex.Matches(boxes[1].Groups[2].Value, @"name=""(\w+)""").Select(m => m.Groups[1].Value));
+            Assert.Single(Regex.Matches(boxes[1].Groups[2].Value, @"class=""arrival-row"""));
             Assert.Contains(@"<legend data-i18n=""form.taxesLegend"">Taxes</legend>", boxes[2].Groups[2].Value);
             Assert.Equal(new[] { "annualStandardDeduction" }, Regex.Matches(boxes[2].Groups[2].Value, @"name=""(\w+)""").Select(m => m.Groups[1].Value));
         }
@@ -514,33 +523,52 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Matches(@"<h2 id=""recommendation-title""[^>]*>.*?<span class=""paid-badge"" data-feature=""optimizer-full"" hidden></span></h2>", optimal);
             Assert.Matches(@"<legend><span data-i18n=""optimal.markets"">[^<]*</span> <span class=""paid-badge"" data-feature=""optimizer-full"" hidden></span></legend>", optimal);
             Assert.Contains("data-feature=\"tax-detail\"", await GetAsync("/app.js"));
-            // The annuity's badge beside "Include an annuity", the COLA's beside its checkbox and its one rate in small print
-            Assert.Matches(@"name=""includeAnnuity""[^>]*>\s*<span data-i18n=""runner.annuity.include"">[^<]*</span><sup class=""footnote"">.*?</sup>\s*<span class=""paid-badge"" data-feature=""annuity"" hidden></span>", runner);
+            // The annuity's badge beside "Annuities you already own", the COLA's beside its checkbox and its one rate in small print
+            Assert.Matches(@"<p class=""annuity-owned span-all""><span data-i18n=""runner.annuity.owned"">[^<]*</span><sup class=""footnote"">.*?</sup> <span class=""paid-badge"" data-feature=""annuity"" hidden></span></p>", runner);
             Assert.Matches(@"name=""annuityCola""[^>]*>\s*<span data-i18n=""runner.annuity.cola"">[^<]*</span>\s*<small class=""cola-rate"" data-i18n=""runner.annuity.colaRateNote"">2% a year</small>\s*<span class=""paid-badge"" data-feature=""annuity-cola"" hidden></span>", runner);
             Assert.Matches(@"<legend><span data-i18n=""runner.annuity.gender"">[^<]*</span> <span class=""paid-badge"" data-feature=""annuity-gender"" hidden></span></legend>", runner);
         }
 
-        // The Annuity tab: Include (off), then the payment ($2,600) and investment ($400,000), SPIA or DIA (SPIA chosen;
-        // the DIA's date hidden until chosen, its minimum set by app.js), tax-deferred, and the COLA (its one rate, 2%).
-        // Its fields sit in a fieldset that stays disabled until Include is ticked; the * and 1-3 are footnotes like the year
-        // tables': a superscript link whose tooltip holds the note.
+        // The Annuity tab: no annuity to start with, and Add annuity (up to three, app.js). Each row comes from a template:
+        // the payment ($2,600) and investment ($400,000), SPIA or DIA (SPIA chosen; the DIA's date hidden until chosen, its
+        // minimum set by app.js), tax-deferred, and the COLA (its one rate, 2%), headed "Annuity 1" with a Remove link.
+        // The * and 1-3 are footnotes like the year tables': a superscript link whose tooltip holds the note.
         [Fact]
         public async Task ScenarioRunner_AnnuityTab_HasItsDefaultsAndNotes()
         {
             string html = await GetAsync("/index.html");
             string panel = Regex.Match(html, @"id=""panel-annuity""(.*?)(?=<section class=""graph-tile)", RegexOptions.Singleline).Groups[1].Value;
+            string row = Regex.Match(panel, @"<template id=""annuity-row-template"">(.*?)</template>", RegexOptions.Singleline).Groups[1].Value;
 
-            Assert.Matches(@"<input type=""checkbox"" name=""includeAnnuity""(?![^>]*checked)", panel);
-            Assert.Contains(@"<fieldset class=""annuity-details"" id=""annuity-details"" disabled>", panel);
-            Assert.Matches(@"name=""annuityMonthlyAmount""[^>]*value=""2,600""", panel);
-            Assert.Matches(@"name=""annuityInvestment""[^>]*value=""400,000""", panel);
-            Assert.Contains(@"name=""annuityType"" value=""spia"" checked", panel);
-            Assert.Matches(@"name=""annuityType"" value=""dia""(?![^>]*checked)", panel);
-            Assert.Contains(@"<label id=""annuity-start"" hidden>", panel);
-            Assert.Matches(@"<input type=""date"" name=""annuityStartDate""[^>]*disabled", panel);
+            Assert.Contains(@"<div class=""annuity-rows span-all"" id=""annuity-rows""></div>", panel);
+            Assert.Contains(@"<button type=""button"" class=""secondary-button annuity-add"" id=""annuity-add"" data-requires=""annuity"" data-i18n=""runner.annuity.add"">Add annuity</button>", panel);
+            Assert.DoesNotContain("includeAnnuity", panel);
+            Assert.Contains(@"<fieldset class=""annuity-row field-grid span-all"">", row);
+            Assert.Contains(@"<span class=""annuity-row-title""></span> <button type=""button"" class=""link-button annuity-remove""", row);
+            Assert.Matches(@"name=""annuityMonthlyAmount""[^>]*value=""2,600""", row);
+            Assert.Matches(@"name=""annuityInvestment""[^>]*value=""400,000""", row);
+            Assert.Contains(@"name=""annuityType"" value=""spia"" checked", row);
+            Assert.Matches(@"name=""annuityType"" value=""dia""(?![^>]*checked)", row);
+            Assert.Contains(@"<label class=""annuity-start"" hidden>", row);
+            Assert.Matches(@"<input type=""date"" name=""annuityStartDate""[^>]*disabled", row);
+            Assert.Matches(@"name=""annuityCola""[^>]*data-requires=""annuity-cola"" data-free-value=""false""", row);
             // No rate to choose: the app has one COLA
             Assert.DoesNotContain("annuityColaRate", panel);
-            Assert.DoesNotContain("<select", panel);
+            Assert.Single(Regex.Matches(panel, "<select"));
+
+            // Paid with: already owned by default, or a planned purchase with a balance (app.js adds a money-arriving
+            // row's option for each row there is). A balance's purchase date is hidden and disabled until chosen; the
+            // tax treatment of a planned one is shown, disabled, beside the owned one's box. All of it is Plus.
+            Assert.Matches(@"<select name=""annuityPaidWith"" data-requires=""annuity""", row);
+            Assert.Equal(new[] { "owned", "taxDeferred", "brokerage", "roth" },
+                Regex.Matches(row, @"<option value=""(\w+)""").Select(m => m.Groups[1].Value));
+            Assert.Contains(@"<option value=""owned"" selected", row);
+            Assert.Contains(@"<label class=""annuity-purchase"" hidden>", row);
+            Assert.Matches(@"<input type=""date"" name=""annuityPurchaseDate""[^>]*required disabled data-requires=""annuity""", row);
+            Assert.Contains(@"<p class=""annuity-arrival-date subgroup-hint"" hidden></p>", row);
+            Assert.Contains(@"<label class=""checkbox-label annuity-tax-owned"">", row);
+            Assert.Contains(@"<label class=""checkbox-label annuity-tax-planned"" hidden>", row);
+            Assert.Contains(@"<input type=""checkbox"" class=""annuity-tax-source"" disabled>", row);
             foreach (var marker in new[] { "*", "1", "2", "3" })
                 Assert.Matches($@"<sup class=""footnote""><a href=""#"" class=""footnote-ref"" aria-label=""[^""]+"" data-i18n-aria-label=""runner.annuity.note\w+Aria"">{Regex.Escape(marker)}</a><span class=""footnote-tip"" role=""tooltip"" data-i18n=""runner.annuity.note\w+"">", panel);
             Assert.DoesNotContain("form-notes", panel);
@@ -550,8 +578,9 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Contains(@"<fieldset class=""subgroup"" id=""annuity-gender"" hidden>", panel);
             Assert.Contains(@"name=""annuitySex"" value=""male"" checked", panel);
             Assert.Matches(@"name=""annuitySex"" value=""female""(?![^>]*checked)", panel);
-            Assert.Contains(@"<div class=""annuity-rate span-all"" id=""annuity-rate"" aria-live=""polite"" hidden>", panel);
-            Assert.Contains(@"id=""annuity-rate-use""", panel);
+            // Each row has its own suggested-rate block
+            Assert.Contains(@"<div class=""annuity-rate span-all"" aria-live=""polite"" hidden>", row);
+            Assert.Contains(@"class=""secondary-button annuity-rate-use""", row);
         }
 
         [Fact]

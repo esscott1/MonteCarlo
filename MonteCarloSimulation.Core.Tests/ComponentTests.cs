@@ -504,9 +504,20 @@ namespace MonteCarloSimulation.Core.Tests
                 Mean = 0.07, StdDev = 0.12, SocialSecurityStartDate = new DateOnly(2035, 5, 1), SocialSecurityMonthlyAmount = 2_500,
                 AnnualStandardDeduction = 16_000, EnableRothConversions = true, ConversionTaxFunding = rule,
                 WithdrawalStrategy = WithdrawalStrategy.TaxOptimized, ScenarioDescription = "tax sources",
-                Annuity = annuity
-                    ? new Annuity { MonthlyPayment = 2_600, FirstPayment = new DateOnly(2029, 6, 10), Basis = 400_000, AnnualIncrease = 0.03 }
-                    : null
+                // Two annuities: a non-qualified DIA with a COLA and a qualified SPIA
+                Annuities = annuity
+                    ?
+                    [
+                        new Annuity { MonthlyPayment = 2_600, FirstPayment = new DateOnly(2029, 6, 10), Basis = 400_000, AnnualIncrease = 0.03 },
+                        new Annuity { MonthlyPayment = 900, FirstPayment = new DateOnly(2027, 3, 1), Basis = 0 },
+                        // Bought in 2031 with Brokerage: its gains are capital gains, never part of the ordinary sum
+                        new Annuity
+                        {
+                            MonthlyPayment = 700, FirstPayment = new DateOnly(2031, 5, 1), Basis = 120_000,
+                            Purchase = new PlannedPurchase(new DateOnly(2031, 5, 1), PurchaseSource.Brokerage, 120_000)
+                        }
+                    ]
+                    : []
             };
             var timeline = RetirementTimeline.Build(parameters);
             var strategy = WithdrawalStrategies.For(parameters.WithdrawalStrategy);

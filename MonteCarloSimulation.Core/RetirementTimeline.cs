@@ -3,8 +3,12 @@ namespace MonteCarloSimulation.Core
     // One model year: the part of a calendar year that falls inside the retirement window. The first year starts
     // on the retirement date and the last ends on its anniversary, so both are partial unless retirement starts
     // on January 1. Every dollar amount for the year is derived from here. RmdDivisor is the year's required minimum
-    // distribution divisor (RequiredMinimumDistributions), null before RMDs start. The annuity's payments, gross
-    // income and taxable part (Annuity) don't depend on markets either, so they're laid out here too (0 without one).
+    // distribution divisor (RequiredMinimumDistributions), null before RMDs start. The annuities' income and taxable
+    // part don't depend on markets either, so they're laid out here too, summed over every annuity (0 without one):
+    // AnnuityPayments is the most payments any one of them makes, and AnnuityIncomeEach each one's income, in the
+    // parameters' order (for the year table). So is the money arriving at the end of the year, summed by account
+    // (MoneyArrival). The engine reads these fields; it never walks the lists itself. Planned is null unless an annuity is
+    // bought during the plan (PlannedPurchase): then it holds what the run needs for those purchases this year.
     internal sealed record RetirementYear(
         int Index,
         int CalendarYear,
@@ -20,12 +24,31 @@ namespace MonteCarloSimulation.Core
         int MedicareMonths,
         int MedicarePeople,
         double? RmdDivisor,
-        TaxYear TaxYear)
+        TaxYear TaxYear,
+        AmountList AnnuityIncomeEach,
+        double ArrivalAfterTax,
+        double ArrivalTaxDeferred,
+        PlannedYear? Planned)
     {
         // The 59.5 early-withdrawal gate, judged at the start of the year: turning 59.5 mid-year unlocks
         // Tax Deferred and Roth gains from the following year.
         public bool AgeEligible => AgeAtStart >= 59.5;
     }
+
+    // One annuity's payments in a year, its gross income and the part that's ordinary income.
+    internal readonly record struct PlannedAnnuityYear(int Payments, double Income, double Taxable);
+
+    // A balance-funded purchase dated in this model year: the annuity it buys, where the price comes from, the price, and
+    // FractionAfter, the part of the calendar year from the purchase date to the model year's end. Taking
+    // price * (1 + rate * FractionAfter) after the year's growth leaves the balance the price leaving on its date would.
+    internal readonly record struct ScheduledPurchase(int AnnuityIndex, PurchaseSource Source, double Price, double FractionAfter);
+
+    // A year's part of the planned purchases (RetirementYear.Planned), laid out once per timeline:
+    // - Income: per annuity, a balance-funded annuity's full-price payments this year (default for every other annuity);
+    //   a run scales them by the share it bought. AnnuityIncome/AnnuityTaxable/AnnuityIncomeEach leave them out.
+    // - Purchases: the balance-funded purchases dated this model year, in the annuities' order (usually none).
+    // - ArrivalPurchasedEach: per annuity, the price a money-arriving purchase took from this year's arriving money.
+    internal sealed record PlannedYear(PlannedAnnuityYear[] Income, ScheduledPurchase[] Purchases, AmountList ArrivalPurchasedEach);
 
     // Lays the retirement window - RetirementDate to Years later - onto calendar (tax) years. Deterministic: the
     // same parameters always give the same timeline, independent of today's date.
@@ -46,6 +69,14 @@ namespace MonteCarloSimulation.Core
             var end = retirement.AddYears(parameters.Years);
             var years = new List<RetirementYear>();
             var tables = FederalTaxBrackets.For(parameters.FilingStatus);
+            var annuities = parameters.Annuities;
+            bool anyPlanned = false, anyFromBalance = false;
+            foreach (var annuity in annuities)
+            {
+                if (annuity.Purchase is not { } purchase) continue;
+                anyPlanned = true;
+                anyFromBalance |= purchase.FromBalance;
+            }
 
             for (int calendarYear = retirement.Year; ; calendarYear++)
             {
@@ -59,16 +90,75 @@ namespace MonteCarloSimulation.Core
                 double inflationFactor = InflationFactor(calendarYear, retirement.Year);
                 double ageAtStart = (start.DayNumber - parameters.Birthdate.DayNumber) / 365.25;
                 int payments = SocialSecurityPayments(parameters.SocialSecurityStartDate, start, stop);
-                var (annuityPayments, annuityIncome, annuityTaxable) = AnnuityYearIncome(parameters.Annuity, calendarYear, start, stop);
+                int annuityPayments = 0;
+                double annuityIncome = 0, annuityTaxable = 0;
+                var annuityIncomeEach = new double[annuities.Count];
+                var plannedIncome = anyFromBalance ? new PlannedAnnuityYear[annuities.Count] : [];
+                for (int i = 0; i < annuityIncomeEach.Length; i++)
+                {
+                    var (eachPayments, eachIncome, eachTaxable) = AnnuityYearIncome(annuities[i], calendarYear, start, stop);
+                    // A balance-funded annuity pays only the share a run buys, so the run adds it
+                    if (annuities[i].Purchase is { FromBalance: true })
+                    {
+                        plannedIncome[i] = new PlannedAnnuityYear(eachPayments, eachIncome, eachTaxable);
+                        continue;
+                    }
+                    annuityPayments = Math.Max(annuityPayments, eachPayments);
+                    annuityIncome += eachIncome;
+                    annuityTaxable += eachTaxable;
+                    annuityIncomeEach[i] = eachIncome;
+                }
+                double arrivalAfterTax = 0, arrivalTaxDeferred = 0;
+                var arrivalPurchasedEach = anyPlanned ? new double[annuities.Count] : [];
+                for (int a = 0; a < parameters.MoneyArrivals.Count; a++)
+                {
+                    var arrival = parameters.MoneyArrivals[a];
+                    if (arrival.Year != years.Count) continue;
+                    // A purchase paid with this money takes its price as the money arrives
+                    double amount = arrival.Amount - (anyPlanned ? PurchasedFrom(annuities, a, arrivalPurchasedEach) : 0);
+                    if (arrival.Kind == MoneyKind.TaxDeferred) arrivalTaxDeferred += amount;
+                    else arrivalAfterTax += amount;
+                }
                 int medicareMonths = MedicareMonths(parameters.Birthdate, start, stop);
                 double? rmdDivisor = RequiredMinimumDistributions.DivisorFor(parameters.Birthdate, calendarYear);
                 var taxYear = TaxYear.For(tables, parameters.AnnualStandardDeduction * inflationFactor, inflationFactor);
 
                 years.Add(new RetirementYear(years.Count, calendarYear, start, stop, fraction, inflationFactor, ageAtStart, payments,
-                    annuityPayments, annuityIncome, annuityTaxable, medicareMonths, tables.MedicarePeople, rmdDivisor, taxYear));
+                    annuityPayments, annuityIncome, annuityTaxable, medicareMonths, tables.MedicarePeople, rmdDivisor, taxYear,
+                    annuityIncomeEach.Length == 0 ? AmountList.Empty : new AmountList(annuityIncomeEach), arrivalAfterTax, arrivalTaxDeferred,
+                    anyPlanned
+                        ? new PlannedYear(plannedIncome, ScheduledIn(annuities, start, stop, nextYearStart.DayNumber - yearStart.DayNumber),
+                            new AmountList(arrivalPurchasedEach))
+                        : null));
             }
 
             return years;
+        }
+
+        // What purchases paid with money-arriving row `arrivalIndex` take from it, noting each one's price in `purchasedEach`.
+        private static double PurchasedFrom(IReadOnlyList<Annuity> annuities, int arrivalIndex, double[] purchasedEach)
+        {
+            double taken = 0;
+            for (int i = 0; i < annuities.Count; i++)
+            {
+                if (annuities[i].Purchase is not { Source: PurchaseSource.MoneyArriving } purchase || purchase.ArrivalIndex != arrivalIndex) continue;
+                purchasedEach[i] += purchase.Price;
+                taken += purchase.Price;
+            }
+            return taken;
+        }
+
+        // The balance-funded purchases dated in [from, to), in the annuities' order.
+        private static ScheduledPurchase[] ScheduledIn(IReadOnlyList<Annuity> annuities, DateOnly from, DateOnly to, int daysInYear)
+        {
+            List<ScheduledPurchase>? scheduled = null;
+            for (int i = 0; i < annuities.Count; i++)
+            {
+                if (annuities[i].Purchase is not { FromBalance: true } purchase || purchase.Date < from || purchase.Date >= to) continue;
+                double fractionAfter = (double)(to.DayNumber - purchase.Date.DayNumber) / daysInYear;
+                (scheduled ??= []).Add(new ScheduledPurchase(i, purchase.Source, purchase.Price, fractionAfter));
+            }
+            return scheduled is null ? [] : [.. scheduled];
         }
 
         // Cumulative inflation from BaseYear to `calendarYear`.

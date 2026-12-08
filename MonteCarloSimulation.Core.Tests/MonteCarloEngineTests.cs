@@ -22,8 +22,7 @@ namespace MonteCarloSimulation.Core.Tests
                 InitialBrokerageUnrealizedGain = 100_000,
                 Mean = 0.07,
                 StdDev = 0, // every run gets exactly Mean as its return every year - fully deterministic
-                NewMoney = 0,
-                YearNewMoney = 0,
+                MoneyArrivals = [new MoneyArrival(0, 0)],
                 AnnualStandardDeduction = 0,
                 WithdrawalStrategy = WithdrawalStrategy.ProRata, // written under the old Pro-rata default
                 ScenarioDescription = "Deterministic 7% return, small withdrawal"
@@ -52,8 +51,7 @@ namespace MonteCarloSimulation.Core.Tests
                 InitialBrokerageUnrealizedGain = 60_000,
                 Mean = 0,
                 StdDev = 0, // every run gets exactly 0% return every year - fully deterministic
-                NewMoney = 0,
-                YearNewMoney = 0,
+                MoneyArrivals = [new MoneyArrival(0, 0)],
                 AnnualStandardDeduction = 0,
                 WithdrawalStrategy = WithdrawalStrategy.ProRata, // written under the old Pro-rata default
                 ScenarioDescription = "Deterministic 0% return, withdrawal far exceeds balance"
@@ -81,8 +79,7 @@ namespace MonteCarloSimulation.Core.Tests
                 InitialBrokerageUnrealizedGain = 140_000,
                 Mean = 0.0807,
                 StdDev = 0.1915, // "Last 95 years of S&P" preset volatility
-                NewMoney = 0,
-                YearNewMoney = 0,
+                MoneyArrivals = [new MoneyArrival(0, 0)],
                 AnnualStandardDeduction = 0,
                 WithdrawalStrategy = WithdrawalStrategy.ProRata, // written under the old Pro-rata default
                 ScenarioDescription = "Volatile scenario calibrated to land near 80% survival"
@@ -111,8 +108,7 @@ namespace MonteCarloSimulation.Core.Tests
                 InitialBrokerageUnrealizedGain = 140_000,
                 Mean = 0.0807,
                 StdDev = 0.1915, // "Last 95 years of S&P" preset volatility
-                NewMoney = 0,
-                YearNewMoney = 0,
+                MoneyArrivals = [new MoneyArrival(0, 0)],
                 AnnualStandardDeduction = 0,
                 WithdrawalStrategy = WithdrawalStrategy.ProRata, // written under the old Pro-rata default
                 ScenarioDescription = "Volatile scenario calibrated to land near 20% survival"
@@ -141,8 +137,7 @@ namespace MonteCarloSimulation.Core.Tests
                 InitialBrokerageUnrealizedGain = 0,
                 Mean = 0,
                 StdDev = 0,
-                NewMoney = 0,
-                YearNewMoney = 0,
+                MoneyArrivals = [new MoneyArrival(0, 0)],
                 AnnualStandardDeduction = 0,
                 WithdrawalStrategy = WithdrawalStrategy.ProRata, // written under the old Pro-rata default
                 ScenarioDescription = "All-basis brokerage withdrawal"
@@ -172,8 +167,7 @@ namespace MonteCarloSimulation.Core.Tests
                 InitialBrokerageUnrealizedGain = 5_000_000,
                 Mean = 0,
                 StdDev = 0,
-                NewMoney = 0,
-                YearNewMoney = 0,
+                MoneyArrivals = [new MoneyArrival(0, 0)],
                 AnnualStandardDeduction = 0,
                 WithdrawalStrategy = WithdrawalStrategy.ProRata, // written under the old Pro-rata default
                 ScenarioDescription = "All-gain brokerage withdrawal"
@@ -201,8 +195,7 @@ namespace MonteCarloSimulation.Core.Tests
                 InitialBrokerageUnrealizedGain = gain,
                 Mean = 0,
                 StdDev = 0,
-                NewMoney = 0,
-                YearNewMoney = 0,
+                MoneyArrivals = [new MoneyArrival(0, 0)],
                 AnnualStandardDeduction = 0,
                 WithdrawalStrategy = WithdrawalStrategy.ProRata, // written under the old Pro-rata default
                 ScenarioDescription = "Basis-vs-gain contrast"
@@ -235,8 +228,7 @@ namespace MonteCarloSimulation.Core.Tests
                 InitialBrokerageUnrealizedGain = 0,
                 Mean = 0,
                 StdDev = 0,
-                NewMoney = 500_000,
-                YearNewMoney = 0,
+                MoneyArrivals = [new MoneyArrival(500_000, 0)],
                 AnnualStandardDeduction = 0,
                 WithdrawalStrategy = WithdrawalStrategy.ProRata, // written under the old Pro-rata default
                 ScenarioDescription = "NewMoney arrives as pure brokerage cash"
@@ -267,8 +259,7 @@ namespace MonteCarloSimulation.Core.Tests
                 InitialBrokerageUnrealizedGain = 100_000,
                 Mean = 0.05,
                 StdDev = 0,
-                NewMoney = 0,
-                YearNewMoney = 0,
+                MoneyArrivals = [new MoneyArrival(0, 0)],
                 AnnualStandardDeduction = 0,
                 WithdrawalStrategy = WithdrawalStrategy.ProRata, // written under the old Pro-rata default
                 ScenarioDescription = "Age 40, withdrawal within Brokerage capacity"
@@ -297,8 +288,7 @@ namespace MonteCarloSimulation.Core.Tests
                 InitialBrokerageUnrealizedGain = 100_000,
                 Mean = 0.05,
                 StdDev = 0,
-                NewMoney = 0,
-                YearNewMoney = 0,
+                MoneyArrivals = [new MoneyArrival(0, 0)],
                 AnnualStandardDeduction = 0,
                 WithdrawalStrategy = WithdrawalStrategy.ProRata, // written under the old Pro-rata default
                 ScenarioDescription = "Age 40, Roth mostly gain"
@@ -327,8 +317,7 @@ namespace MonteCarloSimulation.Core.Tests
                 InitialBrokerageUnrealizedGain = 5_000,
                 Mean = 0,
                 StdDev = 0,
-                NewMoney = 0,
-                YearNewMoney = 0,
+                MoneyArrivals = [new MoneyArrival(0, 0)],
                 AnnualStandardDeduction = 0,
                 WithdrawalStrategy = WithdrawalStrategy.ProRata, // written under the old Pro-rata default
                 ScenarioDescription = "Age 40, huge locked Taxable balance, tiny accessible funds"
@@ -356,8 +345,7 @@ namespace MonteCarloSimulation.Core.Tests
                 InitialBrokerageUnrealizedGain = 100_000,
                 Mean = 0.05,
                 StdDev = 0,
-                NewMoney = 0,
-                YearNewMoney = 0,
+                MoneyArrivals = [new MoneyArrival(0, 0)],
                 AnnualStandardDeduction = 0,
                 WithdrawalStrategy = WithdrawalStrategy.ProRata, // written under the old Pro-rata default
                 ScenarioDescription = "Crosses age 59.5 mid-run"
@@ -386,8 +374,7 @@ namespace MonteCarloSimulation.Core.Tests
             InitialBrokerageUnrealizedGain = 100_000,
             Mean = 0,
             StdDev = 0,
-            NewMoney = 0,
-            YearNewMoney = 0,
+            MoneyArrivals = [new MoneyArrival(0, 0)],
             AnnualStandardDeduction = 0,
             EnableRothConversions = enable,
             RothConversionTarget = RothConversionTarget.Bracket12, // written for the 12% line
@@ -548,8 +535,7 @@ namespace MonteCarloSimulation.Core.Tests
             InitialBrokerageUnrealizedGain = 0,
             Mean = 0,
             StdDev = 0,
-            NewMoney = 0,
-            YearNewMoney = 0,
+            MoneyArrivals = [new MoneyArrival(0, 0)],
             AnnualStandardDeduction = 0,
             WithdrawalStrategy = WithdrawalStrategy.TaxOptimized,
             ScenarioDescription = "Tax-optimized withdrawal order"
@@ -712,8 +698,7 @@ namespace MonteCarloSimulation.Core.Tests
             InitialBrokerageUnrealizedGain = 0,
             Mean = 0,
             StdDev = 0,
-            NewMoney = 0,
-            YearNewMoney = 0,
+            MoneyArrivals = [new MoneyArrival(0, 0)],
             SocialSecurityStartDate = Retire,
             SocialSecurityMonthlyAmount = 2_500, // 12 payments in a full year = 30,000
             AnnualStandardDeduction = 16_000,

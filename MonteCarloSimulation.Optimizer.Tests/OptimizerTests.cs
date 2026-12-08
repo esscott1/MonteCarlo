@@ -326,10 +326,11 @@ namespace MonteCarloSimulation.Optimizer.Tests
 
             Assert.Equal(500_000, bought.InitialTaxableBalance);
             Assert.Equal(900_000, template.InitialTaxableBalance); // the template itself is untouched
-            Assert.Equal(2_448, bought.Annuity!.MonthlyPayment);
-            Assert.Equal(template.RetirementDate, bought.Annuity.FirstPayment); // from the Retire On date, like the runner's SPIA
-            Assert.Equal(0, bought.Annuity.Basis); // qualified: every payment is ordinary income
-            Assert.Equal(0, bought.Annuity.AnnualIncrease);
+            var annuity = Assert.Single(bought.Annuities);
+            Assert.Equal(2_448, annuity.MonthlyPayment);
+            Assert.Equal(template.RetirementDate, annuity.FirstPayment); // from the Retire On date, like the runner's SPIA
+            Assert.Equal(0, annuity.Basis); // qualified: every payment is ordinary income
+            Assert.Equal(0, annuity.AnnualIncrease);
             Assert.Equal(template.InitialBrokerageBasis, bought.InitialBrokerageBasis);
             Assert.Equal(Enumerable.Range(1, 9).Select(k => k * 100_000.0), AnnuityPurchase.Amounts(template, options));
         }
@@ -339,7 +340,7 @@ namespace MonteCarloSimulation.Optimizer.Tests
         {
             var options = new AnnuityPurchaseOptions(612, "2026-10-01");
             var owned = Mixed();
-            owned.Annuity = new Annuity { MonthlyPayment = 1_000, FirstPayment = owned.RetirementDate };
+            owned.Annuities = [new Annuity { MonthlyPayment = 1_000, FirstPayment = owned.RetirementDate }];
             var empty = Mixed();
             empty.InitialTaxableBalance = 99_000;
 
@@ -433,9 +434,10 @@ namespace MonteCarloSimulation.Optimizer.Tests
             var bought = AnnuityPurchase.Apply(template, options, 400_000, cola: true);
 
             Assert.Equal(500_000, bought.InitialTaxableBalance);
-            Assert.Equal(2_203.2, bought.Annuity!.MonthlyPayment, 6); // 90% of the level 2,448
-            Assert.Equal(Annuity.ColaIncrease, bought.Annuity.AnnualIncrease);
-            Assert.Equal(0, bought.Annuity.Basis);
+            var annuity = Assert.Single(bought.Annuities);
+            Assert.Equal(2_203.2, annuity.MonthlyPayment, 6); // 90% of the level 2,448
+            Assert.Equal(Annuity.ColaIncrease, annuity.AnnualIncrease);
+            Assert.Equal(0, annuity.Basis);
             // Every size, level and then with the COLA; level only without ConsiderCola
             var candidates = AnnuityPurchase.Candidates(template, options);
             Assert.Equal(18, candidates.Count);
@@ -486,8 +488,9 @@ namespace MonteCarloSimulation.Optimizer.Tests
             Assert.Equal(150_000, bought.InitialBrokerageBasis, 6);
             Assert.Equal(150_000, bought.InitialBrokerageUnrealizedGain, 6);
             Assert.Equal(template.InitialRothBasis, bought.InitialRothBasis);
-            Assert.Equal(100_000, bought.Annuity!.Basis); // non-qualified: its price comes back tax-free
-            Assert.Equal(612, bought.Annuity.MonthlyPayment, 6);
+            var annuity = Assert.Single(bought.Annuities);
+            Assert.Equal(100_000, annuity.Basis); // non-qualified: its price comes back tax-free
+            Assert.Equal(612, annuity.MonthlyPayment, 6);
 
             // More than Brokerage can net: all of it is sold (its gains past the 0% band taxed at 15%), then Roth basis, then
             // Roth gains
@@ -661,7 +664,8 @@ namespace MonteCarloSimulation.Optimizer.Tests
                     var t when t == typeof(RothConversionTarget) => RothConversionTarget.Bracket24,
                     var t when t == typeof(FilingStatus) => FilingStatus.MarriedJoint,
                     var t when t == typeof(AssetMix) => new AssetMix { StockWeight = 0.7, StockMean = 0.07 },
-                    var t when t == typeof(Annuity) => new Annuity { MonthlyPayment = 2_600, Basis = 400_000 },
+                    var t when t == typeof(IReadOnlyList<Annuity>) => new List<Annuity> { new() { MonthlyPayment = 2_600, Basis = 400_000 } },
+                    var t when t == typeof(IReadOnlyList<MoneyArrival>) => new List<MoneyArrival> { new(300_000, 3, MoneyKind.TaxDeferred) },
                     var t => throw new InvalidOperationException($"Add a test value for {t.Name} ({property.Name})")
                 };
                 property.SetValue(original, value);
@@ -670,7 +674,13 @@ namespace MonteCarloSimulation.Optimizer.Tests
             var copy = ParametersCopy.Of(original);
 
             foreach (var property in typeof(SimulationParameters).GetProperties().Where(p => p.CanWrite))
-                Assert.True(Equals(property.GetValue(original), property.GetValue(copy)), $"{property.Name} was not copied");
+                Assert.True(SameValue(property.GetValue(original), property.GetValue(copy)), $"{property.Name} was not copied");
         }
+
+        // Lists compare by their items (the copy may share the list or copy it)
+        private static bool SameValue(object? a, object? b) =>
+            a is System.Collections.IEnumerable x && b is System.Collections.IEnumerable y && a is not string
+                ? x.Cast<object>().SequenceEqual(y.Cast<object>())
+                : Equals(a, b);
     }
 }

@@ -368,7 +368,7 @@ body.wide {
 }
 
 .tab-panel > .span-all,
-.annuity-details > .span-all {
+.annuity-row > .span-all {
     grid-column: 1 / -1;
 }
 
@@ -396,14 +396,37 @@ body.wide {
     grid-row: span 2;
 }
 
-/* The Annuity tab. Its fields join the panel's grid: the fieldset around them is only there to disable them all while
-   "Include an annuity" is off, greying their labels too. The DIA start date shows only when chosen. */
-.annuity-details {
-    display: contents;
+/* The Annuity tab: up to three owned annuities (app.js addAnnuityRow), each a box headed "Annuity 1" with its fields in
+   the panel's two columns. The DIA start date shows only when chosen. */
+.annuity-owned {
+    margin: 0;
 }
 
-.annuity-details:disabled :is(label, legend) {
-    color: var(--muted);
+.annuity-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.annuity-rows:empty,
+#annuity-none[hidden] {
+    display: none;
+}
+
+.tab-panel .annuity-row {
+    grid-template-columns: repeat(auto-fit, minmax(max(11rem, calc((100% - 1.5rem) / 2)), 1fr));
+    align-items: start;
+    margin: 0;
+    padding: 0.5rem 0.75rem 0.75rem;
+}
+
+.annuity-row-head {
+    font-weight: 600;
+}
+
+.annuity-row-head .link-button {
+    font-weight: normal;
+    padding: 0 0.25rem;
 }
 
 #panel-annuity :is(label, fieldset)[hidden] {
@@ -836,6 +859,40 @@ body.wide {
     font-size: 0.8rem;
     color: var(--muted);
     margin: 0;
+}
+
+/* Money arriving (Other Income, both pages): up to 3 rows of amount, years after retiring and kind, each after the
+   first with its own Remove, and Add below them (inputs.js initMoneyArrivals) */
+.arrival-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.arrival-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.5rem 0.75rem;
+}
+
+.arrival-row + .arrival-row {
+    border-top: 1px dotted var(--border);
+    padding-top: 0.6rem;
+}
+
+.link-button {
+    background: none;
+    border: none;
+    padding: 0.4rem 0;
+    color: var(--accent);
+    font-size: 0.85rem;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.arrival-add {
+    align-self: flex-start;
 }
 
 input[type="number"] {

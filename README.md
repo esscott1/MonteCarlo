@@ -15,11 +15,23 @@ later), sized by the IRS Uniform Lifetime Table
 first and is taxed as ordinary income; what spending doesn't need is saved to Brokerage after tax. The Scenario runner's
 year tables mark an RMD year's Tax Deferred withdrawal with an **RMD** footnote explaining the amount.
 
-The Scenario runner's **Annuity** tab (Plus) adds an income annuity the household **already owns**: its cost isn't taken
-from the balances. It pays a monthly amount (default $2,600) from the Retire On date (a **SPIA**) or from a date at least
+**Money arriving** later (Plus) is up to three rows on both pages' Other Income tab, each an amount, how many years
+after retiring it arrives (by the end of that year, within the horizon) and its kind: **After-tax** money (an
+inheritance, a home sale) goes into Brokerage as basis, so it's never taxed itself, and **Tax Deferred** money (a
+rollover such as a pension or a spouse's 401(k)) goes into Tax Deferred, to be drawn, taxed and counted for RMDs like
+the rest of it ([MoneyArrival.cs](MonteCarloSimulation.Core/MoneyArrival.cs)). The first row starts at $1,000,000
+after-tax in year 10.
+
+The Scenario runner's **Annuity** tab (Plus) adds up to three income annuities the household **already owns** (Annuity
+1, 2 and 3): their cost isn't taken from the balances. Each pays a monthly amount (default $2,600) from the Retire On date (a **SPIA**) or from a date at least
 two years out (a **DIA**), for the rest of the horizon. The amount is fixed in dollars unless a **COLA** (Plus) raises it
 2% each January; a COLA annuity's first year pays 10% less than a level one, so ticking COLA lowers the monthly amount
-by 10% (and unticking puts it back). Like Social Security, the payments are income that reduces what the portfolio must supply,
+by 10% (and unticking puts it back). Each annuity has its own amount, investment, type, start date, account and COLA. An annuity can also be **planned**: **Paid with** picks the money that buys it later, Tax Deferred, Brokerage or Roth
+on a purchase date you choose, or money arriving on the January 1 after it arrives. Tax Deferred money buys it in a
+tax-deferred account; any other money buys it with after-tax dollars (a Brokerage purchase pays tax on the gains it
+sells). A planned SPIA pays from its purchase date, a planned DIA from a date up to two years after it. When the account
+holds less than the price in some market, that run buys what it can, and the payment shrinks to match; the results say
+how many runs bought each in full. Like Social Security, the payments are income that reduces what the portfolio must supply,
 and any excess is saved to Brokerage. For taxes, an annuity in a tax-deferred account is all ordinary income. Otherwise
 the exclusion ratio applies: the investment amount (default $400,000) comes back tax-free, 1/312 of it in each of the
 first 312 payments (26 years), and after that every payment is ordinary income ([Annuity.cs](MonteCarloSimulation.Core/Annuity.cs)).
@@ -183,7 +195,7 @@ instead.
 - **What each tier gets** is a list of feature ids under `Tiers` in appsettings.json
   ([Features.cs](MonteCarloSimulation.Web/Features.cs)); the code asks whether a visitor may use a feature, never which
   tier they're on ([FeatureAccess.cs](MonteCarloSimulation.Web/FeatureAccess.cs), `GET /api/me`). A Free visitor's
-  locked inputs stay at the pages' defaults: Roth conversions off, no inheritance, no annuity, the standard deduction at
+  locked inputs stay at the pages' defaults: Roth conversions off, no money arriving (one row, locked at $0), no annuities, the standard deduction at
   `FreeDefaults:StandardDeduction` (`FreeDefaults:StandardDeductionMarried` when married), and the default returns, std. devs and correlation. The pages lock them, and
   `/api/run` and `/api/optimal` refuse anything else with a 403 naming each field
   ([FreeTier.cs](MonteCarloSimulation.Web/FreeTier.cs)). The annuity's COLA is Plus too.

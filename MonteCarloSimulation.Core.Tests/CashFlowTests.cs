@@ -19,18 +19,23 @@ namespace MonteCarloSimulation.Core.Tests
         public void EveryYear_WithdrawalsLessTaxes_AreTheMoneyTheYearUsed(WithdrawalStrategy order, ConversionTaxFunding funding)
         {
             // Retires at 57 (the 59.5 gate), Social Security from 67, RMDs from 75, a tax-deferred annuity paying more
-            // than the early years need, and conversions to the top of 22% (big enough to push the year's gains up)
+            // than the early years need and an after-tax DIA from 2031, an inheritance and a Tax Deferred rollover, and
+            // conversions to the top of 22% (big enough to push the year's gains up)
             var parameters = new SimulationParameters
             {
                 Years = 30, Iterations = 1, Withdrawal = 75_000,
                 Birthdate = new DateOnly(1970, 3, 1), RetirementDate = new DateOnly(2027, 1, 1),
                 InitialTaxableBalance = 900_000, InitialRothBasis = 20_000, InitialRothUnrealizedGain = 10_000,
                 InitialBrokerageBasis = 100_000, InitialBrokerageUnrealizedGain = 300_000,
-                Mean = 0.07, StdDev = 0.12, NewMoney = 100_000, YearNewMoney = 5,
+                Mean = 0.07, StdDev = 0.12, MoneyArrivals = [new MoneyArrival(100_000, 5), new MoneyArrival(300_000, 3, MoneyKind.TaxDeferred)],
                 SocialSecurityStartDate = new DateOnly(2037, 3, 1), SocialSecurityMonthlyAmount = 2_750,
                 AnnualStandardDeduction = 16_000, EnableRothConversions = true, ConversionTaxFunding = funding,
                 WithdrawalStrategy = order,
-                Annuity = new Annuity { MonthlyPayment = 4_900, FirstPayment = new DateOnly(2027, 1, 1), Basis = 0, AnnualIncrease = 0.02 },
+                Annuities =
+                [
+                    new Annuity { MonthlyPayment = 4_900, FirstPayment = new DateOnly(2027, 1, 1), Basis = 0, AnnualIncrease = 0.02 },
+                    new Annuity { MonthlyPayment = 1_500, FirstPayment = new DateOnly(2031, 6, 10), Basis = 250_000 }
+                ],
                 ScenarioDescription = "cash flow"
             };
             var timeline = RetirementTimeline.Build(parameters);
@@ -53,6 +58,64 @@ namespace MonteCarloSimulation.Core.Tests
                 }
             }
             Assert.True(years > 300);
+        }
+
+        public static TheoryData<WithdrawalStrategy, PurchaseSource> Purchases()
+        {
+            var data = new TheoryData<WithdrawalStrategy, PurchaseSource>();
+            foreach (var order in new[] { WithdrawalStrategy.TaxOptimized, WithdrawalStrategy.ProRata })
+                foreach (var source in Enum.GetValues<PurchaseSource>())
+                    data.Add(order, source);
+            return data;
+        }
+
+        [Theory]
+        [MemberData(nameof(Purchases))]
+        public void EveryYear_WithAPlannedPurchase_WithdrawalsLessTaxes_AreStillTheMoneyTheYearUsed(WithdrawalStrategy order, PurchaseSource source)
+        {
+            // A purchase in 2033 (March for a balance, January as an inheritance arrives), with conversions pushing the year's
+            // gains up. Brokerage is small next to the price, so some markets buy only part.
+            var date = source == PurchaseSource.MoneyArriving ? new DateOnly(2033, 1, 1) : new DateOnly(2033, 3, 1);
+            var parameters = new SimulationParameters
+            {
+                Years = 30, Iterations = 1, Withdrawal = 70_000,
+                Birthdate = new DateOnly(1966, 3, 1), RetirementDate = new DateOnly(2027, 1, 1),
+                InitialTaxableBalance = 1_100_000, InitialRothBasis = 120_000, InitialRothUnrealizedGain = 80_000,
+                InitialBrokerageBasis = 100_000, InitialBrokerageUnrealizedGain = 250_000,
+                Mean = 0.07, StdDev = 0.12, MoneyArrivals = [new MoneyArrival(400_000, 5)],
+                SocialSecurityStartDate = new DateOnly(2034, 3, 1), SocialSecurityMonthlyAmount = 2_750,
+                AnnualStandardDeduction = 16_000, EnableRothConversions = true,
+                WithdrawalStrategy = order,
+                Annuities =
+                [
+                    new Annuity
+                    {
+                        MonthlyPayment = 2_100, FirstPayment = date, Basis = source == PurchaseSource.TaxDeferred ? 0 : 350_000,
+                        Purchase = new PlannedPurchase(date, source, 350_000, source == PurchaseSource.MoneyArriving ? 0 : -1)
+                    }
+                ],
+                ScenarioDescription = "cash flow with a purchase"
+            };
+            var timeline = RetirementTimeline.Build(parameters);
+            var strategy = WithdrawalStrategies.For(order);
+            var ceiling = ConversionTargets.CeilingFor(RothConversionTarget.Bracket22);
+            int purchaseYears = 0;
+
+            for (int seed = 0; seed < 20; seed++)
+            {
+                var run = RunSimulator.Simulate(parameters, timeline, strategy, new Random(seed), ceiling, out _);
+                foreach (var y in run.Years)
+                {
+                    if (run.FailureYear == y.Year) continue;
+                    double withdrawals = y.SocialSecurityIncome + y.AnnuityIncome + y.TaxableWithdrawal + y.BrokerageWithdrawal
+                        + y.RothWithdrawal + y.RothConversionTaxWithheld;
+                    double taxes = y.OrdinaryTaxAmount + y.CapitalGainsTaxAmount;
+                    double used = y.Withdrawal + y.IrmaaSurcharge + y.IncomeSurplusToBrokerage + y.RmdSurplusToBrokerage;
+                    Assert.Equal(used, withdrawals - taxes, tolerance: 1e-6);
+                    if (y.AnnuityPurchasedEach[0] > 0) purchaseYears++;
+                }
+            }
+            Assert.True(purchaseYears > 0);
         }
     }
 }

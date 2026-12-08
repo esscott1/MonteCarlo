@@ -142,8 +142,17 @@ window.I18n = (function () {
         return en[key] === english ? t(key) : english;
     }
 
-    // A field name from a server validation error, as the page labels it
+    // A field name from a server validation error, as the page labels it. A row's field (moneyArrivals[1].amount,
+    // annuities[0].startDate) names its row, counted from 1: "Money arriving 2, amount".
     function fieldName(field) {
+        const row = /^(\w+)\[(\d+)\](?:\.(\w+))?$/.exec(field);
+        if (row) {
+            const [, list, index, name] = row;
+            const rowKey = `field.row.${list}`;
+            if (!(en[rowKey] || current[rowKey])) return field;
+            const label = t(rowKey, { n: Number(index) + 1 });
+            return name ? t('field.rowField', { row: label, field: fieldName(`${list}.${name}`) }) : label;
+        }
         const key = `field.${field}`;
         return en[key] || current[key] ? t(key) : field;
     }

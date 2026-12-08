@@ -26,8 +26,7 @@ namespace MonteCarloSimulation.Web.Tests
             InitialRothUnrealizedGain = 5_000,
             InitialBrokerageBasis = 100_000,
             InitialBrokerageUnrealizedGain = 300_000,
-            NewMoney = 1_000_000,
-            YearNewMoney = 10,
+            MoneyArrivals = [new MoneyArrivalRequest { Amount = 1_000_000, Years = 10 }],
             SocialSecurityAt62 = 2_750,
             SocialSecurityAt67 = 3_900,
             SocialSecurityAt70 = 4_800,
@@ -105,6 +104,48 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
             using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             Assert.Equal(FilingStatusInput.Message, body.RootElement.GetProperty("errors").GetProperty("filingStatus")[0].GetString());
+        }
+
+        [Fact]
+        public async Task BadMoneyArrivalRows_AreA400OnTheirOwnKeys()
+        {
+            var request = DefaultRequest();
+            request.MoneyArrivals =
+            [
+                new MoneyArrivalRequest { Amount = -5, Years = 1 },
+                new MoneyArrivalRequest { Amount = 10_000, Years = 41 },
+                new MoneyArrivalRequest { Amount = 10_000, Years = 1, Kind = "cash" }
+            ];
+
+            using var response = await PostAsync(request);
+
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var errors = body.RootElement.GetProperty("errors");
+            Assert.True(errors.TryGetProperty("moneyArrivals[0].amount", out _));
+            Assert.Equal("Must be between 0 and 39 years after retiring.", errors.GetProperty("moneyArrivals[1].years")[0].GetString());
+            Assert.True(errors.TryGetProperty("moneyArrivals[2].kind", out _));
+
+            request.MoneyArrivals = [.. Enumerable.Range(0, 4).Select(_ => new MoneyArrivalRequest { Amount = 1, Years = 1 })];
+            using var four = await PostAsync(request);
+            Assert.Equal(HttpStatusCode.BadRequest, four.StatusCode);
+            using var fourBody = JsonDocument.Parse(await four.Content.ReadAsStringAsync());
+            Assert.True(fourBody.RootElement.GetProperty("errors").TryGetProperty("moneyArrivals", out _));
+        }
+
+        [Fact]
+        public void MoneyArrivals_AreTheOptimizersArrivals()
+        {
+            var request = DefaultRequest();
+            request.MoneyArrivals =
+            [
+                new MoneyArrivalRequest { Amount = 400_000, Years = 8, Kind = "taxDeferred" },
+                new MoneyArrivalRequest { Amount = 100_000, Years = 2 }
+            ];
+
+            Assert.Equal(
+                [new Core.MoneyArrival(400_000, 8, Core.MoneyKind.TaxDeferred), new Core.MoneyArrival(100_000, 2)],
+                request.ToInputs().Template.MoneyArrivals);
         }
 
         [Fact]

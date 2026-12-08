@@ -19,7 +19,7 @@ namespace MonteCarloSimulation.StrategyLab
                 w.WriteLine(Join(s.Id, p.RetirementDate.ToString("yyyy-MM-dd"), s.RetirementAge, p.Birthdate.ToString("yyyy-MM-dd"), p.Years, s.TotalAssets,
                     s.TaxDeferredShare, s.RothShare, s.BrokerageGainFraction, p.InitialTaxableBalance, p.InitialRothBasis, p.InitialRothUnrealizedGain,
                     p.InitialBrokerageBasis, p.InitialBrokerageUnrealizedGain, p.SocialSecurityMonthlyAmount, s.SocialSecurityStartAge,
-                    p.NewMoney, p.YearNewMoney, s.InvestmentScenarioId));
+                    s.Inheritance.Amount, s.Inheritance.Year, s.InvestmentScenarioId));
             }
         }
 

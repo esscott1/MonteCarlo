@@ -1,0 +1,209 @@
+namespace MonteCarloSimulation.Core.Tests
+{
+    // Annuities bought during the plan (PlannedPurchase): the price leaves its source on the purchase date, the annuity
+    // pays from then on, and a source that falls short buys the share it can pay. Every market here grows exactly 5% a
+    // year (StdDev 0), so each figure can be worked out by hand.
+    public class PlannedPurchaseTests
+    {
+        private const double Rate = 0.05;
+
+        private static SimulationParameters Household(DateOnly birth, params Annuity[] annuities) => new()
+        {
+            Years = 20, Iterations = 1, Withdrawal = 0,
+            Birthdate = birth, RetirementDate = new DateOnly(2027, 1, 1),
+            Mean = Rate, StdDev = 0,
+            SocialSecurityStartDate = new DateOnly(2127, 1, 1),
+            AnnualStandardDeduction = 16_000,
+            // Pro-rata harvests no gains, so Brokerage's basis moves only with sales
+            WithdrawalStrategy = WithdrawalStrategy.ProRata,
+            Annuities = annuities,
+            ScenarioDescription = "planned purchase"
+        };
+
+        private static IReadOnlyList<RunYearDetail> Run(SimulationParameters parameters, int seed = 0) =>
+            RunSimulator.Simulate(parameters, RetirementTimeline.Build(parameters), WithdrawalStrategies.For(parameters.WithdrawalStrategy),
+                new Random(seed)).Years;
+
+        private static RunYearDetail In(IReadOnlyList<RunYearDetail> years, int calendarYear) => years.Single(y => y.CalendarYear == calendarYear);
+
+        private static readonly DateOnly Born1960 = new(1960, 3, 1);
+
+        [Fact]
+        public void TaxDeferred_MovesThePriceOnItsDate_WithoutTax_AndEveryPaymentIsIncome()
+        {
+            var date = new DateOnly(2034, 7, 1);
+            var parameters = Household(Born1960, new Annuity
+            {
+                MonthlyPayment = 2_400, FirstPayment = date, Basis = 0,
+                Purchase = new PlannedPurchase(date, PurchaseSource.TaxDeferred, 400_000)
+            });
+            parameters.InitialTaxableBalance = 1_000_000;
+
+            var years = Run(parameters);
+
+            // Nothing is taken or paid before the purchase year
+            double balance = 1_000_000;
+            for (int year = 2027; year <= 2033; year++)
+            {
+                balance *= 1 + Rate;
+                Assert.Equal(balance, In(years, year).TaxableBalance, 6);
+                Assert.Equal([0.0], In(years, year).AnnuityIncomeEach);
+                Assert.Equal([0.0], In(years, year).AnnuityPurchasedEach);
+            }
+            // The price leaves on July 1: the year's growth on it is only for the half year before
+            balance *= 1 + Rate;
+            var purchaseYear = In(years, 2034);
+            Assert.Equal(balance - 400_000 * (1 + Rate * 184 / 365.0), purchaseYear.TaxableBalance, 6);
+            Assert.Equal([400_000.0], purchaseYear.AnnuityPurchasedEach);
+            Assert.Equal([1.0], purchaseYear.AnnuityPurchaseShareEach);
+            // A transfer, not a withdrawal: no Tax Deferred draw and no tax on it
+            Assert.Equal(0, purchaseYear.TaxableWithdrawal);
+            Assert.Equal(6, purchaseYear.AnnuityPayments);
+            Assert.Equal([6 * 2_400.0], purchaseYear.AnnuityIncomeEach);
+            Assert.Equal(6 * 2_400, purchaseYear.AnnuityTaxableIncome, 9);
+            Assert.Equal(12 * 2_400, In(years, 2035).AnnuityTaxableIncome, 9);
+            Assert.Equal(0, purchaseYear.AnnuityPurchaseTax);
+        }
+
+        [Fact]
+        public void Brokerage_RealizesItsGains_AndTheirTaxIsPaidThatYear()
+        {
+            var date = new DateOnly(2030, 1, 1);
+            var parameters = Household(Born1960, new Annuity
+            {
+                MonthlyPayment = 1_000, FirstPayment = date, Basis = 200_000,
+                Purchase = new PlannedPurchase(date, PurchaseSource.Brokerage, 200_000)
+            });
+            parameters.InitialBrokerageBasis = 300_000;
+            parameters.InitialBrokerageUnrealizedGain = 300_000;
+            var timeline = RetirementTimeline.Build(parameters);
+
+            var y = In(Run(parameters), 2030);
+
+            double brokerage = 600_000 * Math.Pow(1 + Rate, 4);
+            double gainFraction = (brokerage - 300_000) / brokerage;
+            double price = 200_000 * (1 + Rate); // bought on the model year's first day: the whole year's growth
+            double ordinary = 12 * (1_000 - 200_000 / 312.0);
+            var taxYear = timeline.Single(t => t.CalendarYear == 2030).TaxYear;
+
+            Assert.Equal([200_000.0], y.AnnuityPurchasedEach);
+            // After-tax money: the basis comes back tax-free over 312 payments
+            Assert.Equal(ordinary, y.AnnuityTaxableIncome, 6);
+            // The purchase's gains, then a second sale paying their tax, whose own gains are taxed too
+            double sale = y.BrokerageWithdrawal;
+            Assert.True(sale > 0);
+            Assert.Equal(gainFraction * (price + sale), y.RealizedGains, 4);
+            Assert.Equal(taxYear.CapitalGainsTax(ordinary, gainFraction * (price + sale)), y.CapitalGainsTaxAmount, 4);
+            // The sale pays exactly the year's capital gains tax, all of which the purchase caused
+            Assert.Equal(y.CapitalGainsTaxAmount, sale, 4);
+            Assert.Equal(y.CapitalGainsTaxAmount, y.AnnuityPurchaseTax, 4);
+        }
+
+        [Fact]
+        public void Roth_Before59AndAHalf_PaysOnlyFromBasis_SoItBuysPart()
+        {
+            var date = new DateOnly(2028, 1, 1);
+            var parameters = Household(new DateOnly(1975, 1, 1), new Annuity
+            {
+                MonthlyPayment = 600, FirstPayment = date, Basis = 100_000,
+                Purchase = new PlannedPurchase(date, PurchaseSource.Roth, 100_000)
+            });
+            parameters.InitialRothBasis = 50_000;
+            parameters.InitialRothUnrealizedGain = 250_000;
+
+            var years = Run(parameters);
+
+            // 53 in 2028: only the 50,000 of contributions can pay the 105,000 the price is at year end
+            double share = 50_000 / (100_000 * (1 + Rate));
+            var y = In(years, 2028);
+            Assert.Equal(share, y.AnnuityPurchaseShareEach[0], 12);
+            Assert.Equal(share * 100_000, y.AnnuityPurchasedEach[0], 6);
+            // Payments and basis are that share of the planned ones, for the rest of the run
+            Assert.Equal(12 * 600 * share, y.AnnuityIncomeEach[0], 6);
+            Assert.Equal(12 * (600 - 100_000 / 312.0) * share, y.AnnuityTaxableIncome, 6);
+            Assert.Equal(12 * 600 * share, In(years, 2035).AnnuityIncome, 6);
+        }
+
+        [Fact]
+        public void TwoPurchasesFromOneSource_ArePaidInRowOrder()
+        {
+            var date = new DateOnly(2027, 1, 1);
+            Annuity Bought(double monthly) => new()
+            {
+                MonthlyPayment = monthly, FirstPayment = date, Basis = 0,
+                Purchase = new PlannedPurchase(date, PurchaseSource.TaxDeferred, 200_000)
+            };
+            var parameters = Household(Born1960, Bought(1_000), Bought(1_100));
+            parameters.InitialTaxableBalance = 300_000;
+
+            var y = In(Run(parameters), 2027);
+
+            // 315,000 after the year's growth: the first takes 210,000, the second gets the 105,000 left
+            Assert.Equal(1.0, y.AnnuityPurchaseShareEach[0]);
+            Assert.Equal(0.5, y.AnnuityPurchaseShareEach[1], 9);
+            Assert.Equal(12 * 1_100 * 0.5, y.AnnuityIncomeEach[1], 6);
+        }
+
+        [Fact]
+        public void PlannedDia_PaysNothingBeforeItsStartDate()
+        {
+            var parameters = Household(Born1960, new Annuity
+            {
+                MonthlyPayment = 2_000, FirstPayment = new DateOnly(2031, 6, 1), Basis = 0,
+                Purchase = new PlannedPurchase(new DateOnly(2030, 1, 1), PurchaseSource.TaxDeferred, 250_000)
+            });
+            parameters.InitialTaxableBalance = 1_000_000;
+
+            var years = Run(parameters);
+
+            Assert.Equal([250_000.0], In(years, 2030).AnnuityPurchasedEach);
+            Assert.Equal([0.0], In(years, 2030).AnnuityIncomeEach);
+            Assert.Equal(7, In(years, 2031).AnnuityPayments);
+            Assert.Equal([7 * 2_000.0], In(years, 2031).AnnuityIncomeEach);
+        }
+
+        [Theory]
+        [InlineData(MoneyKind.AfterTax)]
+        [InlineData(MoneyKind.TaxDeferred)]
+        public void MoneyArriving_PaysAsItArrives_TheSameInEveryMarket(MoneyKind kind)
+        {
+            // $1,000,000 arrives at the end of 2032 (model year 5); $400,000 of it buys a SPIA paying from January 1, 2033
+            var date = new DateOnly(2033, 1, 1);
+            var parameters = Household(Born1960, new Annuity
+            {
+                MonthlyPayment = 2_000, FirstPayment = date, Basis = kind == MoneyKind.AfterTax ? 400_000 : 0,
+                Purchase = new PlannedPurchase(date, PurchaseSource.MoneyArriving, 400_000, ArrivalIndex: 0)
+            });
+            parameters.InitialTaxableBalance = 500_000;
+            parameters.MoneyArrivals = [new MoneyArrival(1_000_000, 5, kind)];
+            parameters.StdDev = 0.15;
+
+            foreach (int seed in new[] { 0, 1, 2 })
+            {
+                var years = Run(parameters, seed);
+                var arrival = In(years, 2032);
+                Assert.Equal(600_000, kind == MoneyKind.AfterTax ? arrival.MoneyArrivedAfterTax : arrival.MoneyArrivedTaxDeferred);
+                Assert.Equal([400_000.0], arrival.AnnuityPurchasedEach);
+                Assert.Equal([1.0], arrival.AnnuityPurchaseShareEach);
+                Assert.Equal([0.0], In(years, 2031).AnnuityPurchasedEach);
+                var first = In(years, 2033);
+                Assert.Equal([24_000.0], first.AnnuityIncomeEach);
+                Assert.Equal(kind == MoneyKind.AfterTax ? 12 * (2_000 - 400_000 / 312.0) : 24_000, first.AnnuityTaxableIncome, 6);
+            }
+        }
+
+        [Fact]
+        public void WithoutPlannedPurchases_TheYearReportsNone()
+        {
+            var parameters = Household(Born1960, new Annuity { MonthlyPayment = 1_000, FirstPayment = new DateOnly(2027, 1, 1), Basis = 0 });
+            parameters.InitialTaxableBalance = 500_000;
+
+            foreach (var y in Run(parameters))
+            {
+                Assert.Empty(y.AnnuityPurchasedEach);
+                Assert.Empty(y.AnnuityPurchaseShareEach);
+                Assert.Equal(0, y.AnnuityPurchaseTax);
+            }
+        }
+    }
+}

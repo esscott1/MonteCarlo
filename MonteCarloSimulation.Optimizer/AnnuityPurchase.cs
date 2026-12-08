@@ -27,7 +27,7 @@ namespace MonteCarloSimulation.Optimizer
         // The after-tax sizes: every Step up to what Brokerage nets after its sale's estimated tax, plus the Roth reachable
         public static IReadOnlyList<double> AfterTaxAmounts(SimulationParameters template, AnnuityPurchaseOptions options)
         {
-            if (template.Annuity is not null) return [];
+            if (template.Annuities.Count > 0) return [];
             var year = RetirementTimeline.Build(template)[0];
             double capacity = year.TaxYear.BrokerageNetCapacity(Brokerage(template), GainFraction(template), 0, 0)
                 + Math.Max(0, template.InitialRothBasis) + (year.AgeEligible ? Math.Max(0, template.InitialRothUnrealizedGain) : 0);
@@ -36,7 +36,7 @@ namespace MonteCarloSimulation.Optimizer
 
         private static IReadOnlyList<double> Steps(SimulationParameters template, AnnuityPurchaseOptions options, double limit)
         {
-            if (template.Annuity is not null || !(options.MonthlyPer100k > 0) || !(options.Step > 0)) return [];
+            if (template.Annuities.Count > 0 || !(options.MonthlyPer100k > 0) || !(options.Step > 0)) return [];
             int count = (int)Math.Floor(limit / options.Step + 1e-9);
             return Enumerable.Range(1, Math.Max(0, count)).Select(k => k * options.Step).ToList();
         }
@@ -105,13 +105,13 @@ namespace MonteCarloSimulation.Optimizer
                     ? Math.Max(0, template.InitialRothUnrealizedGain - source.FromRothGain)
                     : template.InitialRothUnrealizedGain;
             }
-            bought.Annuity = new Annuity
+            bought.Annuities = [new Annuity
             {
                 MonthlyPayment = MonthlyPayment(options, amount, cola),
                 FirstPayment = template.RetirementDate,
                 Basis = funding == AnnuityFunding.AfterTax ? amount : 0,
                 AnnualIncrease = cola ? Annuity.ColaIncrease : 0
-            };
+            }];
             return bought;
         }
 

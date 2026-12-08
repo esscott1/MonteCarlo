@@ -26,8 +26,7 @@ namespace MonteCarloSimulation.Web.Tests
             InitialRothUnrealizedGain = 5_000,
             InitialBrokerageBasis = 100_000,
             InitialBrokerageUnrealizedGain = 300_000,
-            NewMoney = 1_000_000,
-            YearNewMoney = 10,
+            MoneyArrivals = [new MoneyArrivalRequest { Amount = 1_000_000, Years = 10 }],
             SocialSecurityStartDate = new DateOnly(2031, 7, 7),
             SocialSecurityMonthlyAmount = 2_750,
             AnnualStandardDeduction = 16_000,
@@ -99,11 +98,17 @@ namespace MonteCarloSimulation.Web.Tests
         [Fact]
         public async Task AScenarioThatOwnsAnAnnuity_WeighsNoPurchase()
         {
+            // Two owned annuities, a pre-tax SPIA and an after-tax DIA
             var request = DefaultRequest();
-            request.IncludeAnnuity = true;
-            request.AnnuityMonthlyAmount = 2_600;
-            request.AnnuityInvestment = 400_000;
-            request.AnnuityType = "spia";
+            request.Annuities =
+            [
+                new AnnuityRequest { MonthlyAmount = 2_600, Investment = 400_000, Type = "spia", TaxDeferred = true },
+                new AnnuityRequest
+                {
+                    MonthlyAmount = 1_500, Investment = 250_000, Type = "dia",
+                    StartDate = DateOnly.FromDateTime(DateTime.Today).AddYears(3)
+                }
+            ];
 
             using var response = await PostAsync("/api/run/optimize", request);
 
@@ -113,8 +118,29 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Equal(JsonValueKind.Null, optimum.GetProperty("purchase").ValueKind);
             // The owned annuity is simulated as income: the result is the Optimizer's on that plan
             var expected = SpendingOptimizer.Optimize(request.ToOptimizerInputs(purchase: null));
-            Assert.NotNull(request.ToOptimizerInputs(null).Template.Annuity);
+            Assert.Equal(2, request.ToOptimizerInputs(null).Template.Annuities.Count);
             Assert.Equal(JsonSerializer.Serialize(expected.Optimum, AppJsonOptions), optimum.GetRawText());
+        }
+
+        // A planned purchase is part of the scenario: simulated as planned, and then the Optimizer buys nothing more
+        [Fact]
+        public async Task AScenarioThatPlansAPurchase_WeighsNoPurchase()
+        {
+            var request = DefaultRequest();
+            request.Annuities =
+            [
+                new AnnuityRequest { MonthlyAmount = 1_500, Investment = 300_000, Type = "spia", PaidWith = "brokerage", PurchaseDate = new DateOnly(2032, 1, 1) }
+            ];
+
+            using var response = await PostAsync("/api/run/optimize", request);
+
+            var events = Events(await response.Content.ReadAsStringAsync());
+            Assert.Equal(SpendingOptimizer.ClaimingAges.Count, events[0].GetProperty("totalSteps").GetInt32());
+            var optimum = events[^2].GetProperty("optimum");
+            Assert.Equal(JsonValueKind.Null, optimum.GetProperty("purchase").ValueKind);
+            var inputs = request.ToOptimizerInputs(purchase: null);
+            Assert.NotNull(Assert.Single(inputs.Template.Annuities).Purchase);
+            Assert.Equal(JsonSerializer.Serialize(SpendingOptimizer.Optimize(inputs).Optimum, AppJsonOptions), optimum.GetRawText());
         }
 
         [Fact]
@@ -141,7 +167,7 @@ namespace MonteCarloSimulation.Web.Tests
             RetirementDate = run.RetirementDate, InitialTaxableBalance = run.InitialTaxableBalance,
             InitialRothBasis = run.InitialRothBasis, InitialRothUnrealizedGain = run.InitialRothUnrealizedGain,
             InitialBrokerageBasis = run.InitialBrokerageBasis, InitialBrokerageUnrealizedGain = run.InitialBrokerageUnrealizedGain,
-            NewMoney = run.NewMoney, YearNewMoney = run.YearNewMoney, SocialSecurityStartDate = run.SocialSecurityStartDate,
+            MoneyArrivals = run.MoneyArrivals, SocialSecurityStartDate = run.SocialSecurityStartDate,
             SocialSecurityMonthlyAmount = run.SocialSecurityMonthlyAmount, AnnualStandardDeduction = run.AnnualStandardDeduction,
             EnableRothConversions = run.EnableRothConversions, StockAllocation = run.StockAllocation, BondAllocation = run.BondAllocation,
             CashAllocation = run.CashAllocation, StockReturn = run.StockReturn, StockStdDev = run.StockStdDev,
@@ -189,15 +215,12 @@ namespace MonteCarloSimulation.Web.Tests
         {
             var run = DefaultRequest();
             var request = SocialSecurityRequestFor(run);
-            request.IncludeAnnuity = true;
-            request.AnnuityMonthlyAmount = 2_600;
-            request.AnnuityInvestment = 400_000;
-            request.AnnuityType = "spia";
+            request.Annuities = [new AnnuityRequest { MonthlyAmount = 2_600, Investment = 400_000, Type = "spia" }];
 
             using var response = await PostSocialSecurityAsync(request);
 
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            Assert.NotNull(request.ToParameters().Annuity);
+            Assert.Single(request.ToParameters().Annuities);
             var expected = SocialSecurityOptimizer.BestClaim(request.ToParameters(), request.Curve, request.Withdrawal, 167);
             Assert.Equal(JsonSerializer.Serialize(expected, AppJsonOptions), await response.Content.ReadAsStringAsync());
             // The annuity's income makes more markets survive than the same plan without it

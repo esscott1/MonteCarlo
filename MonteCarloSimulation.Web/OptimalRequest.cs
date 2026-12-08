@@ -18,8 +18,8 @@ namespace MonteCarloSimulation.Web
         public double InitialRothUnrealizedGain { get; set; }
         public double InitialBrokerageBasis { get; set; }
         public double InitialBrokerageUnrealizedGain { get; set; }
-        public double NewMoney { get; set; }
-        public int YearNewMoney { get; set; }
+        // Money arriving after retirement (0-3 rows, Plus unless every amount is 0): MoneyArrivalRequest
+        public List<MoneyArrivalRequest> MoneyArrivals { get; set; } = [];
         public double SocialSecurityAt62 { get; set; }
         public double SocialSecurityAt67 { get; set; }
         public double SocialSecurityAt70 { get; set; }
@@ -38,17 +38,18 @@ namespace MonteCarloSimulation.Web
             var errors = new Dictionary<string, string>();
             if (Years <= 0 || Years > 100) errors["years"] = "Years must be between 1 and 100.";
             var today = DateOnly.FromDateTime(DateTime.Today);
+            bool retirementValid = false;
             if (Birthdate == default || Birthdate > today || Birthdate < today.AddYears(-120))
                 errors["birthdate"] = "Birthdate must be a valid date in the past.";
             else if (RetirementDate < new DateOnly(FederalTaxBrackets.Year, 1, 1) || RetirementDate <= Birthdate || RetirementDate > Birthdate.AddYears(100))
                 errors["retirementDate"] = $"Retire On Date must be after your birthdate, no earlier than {FederalTaxBrackets.Year}, and before age 100.";
+            else retirementValid = true;
             if (InitialTaxableBalance < 0) errors["initialTaxableBalance"] = "Must be non-negative.";
             if (InitialRothBasis < 0) errors["initialRothBasis"] = "Must be non-negative.";
             if (InitialRothUnrealizedGain < 0) errors["initialRothUnrealizedGain"] = "Must be non-negative.";
             if (InitialBrokerageBasis < 0) errors["initialBrokerageBasis"] = "Must be non-negative.";
             if (InitialBrokerageUnrealizedGain < 0) errors["initialBrokerageUnrealizedGain"] = "Must be non-negative.";
-            if (NewMoney < 0) errors["newMoney"] = "Must be non-negative.";
-            if (YearNewMoney < 0) errors["yearNewMoney"] = "Must be non-negative.";
+            MoneyArrivalRequest.Validate(MoneyArrivals, RetirementDate, Years, retirementValid && Years is > 0 and <= 100, errors);
             if (SocialSecurityAt62 < 0 || SocialSecurityAt67 < 0 || SocialSecurityAt70 < 0)
                 errors["socialSecurity"] = "Social Security amounts must be non-negative.";
             else if (SocialSecurityAt62 > SocialSecurityAt67 || SocialSecurityAt67 > SocialSecurityAt70)
@@ -97,8 +98,7 @@ namespace MonteCarloSimulation.Web
                     InitialRothUnrealizedGain = InitialRothUnrealizedGain,
                     InitialBrokerageBasis = InitialBrokerageBasis,
                     InitialBrokerageUnrealizedGain = InitialBrokerageUnrealizedGain,
-                    NewMoney = NewMoney,
-                    YearNewMoney = YearNewMoney,
+                    MoneyArrivals = MoneyArrivalRequest.ToArrivals(MoneyArrivals),
                     FilingStatus = FilingStatusInput.Of(this),
                     AnnualStandardDeduction = AnnualStandardDeduction,
                     EnableRothConversions = EnableRothConversions,

@@ -17,6 +17,9 @@ namespace MonteCarloSimulation.StrategyLab
     {
         public bool RetiresBefore59Half => RetirementAge < 59.5;
 
+        // The household's inheritance: the lab's households have one after-tax arrival (its amount may be 0)
+        public MoneyArrival Inheritance => Parameters.MoneyArrivals.Count > 0 ? Parameters.MoneyArrivals[0] : new MoneyArrival(0, 0);
+
         // A field-by-field copy, so each PathRunner can change its own Withdrawal and conversion switch.
         public static SimulationParameters Copy(SimulationParameters p) => new()
         {
@@ -33,11 +36,10 @@ namespace MonteCarloSimulation.StrategyLab
             Mean = p.Mean,
             StdDev = p.StdDev,
             AssetMix = p.AssetMix,
-            NewMoney = p.NewMoney,
-            YearNewMoney = p.YearNewMoney,
+            MoneyArrivals = p.MoneyArrivals,
             SocialSecurityStartDate = p.SocialSecurityStartDate,
             SocialSecurityMonthlyAmount = p.SocialSecurityMonthlyAmount,
-            Annuity = p.Annuity,
+            Annuities = p.Annuities,
             FilingStatus = p.FilingStatus,
             AnnualStandardDeduction = p.AnnualStandardDeduction,
             EnableRothConversions = p.EnableRothConversions,
@@ -103,8 +105,7 @@ namespace MonteCarloSimulation.StrategyLab
                 InitialBrokerageUnrealizedGain = brokerage * gainFraction,
                 Mean = investment.Mean,
                 StdDev = investment.StdDev,
-                NewMoney = newMoney,
-                YearNewMoney = yearNewMoney,
+                MoneyArrivals = [new MoneyArrival(newMoney, yearNewMoney)],
                 SocialSecurityStartDate = birthdate.AddYears(ssStartAge),
                 SocialSecurityMonthlyAmount = ssMonthly,
                 AnnualStandardDeduction = StandardDeduction,
@@ -137,8 +138,7 @@ namespace MonteCarloSimulation.StrategyLab
                 InitialBrokerageUnrealizedGain = 200_000,
                 Mean = investment.Mean,
                 StdDev = investment.StdDev,
-                NewMoney = 1_000_000,
-                YearNewMoney = 10,
+                MoneyArrivals = [new MoneyArrival(1_000_000, 10)],
                 SocialSecurityStartDate = birthdate.AddYears(62),
                 SocialSecurityMonthlyAmount = 2_750,
                 AnnualStandardDeduction = StandardDeduction,

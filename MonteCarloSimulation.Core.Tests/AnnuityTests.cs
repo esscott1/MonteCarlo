@@ -17,7 +17,7 @@ namespace MonteCarloSimulation.Core.Tests
             SocialSecurityStartDate = retire.AddYears(100),
             AnnualStandardDeduction = 16_000,
             WithdrawalStrategy = WithdrawalStrategy.TaxOptimized,
-            Annuity = annuity,
+            Annuities = annuity is null ? [] : [annuity],
             ScenarioDescription = "annuity test"
         };
 
@@ -118,6 +118,38 @@ namespace MonteCarloSimulation.Core.Tests
             });
         }
 
+        [Fact]
+        public void TwoAnnuities_EachPayOnTheirOwnTerms_AndTheYearSumsThem()
+        {
+            // A qualified SPIA from retirement and a non-qualified DIA from April 15, 2031
+            var retire = new DateOnly(2027, 1, 1);
+            var spia = new Annuity { MonthlyPayment = 1_000, FirstPayment = retire, Basis = 0 };
+            var dia = new Annuity { MonthlyPayment = Monthly, FirstPayment = new DateOnly(2031, 4, 15), Basis = Basis };
+            var parameters = Parameters(retire, 30, null);
+            parameters.Annuities = [spia, dia];
+
+            var timeline = RetirementTimeline.Build(parameters);
+
+            var before = In(timeline, 2030);
+            Assert.Equal([12_000, 0], before.AnnuityIncomeEach);
+            Assert.Equal(12_000, before.AnnuityIncome, 9);
+            Assert.Equal(12_000, before.AnnuityTaxable, 9);
+            var first = In(timeline, 2031);
+            Assert.Equal([12_000, 9 * Monthly], first.AnnuityIncomeEach);
+            Assert.Equal(12_000 + 9 * Monthly, first.AnnuityIncome, 9);
+            Assert.Equal(12_000 + 9 * (Monthly - Excluded), first.AnnuityTaxable, 9);
+            // The year's payment count is the annuity paying most
+            Assert.Equal(12, first.AnnuityPayments);
+            // Each is exactly what it pays alone
+            foreach (var year in timeline)
+            {
+                var (_, spiaIncome, spiaTaxable) = RetirementTimeline.AnnuityYearIncome(spia, year.CalendarYear, year.Start, year.End);
+                var (_, diaIncome, diaTaxable) = RetirementTimeline.AnnuityYearIncome(dia, year.CalendarYear, year.Start, year.End);
+                Assert.Equal(spiaIncome + diaIncome, year.AnnuityIncome, 9);
+                Assert.Equal(spiaTaxable + diaTaxable, year.AnnuityTaxable, 9);
+            }
+        }
+
         // --- One year's annuity income ---
 
         [Fact]
@@ -176,6 +208,34 @@ namespace MonteCarloSimulation.Core.Tests
             Assert.Equal(0, year0.AnnuityTax);
             Assert.Equal(11_200, year0.BrokerageBalance, 6);
             Assert.Equal(12 * (Monthly - Excluded), year0.Magi, 6);
+        }
+
+        [Fact]
+        public void Engine_TwoAnnuities_AreTaxedTogether_OnTopOfSocialSecurity()
+        {
+            // 2026, inflation factor 1. Social Security 24,000 (20,400 taxable) uses the 16,000 deduction and 4,400 of
+            // the 10% bracket: 440 tax. The annuities' taxable 12,000 + 12 * (2,600 - 1,282.05) then fill the 8,000 left
+            // at 10% and the rest at 12%.
+            var retire = new DateOnly(2026, 1, 1);
+            var parameters = Parameters(retire, 3, null);
+            parameters.Annuities =
+            [
+                new Annuity { MonthlyPayment = 1_000, FirstPayment = retire, Basis = 0 },
+                new Annuity { MonthlyPayment = Monthly, FirstPayment = retire, Basis = Basis }
+            ];
+            parameters.SocialSecurityStartDate = retire;
+            parameters.SocialSecurityMonthlyAmount = 2_000;
+            parameters.Withdrawal = 20_000;
+
+            var year0 = MonteCarloEngine.Run(parameters, new Random(0)).Result.Runs[0].Years[0];
+
+            double taxable = 12_000 + 12 * (Monthly - Excluded);
+            Assert.Equal([12_000, 12 * Monthly], year0.AnnuityIncomeEach);
+            Assert.Equal(12_000 + 12 * Monthly, year0.AnnuityIncome, 9);
+            Assert.Equal(taxable, year0.AnnuityTaxableIncome, 9);
+            Assert.Equal(440, year0.SocialSecurityTax, 6);
+            Assert.Equal(800 + 0.12 * (taxable - 8_000), year0.AnnuityTax, 6);
+            Assert.Equal(year0.SocialSecurityTax + year0.AnnuityTax, year0.OrdinaryTaxAmount, 6);
         }
 
         [Fact]

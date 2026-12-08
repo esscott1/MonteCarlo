@@ -19,8 +19,7 @@ namespace MonteCarloSimulation.Core.Tests
             InitialBrokerageUnrealizedGain = 350_000,
             Mean = 0.0807,
             StdDev = 0.1915,
-            NewMoney = 200_000,
-            YearNewMoney = 6,
+            MoneyArrivals = [new MoneyArrival(200_000, 6)],
             SocialSecurityStartDate = birthdate.AddYears(67),
             SocialSecurityMonthlyAmount = 3_100,
             AnnualStandardDeduction = 16_000,
@@ -43,10 +42,63 @@ namespace MonteCarloSimulation.Core.Tests
 
         private static SimulationParameters WithAnnuity(SimulationParameters parameters)
         {
-            parameters.Annuity = new Annuity
-            {
-                MonthlyPayment = 2_600, FirstPayment = new DateOnly(2031, 4, 15), Basis = 400_000, AnnualIncrease = 0.02
-            };
+            parameters.Annuities =
+            [
+                new Annuity { MonthlyPayment = 2_600, FirstPayment = new DateOnly(2031, 4, 15), Basis = 400_000, AnnualIncrease = 0.02 }
+            ];
+            return parameters;
+        }
+
+        private static SimulationParameters WithArrivals(SimulationParameters parameters)
+        {
+            parameters.MoneyArrivals =
+            [
+                new MoneyArrival(200_000, 6),
+                new MoneyArrival(350_000, 2, MoneyKind.TaxDeferred),
+                new MoneyArrival(75_000, 12)
+            ];
+            return parameters;
+        }
+
+        private static SimulationParameters WithTwoAnnuities(SimulationParameters parameters)
+        {
+            WithAnnuity(parameters);
+            parameters.Annuities =
+            [
+                .. parameters.Annuities,
+                new Annuity { MonthlyPayment = 1_800, FirstPayment = parameters.RetirementDate, Basis = 0 }
+            ];
+            return parameters;
+        }
+
+        // Annuities bought during the plan from each balance (PlannedPurchase): Brokerage mid-year, Roth behind the 59.5 gate
+        // (only its basis can pay, so paths buy part), and a Tax Deferred DIA starting a year after it's bought
+        private static SimulationParameters WithPlannedPurchases(SimulationParameters parameters)
+        {
+            var retire = parameters.RetirementDate;
+            var brokerageDate = retire.AddYears(3).AddMonths(5);
+            parameters.Annuities =
+            [
+                new Annuity { MonthlyPayment = 1_500, FirstPayment = brokerageDate, Basis = 250_000,
+                    Purchase = new PlannedPurchase(brokerageDate, PurchaseSource.Brokerage, 250_000) },
+                new Annuity { MonthlyPayment = 500, FirstPayment = retire.AddYears(2), Basis = 90_000,
+                    Purchase = new PlannedPurchase(retire.AddYears(2), PurchaseSource.Roth, 90_000) },
+                new Annuity { MonthlyPayment = 2_200, FirstPayment = retire.AddYears(9), Basis = 0,
+                    Purchase = new PlannedPurchase(retire.AddYears(8), PurchaseSource.TaxDeferred, 350_000) }
+            ];
+            return parameters;
+        }
+
+        // An annuity bought with an inheritance as it arrives
+        private static SimulationParameters WithArrivalPurchase(SimulationParameters parameters)
+        {
+            var date = new DateOnly(parameters.RetirementDate.Year + 4, 1, 1);
+            parameters.MoneyArrivals = [new MoneyArrival(500_000, 3)];
+            parameters.Annuities =
+            [
+                new Annuity { MonthlyPayment = 1_700, FirstPayment = date, Basis = 300_000,
+                    Purchase = new PlannedPurchase(date, PurchaseSource.MoneyArriving, 300_000, ArrivalIndex: 0) }
+            ];
             return parameters;
         }
 
@@ -74,7 +126,14 @@ namespace MonteCarloSimulation.Core.Tests
                 // The Scenario runner's stocks/bonds/cash market
                 WithAssetMix(Parameters(new DateOnly(1975, 9, 30), new DateOnly(2027, 1, 1), 90_000)),
                 // An annuity: a non-qualified DIA with a COLA, its surplus years saved to Brokerage
-                WithAnnuity(Parameters(new DateOnly(1975, 9, 30), new DateOnly(2027, 1, 1), 110_000))
+                WithAnnuity(Parameters(new DateOnly(1975, 9, 30), new DateOnly(2027, 1, 1), 110_000)),
+                // Money arriving of both kinds: a Tax Deferred rollover behind the gate and a second inheritance
+                WithArrivals(Parameters(new DateOnly(1975, 9, 30), new DateOnly(2027, 1, 1), 100_000)),
+                // Two annuities on their own terms, the second a qualified SPIA
+                WithTwoAnnuities(Parameters(new DateOnly(1961, 5, 2), new DateOnly(2027, 7, 1), 140_000)),
+                // Annuities bought during the plan, from each balance and from money arriving
+                WithPlannedPurchases(Parameters(new DateOnly(1975, 9, 30), new DateOnly(2027, 1, 1), 95_000)),
+                WithArrivalPurchase(Parameters(new DateOnly(1961, 5, 2), new DateOnly(2027, 7, 1), 130_000))
             };
             var strategy = WithdrawalStrategies.For(order);
             var ceiling = ConversionTargets.CeilingFor(target);

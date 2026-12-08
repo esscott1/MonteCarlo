@@ -65,7 +65,11 @@ namespace MonteCarloSimulation.Core
             RothBasis *= before > 0 ? Roth / before : 0;
         }
 
-        // After-tax cash (NewMoney, surplus Social Security) - a contribution, not a gain, so it adds to
+        // Tax Deferred money arriving (a rollover, MoneyKind.TaxDeferred): no tax now and no basis, so it's drawn and
+        // taxed later like the rest of Tax Deferred.
+        public void DepositTaxable(double amount) => Taxable += amount;
+
+        // After-tax cash (money arriving after tax, surplus Social Security) - a contribution, not a gain, so it adds to
         // balance and basis alike.
         public void DepositBrokerageCash(double amount)
         {

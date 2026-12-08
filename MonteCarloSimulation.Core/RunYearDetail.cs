@@ -60,13 +60,27 @@ namespace MonteCarloSimulation.Core
         public required double SocialSecurityTax { get; init; }
         // Monthly Social Security payments received this year (fewer than 12 in the first year of benefits or a partial year)
         public required int SocialSecurityMonths { get; init; }
-        // An annuity's payments this year (Annuity): the gross amount, the part that's ordinary income (the rest is a
-        // tax-free return of basis), the tax that part adds on top of taxable Social Security (paid out of the
-        // payments), and how many monthly payments fell in the year. All 0 without an annuity.
+        // The annuities' payments this year (SimulationParameters.Annuities), summed: the gross amount, the part that's
+        // ordinary income (the rest is a tax-free return of basis), the tax that part adds on top of taxable Social
+        // Security (paid out of the payments), and the most monthly payments any one annuity made in the year. All 0
+        // without an annuity. AnnuityIncomeEach is each annuity's gross amount, in the parameters' order.
         public required double AnnuityIncome { get; init; }
         public required double AnnuityTaxableIncome { get; init; }
         public required double AnnuityTax { get; init; }
         public required int AnnuityPayments { get; init; }
+        public required IReadOnlyList<double> AnnuityIncomeEach { get; init; }
+        // Annuities bought during the plan (PlannedPurchase): the price each annuity's purchase paid this year, and the share
+        // of its planned price that was (1 in full, less when its source fell short), in the parameters' order; empty lists
+        // when nothing is planned. The price isn't a withdrawal. AnnuityPurchaseTax is the capital gains tax a
+        // Brokerage-funded purchase caused this year (part of CapitalGainsTaxAmount; the sale paying it is in
+        // BrokerageWithdrawal, or RothWithdrawal when Brokerage fell short).
+        public required IReadOnlyList<double> AnnuityPurchasedEach { get; init; }
+        public required IReadOnlyList<double> AnnuityPurchaseShareEach { get; init; }
+        public required double AnnuityPurchaseTax { get; init; }
+        // Money arriving at the end of this year (SimulationParameters.MoneyArrivals): after-tax money deposited into
+        // Brokerage as basis, and Tax Deferred money deposited into Tax Deferred. Not tax detail.
+        public required double MoneyArrivedAfterTax { get; init; }
+        public required double MoneyArrivedTaxDeferred { get; init; }
         // The required minimum distribution taken from Tax Deferred this year (0 before RMDs start; part of
         // TaxableWithdrawal, its tax part of TaxDeferredWithdrawalTax), the Uniform Lifetime Table divisor behind it
         // (null before RMDs start), and its after-tax amount beyond the year's need, saved to Brokerage.

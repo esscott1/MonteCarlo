@@ -26,6 +26,8 @@ namespace MonteCarloSimulation.Core
         public double Basis { get; init; }
         // The yearly cost-of-living increase (0.02 = 2%), applied each January after the first payment's year; 0 for none.
         public double AnnualIncrease { get; init; }
+        // Null: already owned, its cost not taken from anything. Otherwise bought during the plan (PlannedPurchase).
+        public PlannedPurchase? Purchase { get; init; }
 
         // Each payment in `calendarYear` (every payment in a calendar year is the same).
         internal double PaymentIn(int calendarYear) =>

@@ -338,8 +338,7 @@ namespace MonteCarloSimulation.Web.Tests
             InitialRothUnrealizedGain = 0,
             InitialBrokerageBasis = 200_000,
             InitialBrokerageUnrealizedGain = 200_000,
-            NewMoney = 0,
-            YearNewMoney = 10,
+            MoneyArrivals = [new MoneyArrivalRequest { Amount = 0, Years = 10 }],
             SocialSecurityStartDate = new DateOnly(2031, 7, 7),
             SocialSecurityMonthlyAmount = 2_750,
             AnnualStandardDeduction = 16_000,
@@ -383,7 +382,7 @@ namespace MonteCarloSimulation.Web.Tests
             using var app = App();
             var request = FreeRunRequest();
             request.EnableRothConversions = true;
-            request.NewMoney = 500_000;
+            request.MoneyArrivals = [new MoneyArrivalRequest { Amount = 500_000, Years = 10 }];
             request.AnnualStandardDeduction = 20_000;
             request.StockReturn = 0.09;
             request.StockBondCorrelation = 0.3;
@@ -391,7 +390,7 @@ namespace MonteCarloSimulation.Web.Tests
             var errors = await ErrorsAsync(await PostAsync(app, "/api/run", request), HttpStatusCode.Forbidden);
 
             Assert.Equal("Roth conversions are a Plus feature.", errors.GetProperty("enableRothConversions")[0].GetString());
-            Assert.Equal("Inheritance is a Plus feature.", errors.GetProperty("newMoney")[0].GetString());
+            Assert.Equal("Inheritance is a Plus feature.", errors.GetProperty("moneyArrivals[0].amount")[0].GetString());
             Assert.Equal("Changing the standard deduction is a Plus feature.", errors.GetProperty("annualStandardDeduction")[0].GetString());
             Assert.Equal(FreeTier.CustomReturnsMessage, errors.GetProperty("stockReturn")[0].GetString());
             Assert.Equal(FreeTier.CustomReturnsMessage, errors.GetProperty("stockBondCorrelation")[0].GetString());
@@ -441,7 +440,7 @@ namespace MonteCarloSimulation.Web.Tests
             string cookie = await UnlockAsync(Client(app), "plus", PlusCode);
             var request = FreeRunRequest();
             request.EnableRothConversions = true;
-            request.NewMoney = 500_000;
+            request.MoneyArrivals = [new MoneyArrivalRequest { Amount = 500_000, Years = 10 }];
             request.AnnualStandardDeduction = 20_000;
             request.StockReturn = 0.09;
 
@@ -450,17 +449,60 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         }
 
+        // A Free visitor's one row stays at 0 (its locked default); money in any row is refused on that row's key
+        [Fact]
+        public async Task AFreeVisitor_SendingMoneyInASecondRow_GetsA403OnThatRow()
+        {
+            using var app = App();
+            var request = FreeRunRequest();
+            request.MoneyArrivals =
+            [
+                new MoneyArrivalRequest { Amount = 0, Years = 10 },
+                new MoneyArrivalRequest { Amount = 250_000, Years = 4, Kind = "taxDeferred" }
+            ];
+
+            var errors = await ErrorsAsync(await PostAsync(app, "/api/run", request), HttpStatusCode.Forbidden);
+
+            Assert.Equal("Inheritance is a Plus feature.", errors.GetProperty("moneyArrivals[1].amount")[0].GetString());
+            Assert.False(errors.TryGetProperty("moneyArrivals[0].amount", out _));
+        }
+
+        [Fact]
+        public async Task APlusVisitor_RunsThreeMoneyArrivals()
+        {
+            using var app = App();
+            string cookie = await UnlockAsync(Client(app), "plus", PlusCode);
+            var request = FreeRunRequest();
+            request.MoneyArrivals =
+            [
+                new MoneyArrivalRequest { Amount = 500_000, Years = 10 },
+                new MoneyArrivalRequest { Amount = 250_000, Years = 4, Kind = "taxDeferred" },
+                new MoneyArrivalRequest { Amount = 100_000, Years = 1, Kind = "afterTax" }
+            ];
+
+            using var response = await PostAsync(app, "/api/run", request, cookie);
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            Assert.Equal(3, body.RootElement.GetProperty("parameters").GetProperty("moneyArrivals").GetArrayLength());
+        }
+
         // --- The Annuity tab: Plus, its COLA Pro ---
 
         // A DIA paying $2,600 a month from a little over two years out, with the default $400,000 basis
         private static RunRequest WithAnnuity(RunRequest request, bool cola = false)
         {
-            request.IncludeAnnuity = true;
-            request.AnnuityMonthlyAmount = 2_600;
-            request.AnnuityInvestment = 400_000;
-            request.AnnuityType = "dia";
-            request.AnnuityStartDate = DateOnly.FromDateTime(DateTime.Today).AddYears(2).AddMonths(1);
-            request.AnnuityCola = cola;
+            request.Annuities =
+            [
+                new AnnuityRequest
+                {
+                    MonthlyAmount = 2_600,
+                    Investment = 400_000,
+                    Type = "dia",
+                    StartDate = DateOnly.FromDateTime(DateTime.Today).AddYears(2).AddMonths(1),
+                    Cola = cola
+                }
+            ];
             return request;
         }
 
@@ -471,8 +513,32 @@ namespace MonteCarloSimulation.Web.Tests
 
             var errors = await ErrorsAsync(await PostAsync(app, "/api/run", WithAnnuity(FreeRunRequest(), cola: true)), HttpStatusCode.Forbidden);
 
-            Assert.Equal("Annuities are a Plus feature.", errors.GetProperty("includeAnnuity")[0].GetString());
-            Assert.Equal("An annuity COLA is a Plus feature.", errors.GetProperty("annuityCola")[0].GetString());
+            Assert.Equal("Annuities are a Plus feature.", errors.GetProperty("annuities")[0].GetString());
+            Assert.Equal("An annuity COLA is a Plus feature.", errors.GetProperty("annuities[0].cola")[0].GetString());
+
+            // Two annuities, only the second with a COLA: the COLA is named on its own row
+            var two = WithAnnuity(FreeRunRequest());
+            two.Annuities = [.. two.Annuities, new AnnuityRequest { MonthlyAmount = 900, Investment = 150_000, Type = "spia", Cola = true }];
+            var twoErrors = await ErrorsAsync(await PostAsync(app, "/api/run", two), HttpStatusCode.Forbidden);
+            Assert.True(twoErrors.TryGetProperty("annuities", out _));
+            Assert.True(twoErrors.TryGetProperty("annuities[1].cola", out _));
+            Assert.False(twoErrors.TryGetProperty("annuities[0].cola", out _));
+        }
+
+        // A planned purchase is an annuity too: Plus
+        [Fact]
+        public async Task AFreeVisitor_PlanningAnAnnuityPurchase_GetsA403()
+        {
+            using var app = App();
+            var request = FreeRunRequest();
+            request.Annuities =
+            [
+                new AnnuityRequest { MonthlyAmount = 1_000, Investment = 200_000, Type = "spia", PaidWith = "taxDeferred", PurchaseDate = new DateOnly(2034, 7, 1) }
+            ];
+
+            var errors = await ErrorsAsync(await PostAsync(app, "/api/run", request), HttpStatusCode.Forbidden);
+
+            Assert.Equal("Annuities are a Plus feature.", errors.GetProperty("annuities")[0].GetString());
         }
 
         [Fact]
@@ -484,7 +550,7 @@ namespace MonteCarloSimulation.Web.Tests
             using var response = await PostAsync(app, "/api/run", WithAnnuity(FreeRunRequest()), cookie);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            var annuity = body.RootElement.GetProperty("parameters").GetProperty("annuity");
+            var annuity = body.RootElement.GetProperty("parameters").GetProperty("annuities")[0];
             Assert.Equal(400_000, annuity.GetProperty("basis").GetDouble());
             Assert.Equal(0, annuity.GetProperty("annualIncrease").GetDouble());
             var years = body.RootElement.GetProperty("output").GetProperty("result").GetProperty("runs")[0].GetProperty("years").EnumerateArray().ToList();
@@ -496,7 +562,7 @@ namespace MonteCarloSimulation.Web.Tests
             using var withCola = await PostAsync(app, "/api/run", WithAnnuity(FreeRunRequest(), cola: true), cookie);
             Assert.Equal(HttpStatusCode.OK, withCola.StatusCode);
             using var colaBody = JsonDocument.Parse(await withCola.Content.ReadAsStringAsync());
-            var colaAnnuity = colaBody.RootElement.GetProperty("parameters").GetProperty("annuity");
+            var colaAnnuity = colaBody.RootElement.GetProperty("parameters").GetProperty("annuities")[0];
             Assert.Equal(MonteCarloSimulation.Core.Annuity.ColaIncrease, colaAnnuity.GetProperty("annualIncrease").GetDouble());
             Assert.Equal(2_600, colaAnnuity.GetProperty("monthlyPayment").GetDouble());
         }
@@ -507,13 +573,13 @@ namespace MonteCarloSimulation.Web.Tests
             using var app = App();
             string cookie = await UnlockAsync(Client(app), "pro", ProCode);
             var request = WithAnnuity(FreeRunRequest(), cola: true);
-            request.AnnuityTaxDeferred = true;
+            request.Annuities[0].TaxDeferred = true;
 
             using var response = await PostAsync(app, "/api/run", request, cookie);
 
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            var annuity = body.RootElement.GetProperty("parameters").GetProperty("annuity");
+            var annuity = body.RootElement.GetProperty("parameters").GetProperty("annuities")[0];
             Assert.Equal(0, annuity.GetProperty("basis").GetDouble()); // in a tax-deferred account: every payment taxed
             Assert.Equal(0.02, annuity.GetProperty("annualIncrease").GetDouble());
         }
@@ -524,23 +590,23 @@ namespace MonteCarloSimulation.Web.Tests
             using var app = App();
             string cookie = await UnlockAsync(Client(app), "plus", PlusCode);
             var tooSoon = WithAnnuity(FreeRunRequest());
-            tooSoon.AnnuityStartDate = DateOnly.FromDateTime(DateTime.Today).AddYears(1);
+            tooSoon.Annuities[0].StartDate = DateOnly.FromDateTime(DateTime.Today).AddYears(1);
 
             var errors = await ErrorsAsync(await PostAsync(app, "/api/run", tooSoon, cookie), HttpStatusCode.BadRequest);
-            Assert.Equal("A DIA's payments must start at least 2 years from today.", errors.GetProperty("annuityStartDate")[0].GetString());
+            Assert.Equal("A DIA's payments must start at least 2 years from today.", errors.GetProperty("annuities[0].startDate")[0].GetString());
 
-            tooSoon.AnnuityType = "spia";
+            tooSoon.Annuities[0].Type = "spia";
             using var spia = await PostAsync(app, "/api/run", tooSoon, cookie);
             Assert.Equal(HttpStatusCode.OK, spia.StatusCode);
             using var body = JsonDocument.Parse(await spia.Content.ReadAsStringAsync());
             // A SPIA pays from the Retire On date
-            Assert.Equal("2027-01-01", body.RootElement.GetProperty("parameters").GetProperty("annuity").GetProperty("firstPayment").GetString());
+            Assert.Equal("2027-01-01", body.RootElement.GetProperty("parameters").GetProperty("annuities")[0].GetProperty("firstPayment").GetString());
         }
 
         [Theory]
-        [InlineData("annuityMonthlyAmount")]
-        [InlineData("annuityInvestment")]
-        [InlineData("annuityType")]
+        [InlineData("annuities[0].monthlyAmount")]
+        [InlineData("annuities[0].investment")]
+        [InlineData("annuities[0].type")]
         public async Task AnAnnuitysInputs_AreValidated(string field)
         {
             using var app = App();
@@ -548,9 +614,9 @@ namespace MonteCarloSimulation.Web.Tests
             var request = WithAnnuity(FreeRunRequest(), cola: true);
             switch (field)
             {
-                case "annuityMonthlyAmount": request.AnnuityMonthlyAmount = 0; break;
-                case "annuityInvestment": request.AnnuityInvestment = -1; break;
-                case "annuityType": request.AnnuityType = "variable"; break;
+                case "annuities[0].monthlyAmount": request.Annuities[0].MonthlyAmount = 0; break;
+                case "annuities[0].investment": request.Annuities[0].Investment = -1; break;
+                case "annuities[0].type": request.Annuities[0].Type = "variable"; break;
             }
 
             var errors = await ErrorsAsync(await PostAsync(app, "/api/run", request, cookie), HttpStatusCode.BadRequest);
@@ -933,8 +999,7 @@ namespace MonteCarloSimulation.Web.Tests
                 SocialSecurityAt70 = 4_836,
                 AnnualStandardDeduction = 16_000,
                 EnableRothConversions = true,
-                NewMoney = 1_000_000,
-                YearNewMoney = 10,
+                MoneyArrivals = [new MoneyArrivalRequest { Amount = 1_000_000, Years = 10 }],
                 StockAllocation = 0.6,
                 BondAllocation = 0.3,
                 CashAllocation = 0.1,
@@ -950,7 +1015,7 @@ namespace MonteCarloSimulation.Web.Tests
             var errors = await ErrorsAsync(await PostAsync(app, "/api/optimal", request), HttpStatusCode.Forbidden);
 
             Assert.True(errors.TryGetProperty("enableRothConversions", out _));
-            Assert.True(errors.TryGetProperty("newMoney", out _));
+            Assert.True(errors.TryGetProperty("moneyArrivals[0].amount", out _));
         }
     }
 
