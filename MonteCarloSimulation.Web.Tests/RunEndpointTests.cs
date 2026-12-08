@@ -309,6 +309,23 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Equal("At most 3 can be entered.", errors.GetProperty("annuities")[0].GetString());
         }
 
+        // Each row is checked on its own: the second's DIA starting within two years is its own error
+        [Fact]
+        public async Task ASecondAnnuitysEarlyDiaStart_IsA400OnThatRow()
+        {
+            var request = DefaultRequest();
+            request.Annuities =
+            [
+                new AnnuityRequest { MonthlyAmount = 1_000, Investment = 200_000, Type = "spia" },
+                new AnnuityRequest { MonthlyAmount = 1_000, Investment = 200_000, Type = "dia", StartDate = DateOnly.FromDateTime(DateTime.Today).AddYears(1) }
+            ];
+
+            var errors = await ErrorsAsync(await PostAsync(request));
+
+            Assert.Equal("A DIA's payments must start at least 2 years from today.", errors.GetProperty("annuities[1].startDate")[0].GetString());
+            Assert.False(errors.TryGetProperty("annuities[0].startDate", out _));
+        }
+
         [Fact]
         public async Task TwoAnnuities_ArePaidEachOnItsOwnTerms()
         {

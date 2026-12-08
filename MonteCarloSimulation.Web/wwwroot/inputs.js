@@ -534,6 +534,7 @@ window.Inputs = (() => {
     return {
         parseNumber,
         formatWithCommas,
+        initMoneyInput,
         initMoneyInputs,
         initTabs,
         initCollapsibleInputs,

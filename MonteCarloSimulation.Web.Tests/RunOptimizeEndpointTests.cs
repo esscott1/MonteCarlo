@@ -98,8 +98,17 @@ namespace MonteCarloSimulation.Web.Tests
         [Fact]
         public async Task AScenarioThatOwnsAnAnnuity_WeighsNoPurchase()
         {
+            // Two owned annuities, a pre-tax SPIA and an after-tax DIA
             var request = DefaultRequest();
-            request.Annuities = [new AnnuityRequest { MonthlyAmount = 2_600, Investment = 400_000, Type = "spia" }];
+            request.Annuities =
+            [
+                new AnnuityRequest { MonthlyAmount = 2_600, Investment = 400_000, Type = "spia", TaxDeferred = true },
+                new AnnuityRequest
+                {
+                    MonthlyAmount = 1_500, Investment = 250_000, Type = "dia",
+                    StartDate = DateOnly.FromDateTime(DateTime.Today).AddYears(3)
+                }
+            ];
 
             using var response = await PostAsync("/api/run/optimize", request);
 
@@ -109,7 +118,7 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Equal(JsonValueKind.Null, optimum.GetProperty("purchase").ValueKind);
             // The owned annuity is simulated as income: the result is the Optimizer's on that plan
             var expected = SpendingOptimizer.Optimize(request.ToOptimizerInputs(purchase: null));
-            Assert.Single(request.ToOptimizerInputs(null).Template.Annuities);
+            Assert.Equal(2, request.ToOptimizerInputs(null).Template.Annuities.Count);
             Assert.Equal(JsonSerializer.Serialize(expected.Optimum, AppJsonOptions), optimum.GetRawText());
         }
 

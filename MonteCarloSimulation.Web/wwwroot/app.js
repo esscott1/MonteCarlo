@@ -52,27 +52,104 @@ function initSocialSecurityDefault() {
     followBirthdate();
 }
 
-// The Annuity tab (Plus, its COLA too): an annuity already owned. Its fields are disabled until "Include an annuity"
-// is ticked; a DIA shows its start date, at least two years from today (the visitor's own date).
-function initAnnuity() {
-    const include = form.elements['includeAnnuity'];
-    const details = document.getElementById('annuity-details');
-    const start = form.elements['annuityStartDate'];
+// The Annuity tab (Plus, its COLA too): up to three annuities already owned, each a row made from
+// #annuity-row-template (addAnnuityRow) whose names carry its index (annuityMonthlyAmount0, the radio group
+// annuityType0, ...). A DIA shows its start date, at least two years from today (the visitor's own date). Add annuity
+// is locked for a Free visitor (paywall.js), whose page then holds no rows.
+const MAX_ANNUITIES = 3;
+
+const annuityRows = () => [...document.querySelectorAll('#annuity-rows > .annuity-row')];
+// A row's field by its name without the index: MonthlyAmount, Investment, StartDate, TaxDeferred, Cola
+const annuityInput = (row, field) => row.querySelector(`[name^="annuity${field}"]`);
+const annuityType = (row) => row.querySelector('[name^="annuityType"]:checked')?.value ?? 'spia';
+
+function earliestDiaStart() {
     const today = new Date();
     const pad = (n) => String(n).padStart(2, '0');
-    const earliest = addYears(`${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`, 2);
+    return addYears(`${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`, 2);
+}
+
+// Each row's names and heading follow its place; Add annuity hides at three, and the "none" line shows at none
+function renumberAnnuities() {
+    const rows = annuityRows();
+    rows.forEach((row, i) => {
+        row.querySelectorAll('[name^="annuity"]').forEach((input) => { input.name = input.name.replace(/\d*$/, String(i)); });
+        row.querySelector('.annuity-row-title').textContent = t('runner.annuity.rowTitle', { n: i + 1 });
+    });
+    document.getElementById('annuity-add').hidden = rows.length >= MAX_ANNUITIES;
+    document.getElementById('annuity-none').hidden = rows.length > 0;
+}
+
+// The DIA start date shows, and is sent, only for a DIA
+function updateAnnuityRow(row) {
+    const dia = annuityType(row) === 'dia';
+    row.querySelector('.annuity-start').hidden = !dia;
+    annuityInput(row, 'StartDate').disabled = !dia;
+}
+
+function addAnnuityRow() {
+    const row = document.getElementById('annuity-row-template').content.firstElementChild.cloneNode(true);
+    I18n.applyStatic(row);
+    document.getElementById('annuity-rows').append(row);
+    renumberAnnuities();
+    const start = annuityInput(row, 'StartDate');
+    const earliest = earliestDiaStart();
     start.min = earliest;
-    // Also what a Free visitor's lock holds it at (paywall.js)
+    // Also what a lock holds it at (paywall.js)
     start.defaultValue = earliest;
     start.value = earliest;
-    const update = () => {
-        details.disabled = !include.checked;
-        const dia = form.elements['annuityType'].value === 'dia';
-        document.getElementById('annuity-start').hidden = !dia;
-        start.disabled = !dia;
-    };
-    [include, ...form.elements['annuityType']].forEach((input) => input.addEventListener('change', update));
-    update();
+    row.querySelectorAll('.money-input').forEach(Inputs.initMoneyInput);
+    initAnnuityCola(row);
+    updateAnnuityRow(row);
+    // Locked or outlined like every other paid input, for the visitor's tier
+    window.Paywall?.applyLocks?.();
+    Inputs.sizeInputs(form);
+    refreshAnnuityRate();
+    return row;
+}
+
+function clearAnnuities() {
+    annuityRows().forEach((row) => row.remove());
+    renumberAnnuities();
+}
+
+function initAnnuity() {
+    const add = document.getElementById('annuity-add');
+    add.addEventListener('click', () => {
+        if (annuityRows().length >= MAX_ANNUITIES) return;
+        const amount = annuityInput(addAnnuityRow(), 'MonthlyAmount');
+        amount.focus();
+        amount.select();
+    });
+    const rows = document.getElementById('annuity-rows');
+    rows.addEventListener('click', (e) => {
+        const remove = e.target.closest('.annuity-remove');
+        if (remove) {
+            remove.closest('.annuity-row').remove();
+            renumberAnnuities();
+            add.focus();
+            return;
+        }
+        const use = e.target.closest('.annuity-rate-use');
+        if (use) useAnnuityRate(use.closest('.annuity-row'), use);
+    });
+    rows.addEventListener('change', (e) => {
+        const row = e.target.closest('.annuity-row');
+        if (row && e.target.name?.startsWith('annuityType')) {
+            updateAnnuityRow(row);
+            renderAnnuityRate(row);
+        }
+    });
+    // The suggested payment scales with the investment; the rate per $100,000 doesn't change
+    rows.addEventListener('input', (e) => {
+        if (e.target.name?.startsWith('annuityInvestment')) renderAnnuityRate(e.target.closest('.annuity-row'));
+    });
+    // A Free visitor sends no annuity (the server would refuse it), so a tier that loses the feature loses its rows
+    const dropWhenLocked = () => { if (!Paywall.can('annuity')) clearAnnuities(); };
+    document.addEventListener('paywall:change', dropWhenLocked);
+    Paywall.ready.then(dropWhenLocked);
+    document.addEventListener('i18n:change', renumberAnnuities);
+    renumberAnnuities();
 }
 
 // The app's one COLA, as Core's Annuity has it (ColaIncrease, ColaFirstYearFactor; PagesTests keeps them equal): 2% each
@@ -80,19 +157,18 @@ function initAnnuity() {
 const COLA_RATE = 0.02;
 const COLA_FACTOR = 0.9;
 
-// Ticking COLA prices the monthly payment as a COLA annuity's first year, 10% less; unticking puts the level payment back
-// (the one it replaced, unless the visitor has typed another since, which is grossed up instead). The box's
-// data-priced says whether the field holds a COLA price, so only a real flip changes it - not a Free visitor's lock
-// (paywall.js fires change as it locks), and not a hand-off or shared link, whose payment already is what it is.
-function setColaPriced(priced) {
-    const cola = form.elements['annuityCola'];
+// Ticking a row's COLA prices its monthly payment as a COLA annuity's first year, 10% less; unticking puts the level
+// payment back (the one it replaced, unless the visitor has typed another since, which is grossed up instead). The
+// box's data-priced says whether the field holds a COLA price, so only a real flip changes it - not a Free visitor's
+// lock (paywall.js fires change as it locks), and not a hand-off or shared link, whose payment already is what it is.
+function setColaPriced(cola, priced) {
     cola.dataset.priced = String(priced);
     if (!priced) delete cola.dataset.plainAmount;
 }
 
-function initAnnuityCola() {
-    const cola = form.elements['annuityCola'];
-    const payment = form.elements['annuityMonthlyAmount'];
+function initAnnuityCola(row) {
+    const cola = annuityInput(row, 'Cola');
+    const payment = annuityInput(row, 'MonthlyAmount');
     const cents = (value) => Math.round(value * 100) / 100;
     cola.addEventListener('change', () => {
         if (cola.checked === (cola.dataset.priced === 'true')) return;
@@ -110,33 +186,61 @@ function initAnnuityCola() {
             payment.dispatchEvent(new Event('input', { bubbles: true }));
         }
         if (cola.checked) cola.dataset.priced = 'true';
-        else setColaPriced(false);
-        renderAnnuityRate();
+        else setColaPriced(cola, false);
+        renderAnnuityRate(row);
     });
-    setColaPriced(cola.checked);
+    setColaPriced(cola, cola.checked);
+}
+
+// A row's values, as given (an annuity from a hand-off or a link), into a new row. Its payment already is what was
+// paid, COLA or not. Returns true when a DIA's start date had passed the earliest allowed and was moved to it.
+function fillAnnuityRow(row, annuity) {
+    const set = (field, value) => {
+        const input = annuityInput(row, field);
+        if (!input.classList.contains('locked')) input.value = formatWithCommas(String(value));
+    };
+    set('MonthlyAmount', annuity.monthlyAmount ?? 0);
+    set('Investment', annuity.investment ?? 0);
+    const dia = annuity.type === 'dia';
+    row.querySelector(`[name^="annuityType"][value="${dia ? 'dia' : 'spia'}"]`).checked = true;
+    let moved = false;
+    if (dia) {
+        const start = annuityInput(row, 'StartDate');
+        moved = !annuity.startDate || annuity.startDate < start.min;
+        start.value = moved ? start.min : annuity.startDate;
+    }
+    annuityInput(row, 'TaxDeferred').checked = !!annuity.taxDeferred;
+    const cola = annuityInput(row, 'Cola');
+    if (!cola.classList.contains('locked')) cola.checked = !!annuity.cola;
+    setColaPriced(cola, cola.checked);
+    updateAnnuityRow(row);
+    return moved;
 }
 
 // The annuities as /api/run takes them. Read from the elements, not FormData: disabled controls aren't in FormData.
 function annuityRequest() {
-    const el = form.elements;
-    if (!el['includeAnnuity'].checked) return { annuities: [] };
-    const dia = el['annuityType'].value === 'dia';
     return {
-        annuities: [{
-            monthlyAmount: parseNumber(el['annuityMonthlyAmount'].value),
-            investment: parseNumber(el['annuityInvestment'].value),
-            type: el['annuityType'].value,
-            startDate: dia && el['annuityStartDate'].value ? el['annuityStartDate'].value : null,
-            taxDeferred: el['annuityTaxDeferred'].checked,
-            cola: el['annuityCola'].checked,
-        }],
+        annuities: annuityRows().map((row) => {
+            const type = annuityType(row);
+            const start = annuityInput(row, 'StartDate').value;
+            return {
+                monthlyAmount: parseNumber(annuityInput(row, 'MonthlyAmount').value),
+                investment: parseNumber(annuityInput(row, 'Investment').value),
+                type,
+                startDate: type === 'dia' && start ? start : null,
+                taxDeferred: annuityInput(row, 'TaxDeferred').checked,
+                cola: annuityInput(row, 'Cola').checked,
+            };
+        }),
     };
 }
 
-// The Annuity tab's suggested SPIA rate (Plus; choosing the gender is Pro, else the male rate): the best current payout
-// per $100,000 for the age at the Retire On Date, from the LifeAnnuities.us SPIA Payout Index by way of /api/spia-rate,
-// with the figures' as-of date. Shown for a SPIA only. The last answer is kept, so a language switch redraws it.
+// The suggested SPIA rate (Plus; choosing the gender is Pro, else the male rate), in each SPIA row: the best current
+// payout per $100,000 for the age at the Retire On Date, from the LifeAnnuities.us SPIA Payout Index by way of
+// /api/spia-rate, with the figures' as-of date. One rate serves every row (it depends only on the age and gender), each
+// row's amount from its own investment and COLA. The last answer is kept, so a language switch redraws it.
 let annuityRate = null;
+let annuityRateKey = null;
 let annuityRateRequest = 0;
 
 function annuityPurchaseAge() {
@@ -147,53 +251,59 @@ function annuityPurchaseAge() {
 }
 
 async function refreshAnnuityRate() {
-    const box = document.getElementById('annuity-rate');
-    const el = form.elements;
-    const request = ++annuityRateRequest;
-    if (!el['includeAnnuity'].checked || !Paywall.can('annuity')) {
-        box.hidden = true;
-        return;
-    }
-    if (el['annuityType'].value !== 'spia') {
-        annuityRate = { kind: 'dia' };
-        renderAnnuityRate();
+    const rows = annuityRows();
+    if (rows.length === 0 || !Paywall.can('annuity')) {
+        annuityRate = null;
+        annuityRateKey = null;
+        rows.forEach((row) => { row.querySelector('.annuity-rate').hidden = true; });
         return;
     }
     const age = annuityPurchaseAge();
-    if (age === null) {
-        box.hidden = true;
+    const sex = Paywall.can('annuity-gender') ? form.elements['annuitySex'].value : 'male';
+    const key = age === null ? null : `${age.toFixed(2)}|${sex}`;
+    if (key === annuityRateKey) {
+        renderAnnuityRates();
         return;
     }
-    const sex = Paywall.can('annuity-gender') ? el['annuitySex'].value : 'male';
+    const request = ++annuityRateRequest;
+    annuityRate = null;
+    annuityRateKey = key;
+    renderAnnuityRates();
+    if (key === null) return;
     try {
         const response = await fetch(`/api/spia-rate?age=${age.toFixed(2)}&sex=${sex}`);
         if (request !== annuityRateRequest) return;
-        if (!response.ok) {
-            box.hidden = true;
-            return;
-        }
-        annuityRate = { kind: 'rate', ...(await response.json()) };
+        annuityRate = response.ok ? await response.json() : null;
     } catch {
-        if (request === annuityRateRequest) box.hidden = true;
-        return;
+        if (request !== annuityRateRequest) return;
+        annuityRate = null;
     }
-    if (request === annuityRateRequest) renderAnnuityRate();
+    renderAnnuityRates();
 }
 
-function renderAnnuityRate() {
-    const box = document.getElementById('annuity-rate');
-    const text = document.getElementById('annuity-rate-text');
-    const use = document.getElementById('annuity-rate-use');
-    const source = document.getElementById('annuity-rate-source');
-    const rate = annuityRate;
-    if (!rate) return;
-    box.hidden = false;
-    if (rate.kind === 'dia') {
+function renderAnnuityRates() {
+    annuityRows().forEach(renderAnnuityRate);
+}
+
+function renderAnnuityRate(row) {
+    const box = row.querySelector('.annuity-rate');
+    const text = row.querySelector('.annuity-rate-text');
+    const use = row.querySelector('.annuity-rate-use');
+    const source = row.querySelector('.annuity-rate-source');
+    if (!Paywall.can('annuity')) {
+        box.hidden = true;
+        return;
+    }
+    if (annuityType(row) === 'dia') {
+        box.hidden = false;
         text.textContent = t('runner.rate.dia');
         use.hidden = true;
         source.innerHTML = '';
         return;
     }
+    const rate = annuityRate;
+    box.hidden = !rate;
+    if (!rate) return;
     const asOf = formatAsOf(rate.asOf);
     const links = {
         index: `<a href="${escapeHtml(rate.sourceUrl)}" target="_blank" rel="noopener">LifeAnnuities.us SPIA Payout Index</a>`,
@@ -205,9 +315,9 @@ function renderAnnuityRate() {
         source.innerHTML = t('runner.rate.sourcePublished', links);
         return;
     }
-    const investment = parseNumber(form.elements['annuityInvestment'].value) || 0;
+    const investment = parseNumber(annuityInput(row, 'Investment').value) || 0;
     // With a COLA, the first year's payment: 10% below the level payout the index quotes
-    const cola = form.elements['annuityCola'].checked;
+    const cola = annuityInput(row, 'Cola').checked;
     const plain = Math.round(rate.monthlyPer100k * investment / 100_000);
     const monthly = cola ? Math.round(plain * COLA_FACTOR) : plain;
     text.textContent = t(rate.estimated ? 'runner.rate.estimated' : 'runner.rate.published', {
@@ -224,22 +334,21 @@ function renderAnnuityRate() {
     source.innerHTML = t(rate.estimated ? 'runner.rate.sourceEstimated' : 'runner.rate.sourcePublished', links);
 }
 
+function useAnnuityRate(row, use) {
+    const payment = annuityInput(row, 'MonthlyAmount');
+    payment.value = formatWithCommas(use.dataset.amount);
+    payment.dispatchEvent(new Event('input', { bubbles: true }));
+    // The suggested payment is already priced for the COLA (or not); unticking it later goes back to the level one
+    const cola = annuityInput(row, 'Cola');
+    setColaPriced(cola, cola.checked);
+    if (cola.checked) cola.dataset.plainAmount = use.dataset.plainAmount;
+}
+
 function initAnnuityRate() {
     const el = form.elements;
-    [el['includeAnnuity'], ...el['annuityType'], ...el['annuitySex'], el['birthdate'], el['retirementDate']]
-        .forEach((input) => input.addEventListener('change', refreshAnnuityRate));
-    // The amount scales with the investment; the rate per $100,000 doesn't change
-    el['annuityInvestment'].addEventListener('input', renderAnnuityRate);
-    document.getElementById('annuity-rate-use').addEventListener('click', (e) => {
-        const payment = el['annuityMonthlyAmount'];
-        payment.value = formatWithCommas(e.currentTarget.dataset.amount);
-        payment.dispatchEvent(new Event('input', { bubbles: true }));
-        // The suggested payment is already priced for the COLA (or not); unticking it later goes back to the level one
-        setColaPriced(el['annuityCola'].checked);
-        if (el['annuityCola'].checked) el['annuityCola'].dataset.plainAmount = e.currentTarget.dataset.plainAmount;
-    });
+    [...el['annuitySex'], el['birthdate'], el['retirementDate']].forEach((input) => input.addEventListener('change', refreshAnnuityRate));
     document.addEventListener('paywall:change', refreshAnnuityRate);
-    document.addEventListener('i18n:change', renderAnnuityRate);
+    document.addEventListener('i18n:change', renderAnnuityRates);
     Paywall.ready.then(refreshAnnuityRate);
 }
 
@@ -322,7 +431,15 @@ function withdrawalBreakdown(yd) {
         const detail = yd.annuityPayments < 12
             ? t('runner.money.ssMonthsTax', { months: yd.annuityPayments, tax: formatCurrency(yd.annuityTax) })
             : t('runner.money.ssTax', { tax: formatCurrency(yd.annuityTax) });
-        parts.push(t('runner.money.annuity', { amount: formatCurrency(yd.annuityIncome), detail }) + annuityFootnote(yd));
+        // Several annuities: their total, with its tax and note, then each one that paid, by its number on the tab
+        const several = (view.parameters.annuities?.length ?? 0) > 1;
+        const each = several
+            ? bulletList((yd.annuityIncomeEach ?? []).flatMap((amount, i) => (amount > 0.5
+                ? [t('runner.money.annuityEach', { n: i + 1, amount: formatCurrency(amount) })]
+                : [])))
+            : '';
+        parts.push(t(several ? 'runner.money.annuities' : 'runner.money.annuity', { amount: formatCurrency(yd.annuityIncome), detail })
+            + annuityFootnote(yd) + each);
     }
     if (yd.rothConversionTaxWithheld > 0.5) {
         parts.push(t('runner.money.conversionWithheld', { amount: formatCurrency(yd.rothConversionTaxWithheld) }));
@@ -379,11 +496,16 @@ function rmdFootnote(yd) {
 }
 
 // How the year's annuity payments were taxed: part a tax-free return of basis (the first 26 years of a non-qualified
-// annuity), or all ordinary income (in a tax-deferred account, or once the basis has come back)
+// annuity), or all ordinary income (in a tax-deferred account, or once the basis has come back). For several
+// annuities, the year's total: the engine reports each one's payments, not its taxable part.
 function annuityFootnote(yd) {
     const returned = yd.annuityIncome - yd.annuityTaxableIncome;
     let text;
-    if (returned > 0.5) {
+    if ((view.parameters.annuities?.length ?? 0) > 1) {
+        text = returned > 0.5
+            ? t('runner.note.annuities.basis', { basis: formatCurrency(returned), taxable: formatCurrency(yd.annuityTaxableIncome) })
+            : t('runner.note.annuities.taxable');
+    } else if (returned > 0.5) {
         text = t('runner.note.annuity.basis', { basis: formatCurrency(returned), taxable: formatCurrency(yd.annuityTaxableIncome) });
     } else if (view.parameters.annuities?.[0]?.basis > 0) {
         text = t('runner.note.annuity.recovered');
@@ -602,16 +724,17 @@ function arrivalsLine(parameters) {
 
 // The annuity the run included: what it pays from when, any yearly increase, and how its payments are taxed
 function annuityLine(parameters) {
-    const annuity = parameters.annuities?.[0];
-    if (!annuity) return '';
-    return `<p>${t('runner.annuityLine', {
+    const annuities = parameters.annuities ?? [];
+    // One annuity as before; several by their numbers on the Annuity tab
+    return annuities.map((annuity, i) => `<p>${t(annuities.length > 1 ? 'runner.annuityLine.numbered' : 'runner.annuityLine', {
+        n: i + 1,
         amount: formatCurrency(annuity.monthlyPayment),
         start: I18n.monthYear(new Date(`${annuity.firstPayment}T00:00:00Z`)),
         cola: annuity.annualIncrease > 0 ? t('runner.annuityLine.cola', { rate: ratePercent(annuity.annualIncrease) }) : '',
         taxes: annuity.basis > 0
             ? t('runner.annuityLine.basis', { basis: formatCurrency(annuity.basis) })
             : t('runner.annuityLine.taxDeferred'),
-    })}</p>`;
+    })}</p>`).join('');
 }
 
 // The results summary: its first two lines (how many runs survived; the average ending balance and return), then the
@@ -1148,6 +1271,20 @@ function arrivalsOf(source) {
     return source.newMoney > 0 ? [{ amount: source.newMoney, years: source.yearNewMoney ?? 0, kind: 'afterTax' }] : [];
 }
 
+// The annuities of a request or a link: a list, or version 1's flat fields (includeAnnuity and one annuity's values)
+function annuitiesOf(source) {
+    if (Array.isArray(source.annuities)) return source.annuities;
+    if (!source.includeAnnuity) return [];
+    return [{
+        monthlyAmount: source.annuityMonthlyAmount,
+        investment: source.annuityInvestment,
+        type: source.annuityType,
+        startDate: source.annuityStartDate,
+        taxDeferred: source.annuityTaxDeferred,
+        cola: source.annuityCola,
+    }];
+}
+
 function readSimulatorHandoff() {
     try {
         const raw = sessionStorage.getItem(SIMULATOR_HANDOFF_KEY);
@@ -1201,23 +1338,22 @@ function applySimulatorHandoff() {
 }
 
 // The annuity the Optimizer decided to buy (with Tax Deferred money: the hand-off's Tax Deferred balance is already
-// what's left), as this page's own: a SPIA from the Retire On date in a tax-deferred account, with the app's COLA when
-// the Optimizer chose one (its payment is already the COLA's first year). Without one, the
-// Annuity tab is left off.
+// what's left), as this page's own, in Annuity 1 (any other rows go): a SPIA from the Retire On date in a
+// tax-deferred account, with the app's COLA when the Optimizer chose one (its payment is already the COLA's first
+// year). Without one, the Annuity tab holds none.
 function applyHandoffAnnuity(annuity) {
-    const el = form.elements;
-    el['includeAnnuity'].checked = !!annuity;
+    clearAnnuities();
     if (annuity) {
-        el['annuityMonthlyAmount'].value = formatWithCommas(String(annuity.monthlyPayment));
-        el['annuityInvestment'].value = formatWithCommas(String(annuity.investment));
-        el['annuityType'].value = 'spia';
-        // Bought with Tax Deferred money unless the hand-off says after-tax (Brokerage, Roth): then its price is its basis
-        el['annuityTaxDeferred'].checked = annuity.taxDeferred !== false;
-        el['annuityCola'].checked = !!annuity.cola;
+        fillAnnuityRow(addAnnuityRow(), {
+            monthlyAmount: annuity.monthlyPayment,
+            investment: annuity.investment,
+            type: 'spia',
+            // Bought with Tax Deferred money unless the hand-off says after-tax (Brokerage, Roth): then its price is its basis
+            taxDeferred: annuity.taxDeferred !== false,
+            cola: !!annuity.cola,
+        });
     }
-    setColaPriced(el['annuityCola'].checked);
-    // The tab redraws from all its fields (the DIA date, the suggested rate) on this one change
-    el['includeAnnuity'].dispatchEvent(new Event('change'));
+    refreshAnnuityRate();
 }
 
 function handoffText() {
@@ -1601,24 +1737,16 @@ function applyScenarioRequest(r) {
     Inputs.setMoneyArrivals(form, arrivalsOf(r));
     check('enableRothConversions', r.enableRothConversions);
 
+    // The annuities, each in its own row, unless they're locked (a Free visitor's page holds none). The app's one COLA
+    // rate: an older link's 1% or 3% opens as 2%. Each payment is already what was paid.
     let diaMoved = false;
-    check('includeAnnuity', r.includeAnnuity);
-    if (r.includeAnnuity && open('includeAnnuity')) {
-        setMoney('annuityMonthlyAmount', r.annuityMonthlyAmount);
-        setMoney('annuityInvestment', r.annuityInvestment);
-        set('annuityType', r.annuityType);
-        if (r.annuityType === 'dia') {
-            const start = el['annuityStartDate'];
-            diaMoved = r.annuityStartDate < start.min;
-            set('annuityStartDate', diaMoved ? start.min : r.annuityStartDate);
-        }
-        check('annuityTaxDeferred', r.annuityTaxDeferred);
-        // The app's one COLA rate: an older link's 1% or 3% opens as 2%. Its payment is already what was paid.
-        check('annuityCola', r.annuityCola);
+    if (!document.getElementById('annuity-add').classList.contains('locked')) {
+        clearAnnuities();
+        annuitiesOf(r).slice(0, MAX_ANNUITIES).forEach((annuity) => {
+            if (fillAnnuityRow(addAnnuityRow(), annuity)) diaMoved = true;
+        });
+        refreshAnnuityRate();
     }
-    setColaPriced(el['annuityCola'].checked);
-    // The tab redraws from all its fields (the DIA date, the suggested rate) on this one change
-    el['includeAnnuity'].dispatchEvent(new Event('change'));
 
     // Field by field rather than Inputs.setAssetMix, which would also fill a Free visitor's locked returns
     ['stockAllocation', 'bondAllocation', 'cashAllocation', 'stockReturn', 'stockStdDev', 'bondReturn', 'bondStdDev', 'cashReturn', 'cashStdDev']
@@ -1659,7 +1787,6 @@ Inputs.initMoneyArrivals(form);
 Inputs.sizeInputs(form);
 initSocialSecurityDefault();
 initAnnuity();
-initAnnuityCola();
 initAnnuityRate();
 Inputs.initCollapsibleInputs(form);
 initRunToggles();

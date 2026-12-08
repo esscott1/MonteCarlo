@@ -515,6 +515,14 @@ namespace MonteCarloSimulation.Web.Tests
 
             Assert.Equal("Annuities are a Plus feature.", errors.GetProperty("annuities")[0].GetString());
             Assert.Equal("An annuity COLA is a Plus feature.", errors.GetProperty("annuities[0].cola")[0].GetString());
+
+            // Two annuities, only the second with a COLA: the COLA is named on its own row
+            var two = WithAnnuity(FreeRunRequest());
+            two.Annuities = [.. two.Annuities, new AnnuityRequest { MonthlyAmount = 900, Investment = 150_000, Type = "spia", Cola = true }];
+            var twoErrors = await ErrorsAsync(await PostAsync(app, "/api/run", two), HttpStatusCode.Forbidden);
+            Assert.True(twoErrors.TryGetProperty("annuities", out _));
+            Assert.True(twoErrors.TryGetProperty("annuities[1].cola", out _));
+            Assert.False(twoErrors.TryGetProperty("annuities[0].cola", out _));
         }
 
         [Fact]

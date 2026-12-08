@@ -111,10 +111,12 @@ window.Paywall = (function () {
     }
 
     // A checkbox, radio button or select can't be read-only, so a lock disables it instead (the page reads it all the same)
-    const disablesWhenLocked = (input) => input.type === 'checkbox' || input.type === 'radio' || input.tagName === 'SELECT';
+    // A button (the Annuity tab's Add annuity) is disabled too, and has no value to put back
+    const disablesWhenLocked = (input) => input.type === 'checkbox' || input.type === 'radio' || input.tagName === 'SELECT'
+        || input.tagName === 'BUTTON';
 
     function lockInput(input, locked, tier) {
-        if (locked && !input.classList.contains('locked')) {
+        if (locked && !input.classList.contains('locked') && input.tagName !== 'BUTTON') {
             if (input.type === 'checkbox') {
                 input.checked = input.dataset.freeValue === 'true';
             } else if (input.type === 'radio') {
@@ -226,10 +228,18 @@ window.Paywall = (function () {
     }
 
     // The first read: the pages wait for it before sending a request, so a Free visitor never sends a locked value
+    let applied = false;
     const ready = Promise.all([load(), I18n.ready]).then(([first]) => {
         if (first) me = first;
+        applied = true;
         apply();
     });
+
+    // For inputs a page adds later (a money-arriving or annuity row). Not before the first read: until then every
+    // visitor looks Free, and locking would put a Plus visitor's values (a hand-off's, a link's) back to Free's.
+    function applyLocks() {
+        if (applied) apply();
+    }
 
     // A code entered in another tab, or coming back to this one
     try {
@@ -303,7 +313,7 @@ window.Paywall = (function () {
         can,
         decorate,
         // Locks, hides or outlines every [data-requires] element again, for inputs a page has just added
-        applyLocks: apply,
+        applyLocks,
         refresh,
         subscribeHref,
         get me() { return me; },

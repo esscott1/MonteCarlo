@@ -173,11 +173,11 @@ description: "Task list for #114: money arriving later, and several owned annuit
 
 ### Tests for User Story 2
 
-- [ ] T029 [P] [US2] Extend `MonteCarloSimulation.Core.Tests/AnnuityTests.cs`:
+- [X] T029 [P] [US2] Extend `MonteCarloSimulation.Core.Tests/AnnuityTests.cs`:
   - two annuities with different start dates and bases: the timeline's `AnnuityIncome`/`AnnuityTaxable` equal the sum of each one's `AnnuityYearIncome`, `AnnuityIncomeEach` holds each, and the DIA is 0 before its date;
   - an engine run taxes the pair stacked on Social Security, and `AnnuityTax` covers both.
 - [X] T030 [P] [US2] Extend `ComponentTests.EveryYear_OrdinaryTaxSources_SumToOrdinaryTax` and `CashFlowTests` with two annuities, and `LeanRunTests` with a household holding two annuities.
-- [ ] T031 [P] [US2] In `MonteCarloSimulation.Web.Tests/TierAccessTests.cs` (annuity group) and `RunEndpointTests.cs`:
+- [X] T031 [P] [US2] In `MonteCarloSimulation.Web.Tests/TierAccessTests.cs` (annuity group) and `RunEndpointTests.cs`:
   - 4 annuities is a 400;
   - a second row's DIA start within two years is a 400 on `annuities[1].startDate`;
   - Free with any annuity is a 403 on `annuities`;
@@ -187,18 +187,18 @@ description: "Task list for #114: money arriving later, and several owned annuit
 
 ### Implementation for User Story 2
 
-- [ ] T032 [US2] Turn the Annuity tab in `MonteCarloSimulation.Web/wwwroot/index.html` into rows. A `<template>` holds today's fields, with ids and names suffixed by row: Return, Investment, the SPIA rate box, SPIA/DIA with its start date, tax-deferred, COLA with its badge, and the footnotes. An **Add annuity** button (`data-requires="annuity"`, Plus badge, locked for Free) and a per-row **Remove** replace the Include checkbox. Each row is headed "Annuity 1/2/3".
-- [ ] T033 [US2] Make the annuity code in `MonteCarloSimulation.Web/wwwroot/app.js` work per row:
+- [X] T032 [US2] Turn the Annuity tab in `MonteCarloSimulation.Web/wwwroot/index.html` into rows. A `<template>` holds today's fields, with ids and names suffixed by row: Return, Investment, the SPIA rate box, SPIA/DIA with its start date, tax-deferred, COLA with its badge, and the footnotes. An **Add annuity** button (`data-requires="annuity"`, Plus badge, locked for Free) and a per-row **Remove** replace the Include checkbox. Each row is headed "Annuity 1/2/3".
+- [X] T033 [US2] Make the annuity code in `MonteCarloSimulation.Web/wwwroot/app.js` work per row:
   - `initAnnuity` (each DIA's start `min`/default of two years out), `initAnnuityCola`/`setColaPriced` (per-row `data-priced`), `initAnnuityRate`/`renderAnnuityRate` (per-row rate and **Use this rate**), and `initFormFootnotes` for added rows;
   - `annuityRequest` returns the list;
   - `applyHandoffAnnuity` fills row 1 from a hand-off or Optimize decision (clearing the other rows).
-- [ ] T034 [US2] Results in `MonteCarloSimulation.Web/wwwroot/app.js`:
+- [X] T034 [US2] Results in `MonteCarloSimulation.Web/wwwroot/app.js`:
   - `withdrawalBreakdown` shows one line per annuity from `annuityIncomeEach`, labelled "Annuity 1/2/3", or plain "Annuity" when there's one (FR-008);
   - `annuityFootnote` is computed per annuity from `parameters.annuities`;
   - `annuityLine` lists each annuity in the summary;
   - the who-paid note and `stillReceivedText` use the sum.
-- [ ] T035 [US2] Add the i18n keys for the rows, the numbered labels and the per-row errors (`field.annuities*`) to `en.json` and `es.json`, then run `node tools/i18n/review-sheet.mjs`.
-- [ ] T036 [US2] Update `MonteCarloSimulation.Web.Tests/PagesTests.cs`:
+- [X] T035 [US2] Add the i18n keys for the rows, the numbered labels and the per-row errors (`field.annuities*`) to `en.json` and `es.json`, then run `node tools/i18n/review-sheet.mjs`.
+- [X] T036 [US2] Update `MonteCarloSimulation.Web.Tests/PagesTests.cs`:
   - `ScenarioRunner_AnnuityTab_HasItsDefaultsAndNotes` for the template and the Add button;
   - `FreeValues…` for **Add annuity** locked and the COLA free value false;
   - `EnabledBadges…` for the annuity and COLA badges;
