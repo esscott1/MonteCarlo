@@ -247,8 +247,8 @@ description: "Task list for #114: money arriving later, and several owned annuit
 
 ## Phase 6: Polish and cross-cutting
 
-- [ ] T042 Rerun T018's bit-identity comparison on the finished branch. Then time the Optimal default request against T002's; it must be no more than 5% slower (SC-006).
-- [ ] T043 [P] Update `CLAUDE.md`'s Architecture to describe the lists rather than the single values:
+- [X] T042 Rerun T018's bit-identity comparison on the finished branch. Then time the Optimal default request against T002's; it must be no more than 5% slower (SC-006).
+- [X] T043 [P] Update `CLAUDE.md`'s Architecture to describe the lists rather than the single values:
   - the `SimulationParameters` and `RunSimulator` paragraphs, and the inheritance, Annuity and RMD bullets;
   - `RunYearDetail`;
   - the Scenario runner's Other Income and Annuity tabs;
@@ -256,9 +256,9 @@ description: "Task list for #114: money arriving later, and several owned annuit
   - the hand-off (version 3);
   - Gordon;
   - the `FreeTier` rules.
-- [ ] T044 [P] Update `README.md`'s Free/Plus list for money arriving and several annuities.
-- [ ] T045 Run the full suite (`dotnet test MonteCarlo.sln -c Release`, and from Git Bash `node --test .github/scripts/*.test.mjs tools/*/*.test.mjs`). Then run `dotnet run -c Release --project MonteCarloSimulation.StrategyLab -- --quick` and confirm its numbers equal the baseline (no `--publish`).
-- [ ] T046 Browser check of quickstart.md steps 1–9 (Plus, Free and Spanish) with `dotnet run --project MonteCarloSimulation.Web`. Record anything that differs.
+- [X] T044 [P] Update `README.md`'s Free/Plus list for money arriving and several annuities.
+- [X] T045 Run the full suite (`dotnet test MonteCarlo.sln -c Release`, and from Git Bash `node --test .github/scripts/*.test.mjs tools/*/*.test.mjs`). Then run `dotnet run -c Release --project MonteCarloSimulation.StrategyLab -- --quick` and confirm its numbers equal the baseline (no `--publish`).
+- [X] T046 Browser check of quickstart.md steps 1–9 (Plus, Free and Spanish) with `dotnet run --project MonteCarloSimulation.Web`. Record anything that differs.
 
 ---
 
