@@ -32,6 +32,7 @@ namespace MonteCarloSimulation.Web
             nameof(RunYearDetail.TaxDeferredWithdrawalTax),
             nameof(RunYearDetail.RothConversionOrdinaryTaxFromBrokerage),
             nameof(RunYearDetail.RothConversionOrdinaryTaxFromConversion),
+            nameof(RunYearDetail.AnnuityPurchaseTax),
         }.Select(JsonNamingPolicy.CamelCase.ConvertName).ToArray();
 
         private static readonly string LifetimeIrmaa = JsonNamingPolicy.CamelCase.ConvertName(nameof(RunSummary.LifetimeIrmaaSurcharges));

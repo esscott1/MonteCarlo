@@ -525,6 +525,22 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.False(twoErrors.TryGetProperty("annuities[0].cola", out _));
         }
 
+        // A planned purchase is an annuity too: Plus
+        [Fact]
+        public async Task AFreeVisitor_PlanningAnAnnuityPurchase_GetsA403()
+        {
+            using var app = App();
+            var request = FreeRunRequest();
+            request.Annuities =
+            [
+                new AnnuityRequest { MonthlyAmount = 1_000, Investment = 200_000, Type = "spia", PaidWith = "taxDeferred", PurchaseDate = new DateOnly(2034, 7, 1) }
+            ];
+
+            var errors = await ErrorsAsync(await PostAsync(app, "/api/run", request), HttpStatusCode.Forbidden);
+
+            Assert.Equal("Annuities are a Plus feature.", errors.GetProperty("annuities")[0].GetString());
+        }
+
         [Fact]
         public async Task APlusVisitor_RunsAnAnnuity_AsIncome_AndItsCola_At2Percent()
         {

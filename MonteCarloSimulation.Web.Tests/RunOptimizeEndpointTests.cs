@@ -122,6 +122,27 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Equal(JsonSerializer.Serialize(expected.Optimum, AppJsonOptions), optimum.GetRawText());
         }
 
+        // A planned purchase is part of the scenario: simulated as planned, and then the Optimizer buys nothing more
+        [Fact]
+        public async Task AScenarioThatPlansAPurchase_WeighsNoPurchase()
+        {
+            var request = DefaultRequest();
+            request.Annuities =
+            [
+                new AnnuityRequest { MonthlyAmount = 1_500, Investment = 300_000, Type = "spia", PaidWith = "brokerage", PurchaseDate = new DateOnly(2032, 1, 1) }
+            ];
+
+            using var response = await PostAsync("/api/run/optimize", request);
+
+            var events = Events(await response.Content.ReadAsStringAsync());
+            Assert.Equal(SpendingOptimizer.ClaimingAges.Count, events[0].GetProperty("totalSteps").GetInt32());
+            var optimum = events[^2].GetProperty("optimum");
+            Assert.Equal(JsonValueKind.Null, optimum.GetProperty("purchase").ValueKind);
+            var inputs = request.ToOptimizerInputs(purchase: null);
+            Assert.NotNull(Assert.Single(inputs.Template.Annuities).Purchase);
+            Assert.Equal(JsonSerializer.Serialize(SpendingOptimizer.Optimize(inputs).Optimum, AppJsonOptions), optimum.GetRawText());
+        }
+
         [Fact]
         public async Task TheRunsOwnResults_AreUnchanged_ByTheSharedParameters()
         {

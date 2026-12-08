@@ -279,7 +279,7 @@ description: "Task list for #114: money arriving later, several annuities, and p
   - **a planned DIA** pays nothing before its start date;
   - **two purchases from one source in one year** are paid in row order.
 - [ ] T048 [P] [US4] Extend `CashFlowTests`, `ComponentTests.EveryYear_OrdinaryTaxSources_SumToOrdinaryTax` and `LeanRunTests` with a household holding one planned purchase from each source (one bought in part). Withdrawals less taxes must equal spending plus surcharges and surpluses, with the price outside withdrawals. Lean and full runs must agree on outcome and final balances.
-- [ ] T049 [P] [US4] `MonteCarloSimulation.Web.Tests/RunEndpointTests.cs`:
+- [X] T049 [P] [US4] `MonteCarloSimulation.Web.Tests/RunEndpointTests.cs`:
   - 400s on `annuities[i].paidWith` (unknown value, a missing or zero money-arriving row), `annuities[i].purchaseDate` (missing, before Retire On, past the horizon), `annuities[i].startDate` (a planned DIA not after the purchase date, or more than 2 years after it) and `annuities[i].investment` (two purchases overdrawing one money-arriving row);
   - the echo of `purchase`, and `annuityPurchasedEach`/`annuityPurchaseShareEach` in `years[]`;
   - a planned purchase with `paidWith` missing runs as owned.
@@ -308,7 +308,7 @@ description: "Task list for #114: money arriving later, several annuities, and p
   - **harvesting** then as now.
   
   `Report` fills `AnnuityPurchasedEach`, `AnnuityPurchaseShareEach` and `AnnuityPurchaseTax`, puts the tax sale in `BrokerageWithdrawal` and both sales' gains in `RealizedGains`, and scales `AnnuityIncomeEach`. Add the three fields to `RunYearDetail.cs`. Keep the per-year path allocation-free.
-- [ ] T054 [US4] `MonteCarloSimulation.Web/AnnuityRequest.cs` (`PaidWith`, `PurchaseDate`, validation per contracts/api-requests.md, mapping to `PlannedPurchase` with the money-arriving date derived and the basis set from the source), `RunRequest.cs` (cross-row money-arriving totals, error keys), and `FreeRunView` (`annuityPurchaseTax` as tax detail).
+- [X] T054 [US4] `MonteCarloSimulation.Web/AnnuityRequest.cs` (`PaidWith`, `PurchaseDate`, validation per contracts/api-requests.md, mapping to `PlannedPurchase` with the money-arriving date derived and the basis set from the source), `RunRequest.cs` (cross-row money-arriving totals, error keys), and `FreeRunView` (`annuityPurchaseTax` as tax detail).
 - [ ] T055 [US4] `MonteCarloSimulation.Web/wwwroot/index.html` row template and `app.js`:
   - a **Paid with** select and a **Purchase date** field per row (research R14), with options for existing money-arriving rows only, kept in step as rows are added or removed;
   - the disabled tax-deferred box showing the source's treatment;

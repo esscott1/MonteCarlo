@@ -353,5 +353,200 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Equal([12_000, 24_000], diaYear.GetProperty("annuityIncomeEach").EnumerateArray().Select(x => x.GetDouble()));
             Assert.Equal(36_000, diaYear.GetProperty("annuityIncome").GetDouble());
         }
+
+        // Planned purchases: an annuity bought later with Tax Deferred, Brokerage or Roth money on its purchase date, or
+        // with money arriving as it arrives (January 1 after that model year)
+        private static JsonElement Echoed(JsonDocument body, int index) =>
+            body.RootElement.GetProperty("parameters").GetProperty("annuities")[index];
+
+        private static List<JsonElement> FirstRunYears(JsonDocument body) =>
+            body.RootElement.GetProperty("output").GetProperty("result").GetProperty("runs")[0].GetProperty("years").EnumerateArray().ToList();
+
+        [Fact]
+        public async Task AnAnnuityWithoutPaidWith_IsOwned()
+        {
+            var request = DefaultRequest();
+            request.Annuities = [new AnnuityRequest { MonthlyAmount = 1_000, Investment = 200_000, Type = "spia" }];
+
+            using var response = await PostAsync(request);
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            Assert.Equal(JsonValueKind.Null, Echoed(body, 0).GetProperty("purchase").ValueKind);
+            Assert.Equal("2027-01-01", Echoed(body, 0).GetProperty("firstPayment").GetString());
+        }
+
+        [Fact]
+        public async Task AnUnknownPaidWith_IsA400()
+        {
+            var request = DefaultRequest();
+            request.Annuities = [new AnnuityRequest { MonthlyAmount = 1_000, Investment = 200_000, Type = "spia", PaidWith = "savings" }];
+
+            var errors = await ErrorsAsync(await PostAsync(request));
+
+            Assert.Equal("Must be Already owned, Tax Deferred, Brokerage, Roth or a money-arriving row.",
+                errors.GetProperty("annuities[0].paidWith")[0].GetString());
+        }
+
+        [Theory]
+        [InlineData("taxDeferred", "TaxDeferred", 0)]
+        [InlineData("brokerage", "Brokerage", 200_000)]
+        [InlineData("roth", "Roth", 200_000)]
+        public async Task APlannedPurchase_IsEchoedAndReportedInTheYearTable(string paidWith, string source, double basis)
+        {
+            var request = DefaultRequest();
+            request.Annuities =
+            [
+                new AnnuityRequest { MonthlyAmount = 1_000, Investment = 200_000, Type = "spia", PaidWith = paidWith, PurchaseDate = new DateOnly(2034, 7, 1) }
+            ];
+
+            using var response = await PostAsync(request);
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var annuity = Echoed(body, 0);
+            Assert.Equal("2034-07-01", annuity.GetProperty("firstPayment").GetString());
+            Assert.Equal(basis, annuity.GetProperty("basis").GetDouble());
+            var purchase = annuity.GetProperty("purchase");
+            Assert.Equal("2034-07-01", purchase.GetProperty("date").GetString());
+            Assert.Equal(source, purchase.GetProperty("source").GetString());
+            Assert.Equal(200_000, purchase.GetProperty("price").GetDouble());
+            var years = FirstRunYears(body);
+            Assert.All(years, year =>
+            {
+                Assert.Single(year.GetProperty("annuityPurchasedEach").EnumerateArray());
+                Assert.Single(year.GetProperty("annuityPurchaseShareEach").EnumerateArray());
+                Assert.Equal(JsonValueKind.Number, year.GetProperty("annuityPurchaseTax").ValueKind);
+            });
+            // Nothing is paid before the purchase
+            Assert.All(years.Where(year => year.GetProperty("calendarYear").GetInt32() < 2034),
+                year => Assert.Equal(0, year.GetProperty("annuityIncome").GetDouble()));
+        }
+
+        [Theory]
+        [InlineData(2026, 6, 1)]
+        [InlineData(2067, 1, 1)]
+        public async Task APurchaseDateOutsideThePlan_IsA400(int year, int month, int day)
+        {
+            var request = DefaultRequest();
+            request.Annuities =
+            [
+                new AnnuityRequest { MonthlyAmount = 1_000, Investment = 200_000, Type = "spia", PaidWith = "brokerage", PurchaseDate = new DateOnly(year, month, day) }
+            ];
+
+            var errors = await ErrorsAsync(await PostAsync(request));
+
+            Assert.Equal("The purchase date must be on or after the Retire On date and before the plan ends.",
+                errors.GetProperty("annuities[0].purchaseDate")[0].GetString());
+        }
+
+        [Fact]
+        public async Task APlannedPurchaseOfNothing_IsA400()
+        {
+            var request = DefaultRequest();
+            request.Annuities =
+            [
+                new AnnuityRequest { MonthlyAmount = 1_000, Investment = 0, Type = "spia", PaidWith = "roth", PurchaseDate = new DateOnly(2030, 1, 1) }
+            ];
+
+            var errors = await ErrorsAsync(await PostAsync(request));
+
+            Assert.Equal("A planned purchase's investment amount must be positive.", errors.GetProperty("annuities[0].investment")[0].GetString());
+        }
+
+        // A planned DIA starts after its purchase, no more than 2 years after it; the 2-years-from-today rule is the owned one's
+        [Theory]
+        [InlineData(2034, 7, 1, false)]
+        [InlineData(2036, 7, 2, false)]
+        [InlineData(2036, 7, 1, true)]
+        [InlineData(2035, 1, 1, true)]
+        public async Task APlannedDiasStart_IsWithinTwoYearsOfItsPurchase(int year, int month, int day, bool valid)
+        {
+            var request = DefaultRequest();
+            request.Annuities =
+            [
+                new AnnuityRequest
+                {
+                    MonthlyAmount = 1_000, Investment = 200_000, Type = "dia", PaidWith = "taxDeferred",
+                    PurchaseDate = new DateOnly(2034, 7, 1), StartDate = new DateOnly(year, month, day)
+                }
+            ];
+
+            using var response = await PostAsync(request);
+
+            if (valid)
+            {
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+                Assert.Equal(new DateOnly(year, month, day).ToString("yyyy-MM-dd"), Echoed(body, 0).GetProperty("firstPayment").GetString());
+                Assert.Equal("2034-07-01", Echoed(body, 0).GetProperty("purchase").GetProperty("date").GetString());
+            }
+            else
+            {
+                var errors = await ErrorsAsync(response);
+                Assert.Equal("A planned DIA's payments must start after its purchase date, no more than 2 years after it, and before the plan ends.",
+                    errors.GetProperty("annuities[0].startDate")[0].GetString());
+            }
+        }
+
+        // Money arriving buys as it arrives: January 1 after its model year, and its kind sets the tax treatment
+        [Theory]
+        [InlineData("afterTax", 400_000)]
+        [InlineData("taxDeferred", 0)]
+        public async Task MoneyArriving_BuysOnJanuaryFirstAfterItArrives(string kind, double basis)
+        {
+            var request = DefaultRequest();
+            request.MoneyArrivals = [new MoneyArrivalRequest { Amount = 1_000_000, Years = 10, Kind = kind }];
+            request.Annuities =
+            [
+                new AnnuityRequest { MonthlyAmount = 2_000, Investment = 400_000, Type = "spia", PaidWith = "arrival1", PurchaseDate = new DateOnly(2030, 1, 1) }
+            ];
+
+            using var response = await PostAsync(request);
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var annuity = Echoed(body, 0);
+            // Retiring in 2027, model year 10 is 2037: the money buys on January 1, 2038 (the request's purchase date is ignored)
+            Assert.Equal("2038-01-01", annuity.GetProperty("firstPayment").GetString());
+            Assert.Equal(basis, annuity.GetProperty("basis").GetDouble());
+            var purchase = annuity.GetProperty("purchase");
+            Assert.Equal("MoneyArriving", purchase.GetProperty("source").GetString());
+            Assert.Equal(0, purchase.GetProperty("arrivalIndex").GetInt32());
+            var arrivalYear = FirstRunYears(body).Single(year => year.GetProperty("calendarYear").GetInt32() == 2037);
+            Assert.Equal(400_000, arrivalYear.GetProperty("annuityPurchasedEach")[0].GetDouble());
+        }
+
+        [Fact]
+        public async Task MoneyArrivingThatIsMissingOrOverdrawn_IsA400()
+        {
+            var request = DefaultRequest();
+            request.MoneyArrivals = [new MoneyArrivalRequest { Amount = 500_000, Years = 10 }];
+            request.Annuities =
+            [
+                new AnnuityRequest { MonthlyAmount = 1_000, Investment = 300_000, Type = "spia", PaidWith = "arrival1" },
+                new AnnuityRequest { MonthlyAmount = 1_000, Investment = 300_000, Type = "spia", PaidWith = "arrival1" },
+                new AnnuityRequest { MonthlyAmount = 1_000, Investment = 100_000, Type = "spia", PaidWith = "arrival2" }
+            ];
+
+            var errors = await ErrorsAsync(await PostAsync(request));
+
+            Assert.False(errors.TryGetProperty("annuities[0].investment", out _));
+            Assert.Equal("The annuities paid with money arriving 1 cost more than it brings.", errors.GetProperty("annuities[1].investment")[0].GetString());
+            Assert.Equal("Money arriving 2 has no money to pay for it.", errors.GetProperty("annuities[2].paidWith")[0].GetString());
+        }
+
+        [Fact]
+        public async Task MoneyArrivingInThePlansLastYear_IsTooLateToBuy()
+        {
+            var request = DefaultRequest();
+            request.MoneyArrivals = [new MoneyArrivalRequest { Amount = 500_000, Years = 39 }];
+            request.Annuities = [new AnnuityRequest { MonthlyAmount = 1_000, Investment = 300_000, Type = "spia", PaidWith = "arrival1" }];
+
+            var errors = await ErrorsAsync(await PostAsync(request));
+
+            Assert.Equal("Money arriving 1 arrives too late to buy an annuity before the plan ends.",
+                errors.GetProperty("annuities[0].paidWith")[0].GetString());
+        }
     }
 }

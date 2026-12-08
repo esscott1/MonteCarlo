@@ -51,7 +51,7 @@ namespace MonteCarloSimulation.Web
                 MoneyArrivals = MoneyArrivalRequest.ToArrivals(MoneyArrivals),
                 SocialSecurityStartDate = SocialSecurityStartDate,
                 SocialSecurityMonthlyAmount = SocialSecurityMonthlyAmount,
-                Annuities = AnnuityRequest.ToAnnuities(Annuities, RetirementDate),
+                Annuities = AnnuityRequest.ToAnnuities(Annuities, RetirementDate, MoneyArrivals),
                 AnnualStandardDeduction = AnnualStandardDeduction,
                 EnableRothConversions = EnableRothConversions,
                 ScenarioDescription = MixDescription()
@@ -98,7 +98,7 @@ namespace MonteCarloSimulation.Web
             MoneyArrivalRequest.Validate(MoneyArrivals, RetirementDate, Years, retirementValid, errors);
             if (SocialSecurityMonthlyAmount < 0) errors["socialSecurityMonthlyAmount"] = "Must be non-negative.";
             if (AnnualStandardDeduction < 0) errors["annualStandardDeduction"] = "Must be non-negative.";
-            AnnuityRequest.Validate(Annuities, errors);
+            AnnuityRequest.Validate(Annuities, RetirementDate, Years, retirementValid, MoneyArrivals, errors);
             FilingStatusInput.Validate(this, errors);
             ValidateAssetMix(errors);
             return errors;
