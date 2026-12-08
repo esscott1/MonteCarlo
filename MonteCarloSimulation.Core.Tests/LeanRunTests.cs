@@ -71,6 +71,37 @@ namespace MonteCarloSimulation.Core.Tests
             return parameters;
         }
 
+        // Annuities bought during the plan from each balance (PlannedPurchase): Brokerage mid-year, Roth behind the 59.5 gate
+        // (only its basis can pay, so paths buy part), and a Tax Deferred DIA starting a year after it's bought
+        private static SimulationParameters WithPlannedPurchases(SimulationParameters parameters)
+        {
+            var retire = parameters.RetirementDate;
+            var brokerageDate = retire.AddYears(3).AddMonths(5);
+            parameters.Annuities =
+            [
+                new Annuity { MonthlyPayment = 1_500, FirstPayment = brokerageDate, Basis = 250_000,
+                    Purchase = new PlannedPurchase(brokerageDate, PurchaseSource.Brokerage, 250_000) },
+                new Annuity { MonthlyPayment = 500, FirstPayment = retire.AddYears(2), Basis = 90_000,
+                    Purchase = new PlannedPurchase(retire.AddYears(2), PurchaseSource.Roth, 90_000) },
+                new Annuity { MonthlyPayment = 2_200, FirstPayment = retire.AddYears(9), Basis = 0,
+                    Purchase = new PlannedPurchase(retire.AddYears(8), PurchaseSource.TaxDeferred, 350_000) }
+            ];
+            return parameters;
+        }
+
+        // An annuity bought with an inheritance as it arrives
+        private static SimulationParameters WithArrivalPurchase(SimulationParameters parameters)
+        {
+            var date = new DateOnly(parameters.RetirementDate.Year + 4, 1, 1);
+            parameters.MoneyArrivals = [new MoneyArrival(500_000, 3)];
+            parameters.Annuities =
+            [
+                new Annuity { MonthlyPayment = 1_700, FirstPayment = date, Basis = 300_000,
+                    Purchase = new PlannedPurchase(date, PurchaseSource.MoneyArriving, 300_000, ArrivalIndex: 0) }
+            ];
+            return parameters;
+        }
+
         public static TheoryData<WithdrawalStrategy, RothConversionTarget, ConversionTaxFunding> Combinations()
         {
             var data = new TheoryData<WithdrawalStrategy, RothConversionTarget, ConversionTaxFunding>();
@@ -99,7 +130,10 @@ namespace MonteCarloSimulation.Core.Tests
                 // Money arriving of both kinds: a Tax Deferred rollover behind the gate and a second inheritance
                 WithArrivals(Parameters(new DateOnly(1975, 9, 30), new DateOnly(2027, 1, 1), 100_000)),
                 // Two annuities on their own terms, the second a qualified SPIA
-                WithTwoAnnuities(Parameters(new DateOnly(1961, 5, 2), new DateOnly(2027, 7, 1), 140_000))
+                WithTwoAnnuities(Parameters(new DateOnly(1961, 5, 2), new DateOnly(2027, 7, 1), 140_000)),
+                // Annuities bought during the plan, from each balance and from money arriving
+                WithPlannedPurchases(Parameters(new DateOnly(1975, 9, 30), new DateOnly(2027, 1, 1), 95_000)),
+                WithArrivalPurchase(Parameters(new DateOnly(1961, 5, 2), new DateOnly(2027, 7, 1), 130_000))
             };
             var strategy = WithdrawalStrategies.For(order);
             var ceiling = ConversionTargets.CeilingFor(target);

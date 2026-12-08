@@ -69,6 +69,14 @@ namespace MonteCarloSimulation.Core
         public required double AnnuityTax { get; init; }
         public required int AnnuityPayments { get; init; }
         public required IReadOnlyList<double> AnnuityIncomeEach { get; init; }
+        // Annuities bought during the plan (PlannedPurchase): the price each annuity's purchase paid this year, and the share
+        // of its planned price that was (1 in full, less when its source fell short), in the parameters' order; empty lists
+        // when nothing is planned. The price isn't a withdrawal. AnnuityPurchaseTax is the capital gains tax a
+        // Brokerage-funded purchase caused this year (part of CapitalGainsTaxAmount; the sale paying it is in
+        // BrokerageWithdrawal, or RothWithdrawal when Brokerage fell short).
+        public required IReadOnlyList<double> AnnuityPurchasedEach { get; init; }
+        public required IReadOnlyList<double> AnnuityPurchaseShareEach { get; init; }
+        public required double AnnuityPurchaseTax { get; init; }
         // Money arriving at the end of this year (SimulationParameters.MoneyArrivals): after-tax money deposited into
         // Brokerage as basis, and Tax Deferred money deposited into Tax Deferred. Not tax detail.
         public required double MoneyArrivedAfterTax { get; init; }

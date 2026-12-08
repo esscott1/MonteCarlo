@@ -84,6 +84,8 @@ namespace MonteCarloSimulation.Core
             // Medicare IRMAA looks back two years (MedicareIrmaa.LookbackYears); the model's first two years have no
             // lookback inside it
             double magiLastYear = 0, magiTwoYearsAgo = 0;
+            // The share of each planned annuity this run bought (0 until bought); only for plans with purchases
+            double[]? shares = timeline.Count > 0 && timeline[0].Planned is not null ? new double[parameters.Annuities.Count] : null;
 
             foreach (var retirementYear in timeline)
             {
@@ -92,10 +94,10 @@ namespace MonteCarloSimulation.Core
 
                 var step = SimulateYear(
                     parameters, strategy, conversionCeiling, conversionSchedule, accounts, retirementYear,
-                    BridgeNeed(parameters, timeline, retirementYear), lookbackMagi, rate);
+                    BridgeNeed(parameters, timeline, retirementYear), lookbackMagi, rate, shares);
                 magiTwoYearsAgo = magiLastYear;
                 magiLastYear = step.Magi;
-                years?.Add(Report(retirementYear, rate, step, accounts));
+                years?.Add(Report(retirementYear, rate, step, accounts, shares));
 
                 // A run fails the instant any bucket (or the total) goes negative, or the eligible buckets
                 // can't cover the year's need - even while age-locked money keeps the total positive.
@@ -120,6 +122,7 @@ namespace MonteCarloSimulation.Core
             double OrdinaryIncome,
             double RealizedGains,
             double HarvestedGains,
+            PurchaseYear Purchase,
             bool Failed)
         {
             public double Magi => OrdinaryIncome + RealizedGains + HarvestedGains;
@@ -129,7 +132,7 @@ namespace MonteCarloSimulation.Core
         // describes it.
         private static YearStep SimulateYear(
             SimulationParameters parameters, IWithdrawalStrategy strategy, ConversionCeiling? conversionCeiling, ConversionSchedule? conversionSchedule,
-            Accounts accounts, RetirementYear year, double bridgeNeed, double? lookbackMagi, double rate)
+            Accounts accounts, RetirementYear year, double bridgeNeed, double? lookbackMagi, double rate, double[]? shares)
         {
             // Today's-dollar inputs, inflated to this calendar year. Spending and returns are prorated for a partial
             // year; the tax year's deduction and brackets are not (they're annual). Social Security counts the
@@ -140,11 +143,8 @@ namespace MonteCarloSimulation.Core
             // Medicare IRMAA surcharges are a cost of the year on top of spending
             double irmaa = MedicareIrmaa.YearSurcharge(lookbackMagi, year);
             var ss = SocialSecurityYear.Compute(socialSecurity, taxYear, spending + irmaa);
-            // Annuity payments are income too, their taxable part stacked on taxable Social Security
-            var annuity = year.AnnuityIncome > 0
-                ? AnnuityYear.Compute(year.AnnuityIncome, year.AnnuityTaxable, taxYear, ss.Taxable, ss.Need)
-                : AnnuityYear.None(ss.Need);
             double periodRate = rate * year.Fraction;
+            bool ageEligible = year.AgeEligible;
 
             // Start-of-year (prior year-end) Tax Deferred balance: the RMD is based on it, and the "% of balance" figure
             double taxableStartOfYear = accounts.Taxable;
@@ -152,18 +152,40 @@ namespace MonteCarloSimulation.Core
             // All three buckets grow by the same rate, then this year's withdrawal is taken
             accounts.ApplyReturn(periodRate);
 
+            // Annuities bought this year from a balance (PlannedPurchase): each takes its price, or the share its source
+            // can pay, which its payments follow from now on
+            var purchase = year.Planned is { Purchases.Length: > 0 } planned && shares is not null
+                ? PurchaseYear.Buy(accounts, planned.Purchases, rate, shares, ageEligible)
+                : PurchaseYear.None;
+
+            // Annuity payments are income too, their taxable part stacked on taxable Social Security. A planned annuity pays
+            // the share of its payments this run bought.
+            double annuityIncome = year.AnnuityIncome, annuityTaxable = year.AnnuityTaxable;
+            if (shares is not null && year.Planned!.Income.Length > 0)
+            {
+                var plannedIncome = year.Planned.Income;
+                for (int i = 0; i < plannedIncome.Length; i++)
+                {
+                    annuityIncome += plannedIncome[i].Income * shares[i];
+                    annuityTaxable += plannedIncome[i].Taxable * shares[i];
+                }
+            }
+            var annuity = annuityIncome > 0
+                ? AnnuityYear.Compute(annuityIncome, annuityTaxable, taxYear, ss.Taxable, ss.Need)
+                : AnnuityYear.None(ss.Need);
+
             // The required minimum distribution comes out first, stacked on taxable Social Security and the annuity: last year-end's
             // Tax Deferred balance over the year's divisor, prorated for a partial model year like spending. Its
-            // after-tax amount covers spending before anything else is drawn.
+            // after-tax amount covers spending before anything else is drawn. Money moved into an annuity this year no longer
+            // counts: the annuity pays its own way.
             var rmd = year.RmdDivisor is double divisor
                 ? RequiredDistributionYear.Compute(
-                    Math.Min(taxableStartOfYear / divisor * year.Fraction, Math.Max(0, accounts.Taxable)), taxYear,
+                    Math.Min(Math.Max(0, taxableStartOfYear - purchase.TaxDeferredPrice) / divisor * year.Fraction, Math.Max(0, accounts.Taxable)), taxYear,
                     ss.Taxable + annuity.Taxable, annuity.Need)
                 : RequiredDistributionYear.None(annuity.Need);
             accounts.WithdrawTaxable(rmd.Gross);
             double baseOrdinaryIncome = ss.Taxable + annuity.Taxable + rmd.Gross;
 
-            bool ageEligible = year.AgeEligible;
             var plan = strategy.Plan(new WithdrawalContext(
                 rmd.Need, baseOrdinaryIncome, taxYear,
                 accounts.EligibleTaxable(ageEligible), accounts.Brokerage, accounts.BrokerageGainFraction, accounts.EligibleRoth(ageEligible)));
@@ -187,6 +209,13 @@ namespace MonteCarloSimulation.Core
             double ordinaryIncome = baseOrdinaryIncome + plan.GrossTaxable + conversion.Amount;
             double realizedGains = plan.RealizedGains + conversion.RealizedGains;
 
+            // A Brokerage-funded purchase's gains, on top of every other gain this year: their tax is paid now
+            if (purchase.Gains > 0)
+            {
+                purchase = purchase.PayGainsTax(accounts, taxYear, ordinaryIncome, realizedGains, ageEligible);
+                realizedGains += purchase.Gains + purchase.TaxSaleGains;
+            }
+
             // Leftover 0% room: realize more gains tax-free by selling and rebuying (a basis step-up, no cash)
             double harvestedGains = strategy.HarvestsZeroRateGains
                 ? GainHarvest.Apply(accounts, taxYear, ordinaryIncome, realizedGains)
@@ -203,11 +232,11 @@ namespace MonteCarloSimulation.Core
 
             return new YearStep(
                 spending, irmaa, ss, annuity, rmd, periodRate, taxableStartOfYear, plan, conversion, ordinaryIncome, realizedGains, harvestedGains,
-                Failed: accounts.AnyNegative || plan.IsShortfall);
+                purchase, Failed: accounts.AnyNegative || plan.IsShortfall || purchase.Short);
         }
 
         // The year-by-year report for a year SimulateYear just advanced: `accounts` hold its year-end balances.
-        private static RunYearDetail Report(RetirementYear year, double rate, in YearStep step, Accounts accounts)
+        private static RunYearDetail Report(RetirementYear year, double rate, in YearStep step, Accounts accounts, double[]? shares)
         {
             var taxYear = year.TaxYear;
             var plan = step.Plan;
@@ -225,10 +254,16 @@ namespace MonteCarloSimulation.Core
             // sale funding its tax
             double ordinaryTax = taxYear.OrdinaryTax(ordinaryIncome);
             double capitalGainsTax = taxYear.CapitalGainsTax(ordinaryIncome, realizedGains);
+            // A purchase's price isn't a withdrawal (it buys the annuity); the sale paying its gains tax is
+            var purchase = step.Purchase;
             double brokerageWithdrawal = plan.GrossBrokerage + conversion.TaxSale;
+            if (purchase.TaxSale != 0) brokerageWithdrawal += purchase.TaxSale;
+            double rothWithdrawal = plan.Roth;
+            if (purchase.TaxFromRoth != 0) rothWithdrawal += purchase.TaxFromRoth;
+            var purchases = Purchases.For(year, shares);
 
             // Blended effective tax rate across all buckets (Roth always contributes 0)
-            double totalGross = taxDeferredWithdrawal + brokerageWithdrawal + plan.Roth + ss.Gross + annuity.Gross;
+            double totalGross = taxDeferredWithdrawal + brokerageWithdrawal + rothWithdrawal + ss.Gross + annuity.Gross;
             double taxRate = totalGross > 0 ? (ordinaryTax + capitalGainsTax) / totalGross : 0;
 
             var (bracketRate, amountUntilNextBracket, nextBracketRate) = taxYear.BracketRoom(ordinaryIncome);
@@ -250,7 +285,7 @@ namespace MonteCarloSimulation.Core
                 Withdrawal = step.Spending,
                 TaxableWithdrawal = taxDeferredWithdrawal,
                 BrokerageWithdrawal = brokerageWithdrawal,
-                RothWithdrawal = plan.Roth,
+                RothWithdrawal = rothWithdrawal,
                 TaxRate = taxRate,
                 Balance = accounts.Total,
                 TaxableBalance = accounts.Taxable,
@@ -284,8 +319,11 @@ namespace MonteCarloSimulation.Core
                 AnnuityIncome = annuity.Gross,
                 AnnuityTaxableIncome = annuity.Taxable,
                 AnnuityTax = annuity.Tax,
-                AnnuityPayments = year.AnnuityPayments,
-                AnnuityIncomeEach = year.AnnuityIncomeEach,
+                AnnuityPayments = purchases.Payments,
+                AnnuityIncomeEach = purchases.IncomeEach,
+                AnnuityPurchasedEach = purchases.PurchasedEach,
+                AnnuityPurchaseShareEach = purchases.ShareEach,
+                AnnuityPurchaseTax = purchase.Tax,
                 MoneyArrivedAfterTax = year.ArrivalAfterTax,
                 MoneyArrivedTaxDeferred = year.ArrivalTaxDeferred,
                 RequiredMinimumDistribution = rmd.Gross,
@@ -293,6 +331,39 @@ namespace MonteCarloSimulation.Core
                 RmdSurplusToBrokerage = rmd.Surplus,
                 IncomeSurplusToBrokerage = ss.Surplus + annuity.Surplus
             };
+        }
+
+        // The year's annuity figures for the report: the timeline's as they are without planned purchases, else with each
+        // planned annuity's payments at the share this run bought, and the price each purchase paid this year.
+        private readonly record struct Purchases(int Payments, AmountList IncomeEach, AmountList PurchasedEach, AmountList ShareEach)
+        {
+            public static Purchases For(RetirementYear year, double[]? shares)
+            {
+                if (year.Planned is not { } planned || shares is null)
+                    return new Purchases(year.AnnuityPayments, year.AnnuityIncomeEach, AmountList.Empty, AmountList.Empty);
+
+                int count = year.AnnuityIncomeEach.Count, payments = year.AnnuityPayments;
+                var income = new double[count];
+                var purchased = new double[count];
+                var share = new double[count];
+                for (int i = 0; i < count; i++)
+                {
+                    income[i] = year.AnnuityIncomeEach[i];
+                    if (planned.Income.Length > 0 && shares[i] > 0)
+                    {
+                        income[i] += planned.Income[i].Income * shares[i];
+                        if (planned.Income[i].Income > 0) payments = Math.Max(payments, planned.Income[i].Payments);
+                    }
+                    purchased[i] = planned.ArrivalPurchasedEach[i];
+                    if (purchased[i] > 0) share[i] = 1;
+                }
+                foreach (var scheduled in planned.Purchases)
+                {
+                    purchased[scheduled.AnnuityIndex] += shares[scheduled.AnnuityIndex] * scheduled.Price;
+                    share[scheduled.AnnuityIndex] = shares[scheduled.AnnuityIndex];
+                }
+                return new Purchases(payments, new AmountList(income), new AmountList(purchased), new AmountList(share));
+            }
         }
 
         // Spending still to come before the 59.5 gate opens, after this year (today's-dollar spending, inflated):

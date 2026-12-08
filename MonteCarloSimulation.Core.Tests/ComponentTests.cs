@@ -509,7 +509,13 @@ namespace MonteCarloSimulation.Core.Tests
                     ?
                     [
                         new Annuity { MonthlyPayment = 2_600, FirstPayment = new DateOnly(2029, 6, 10), Basis = 400_000, AnnualIncrease = 0.03 },
-                        new Annuity { MonthlyPayment = 900, FirstPayment = new DateOnly(2027, 3, 1), Basis = 0 }
+                        new Annuity { MonthlyPayment = 900, FirstPayment = new DateOnly(2027, 3, 1), Basis = 0 },
+                        // Bought in 2031 with Brokerage: its gains are capital gains, never part of the ordinary sum
+                        new Annuity
+                        {
+                            MonthlyPayment = 700, FirstPayment = new DateOnly(2031, 5, 1), Basis = 120_000,
+                            Purchase = new PlannedPurchase(new DateOnly(2031, 5, 1), PurchaseSource.Brokerage, 120_000)
+                        }
                     ]
                     : []
             };

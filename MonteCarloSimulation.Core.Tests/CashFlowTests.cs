@@ -59,5 +59,63 @@ namespace MonteCarloSimulation.Core.Tests
             }
             Assert.True(years > 300);
         }
+
+        public static TheoryData<WithdrawalStrategy, PurchaseSource> Purchases()
+        {
+            var data = new TheoryData<WithdrawalStrategy, PurchaseSource>();
+            foreach (var order in new[] { WithdrawalStrategy.TaxOptimized, WithdrawalStrategy.ProRata })
+                foreach (var source in Enum.GetValues<PurchaseSource>())
+                    data.Add(order, source);
+            return data;
+        }
+
+        [Theory]
+        [MemberData(nameof(Purchases))]
+        public void EveryYear_WithAPlannedPurchase_WithdrawalsLessTaxes_AreStillTheMoneyTheYearUsed(WithdrawalStrategy order, PurchaseSource source)
+        {
+            // A purchase in 2033 (March for a balance, January as an inheritance arrives), with conversions pushing the year's
+            // gains up. Brokerage is small next to the price, so some markets buy only part.
+            var date = source == PurchaseSource.MoneyArriving ? new DateOnly(2033, 1, 1) : new DateOnly(2033, 3, 1);
+            var parameters = new SimulationParameters
+            {
+                Years = 30, Iterations = 1, Withdrawal = 70_000,
+                Birthdate = new DateOnly(1966, 3, 1), RetirementDate = new DateOnly(2027, 1, 1),
+                InitialTaxableBalance = 1_100_000, InitialRothBasis = 120_000, InitialRothUnrealizedGain = 80_000,
+                InitialBrokerageBasis = 100_000, InitialBrokerageUnrealizedGain = 250_000,
+                Mean = 0.07, StdDev = 0.12, MoneyArrivals = [new MoneyArrival(400_000, 5)],
+                SocialSecurityStartDate = new DateOnly(2034, 3, 1), SocialSecurityMonthlyAmount = 2_750,
+                AnnualStandardDeduction = 16_000, EnableRothConversions = true,
+                WithdrawalStrategy = order,
+                Annuities =
+                [
+                    new Annuity
+                    {
+                        MonthlyPayment = 2_100, FirstPayment = date, Basis = source == PurchaseSource.TaxDeferred ? 0 : 350_000,
+                        Purchase = new PlannedPurchase(date, source, 350_000, source == PurchaseSource.MoneyArriving ? 0 : -1)
+                    }
+                ],
+                ScenarioDescription = "cash flow with a purchase"
+            };
+            var timeline = RetirementTimeline.Build(parameters);
+            var strategy = WithdrawalStrategies.For(order);
+            var ceiling = ConversionTargets.CeilingFor(RothConversionTarget.Bracket22);
+            int purchaseYears = 0;
+
+            for (int seed = 0; seed < 20; seed++)
+            {
+                var run = RunSimulator.Simulate(parameters, timeline, strategy, new Random(seed), ceiling, out _);
+                foreach (var y in run.Years)
+                {
+                    if (run.FailureYear == y.Year) continue;
+                    double withdrawals = y.SocialSecurityIncome + y.AnnuityIncome + y.TaxableWithdrawal + y.BrokerageWithdrawal
+                        + y.RothWithdrawal + y.RothConversionTaxWithheld;
+                    double taxes = y.OrdinaryTaxAmount + y.CapitalGainsTaxAmount;
+                    double used = y.Withdrawal + y.IrmaaSurcharge + y.IncomeSurplusToBrokerage + y.RmdSurplusToBrokerage;
+                    Assert.Equal(used, withdrawals - taxes, tolerance: 1e-6);
+                    if (y.AnnuityPurchasedEach[0] > 0) purchaseYears++;
+                }
+            }
+            Assert.True(purchaseYears > 0);
+        }
     }
 }
