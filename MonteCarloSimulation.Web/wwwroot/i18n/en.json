@@ -303,7 +303,7 @@
   "server.atMostThree": "At most 3 can be entered.",
   "server.arrivalYears": "Must be between 0 and {last} years after retiring.",
   "server.arrivalKind": "Must be After-tax or Tax Deferred.",
-  "inputs.arrivalYearsMax": "Must be {last} or less: money has to arrive before the plan ends.",
+  "inputs.arrivalYearsMax": "Money arriving {n}: years after retiring must be {last} or less, so the money arrives before the plan ends.",
   "server.socialSecurityNonNegative": "Social Security amounts must be non-negative.",
   "server.allocationRange": "Allocation must be between 0% and 100%.",
   "server.allocationTotal": "Allocations must total 100%.",

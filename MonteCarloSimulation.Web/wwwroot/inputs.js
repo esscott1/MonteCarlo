@@ -108,11 +108,11 @@ window.Inputs = (() => {
     // (a Free visitor's locked row keeps its default year whatever the horizon)
     function checkArrivalYears(form) {
         const last = lastArrivalYear(form);
-        arrivalRows(form).forEach((row) => {
+        arrivalRows(form).forEach((row, i) => {
             const years = arrivalInput(row, 'Years');
             const amount = parseNumber(arrivalInput(row, 'Amount').value) || 0;
             years.setCustomValidity(last !== null && amount > 0 && Number(years.value) > last
-                ? t('inputs.arrivalYearsMax', { last }) : '');
+                ? t('inputs.arrivalYearsMax', { n: i + 1, last }) : '');
         });
     }
 
@@ -172,6 +172,8 @@ window.Inputs = (() => {
             form.querySelector('.arrival-add')?.focus();
         });
         container.addEventListener('input', () => checkArrivalYears(form));
+        // The message is in the page's language
+        document.addEventListener('i18n:change', () => checkArrivalYears(form));
         for (const name of ['years', 'retirementDate']) {
             for (const type of ['input', 'change']) form.elements[name]?.addEventListener(type, () => checkArrivalYears(form));
         }
@@ -191,8 +193,10 @@ window.Inputs = (() => {
     // Fills the rows from a hand-off, a shared link or Gordon: one row per arrival (the first set to 0 when there are
     // none), skipping locked inputs so a Free visitor's keep their Free values
     function setMoneyArrivals(form, arrivals) {
-        const list = (arrivals ?? []).slice(0, MAX_ARRIVALS);
         const rows = arrivalRows(form);
+        // A Free visitor's one locked row keeps its Free values, and gets no more rows
+        const locked = arrivalInput(rows[0], 'Amount').classList.contains('locked');
+        const list = locked ? [] : (arrivals ?? []).slice(0, MAX_ARRIVALS);
         while (rows.length > Math.max(1, list.length)) rows.pop().remove();
         while (rows.length < list.length) rows.push(addArrivalRow(form));
         const set = (input, value) => {

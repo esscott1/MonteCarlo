@@ -1,6 +1,6 @@
 // Checks the Scenario runner's shared links (wwwroot/scenario-link.js; run by ci.yml: node --test): a request survives
-// the round trip, a damaged link is refused whole, version 1's order never drifts, and the paid features a link's
-// inputs use follow the server's Free-tier rules.
+// the round trip, a damaged link is refused whole, each version's order never drifts (version 1 links still open, as
+// one row each), and the paid features a link's inputs use follow the server's Free-tier rules.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -15,18 +15,17 @@ const { encode, decode, featuresNeeded } = context.window.ScenarioLink;
 // Objects made in the script's context have their own prototypes, so compare them as plain data
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
-const NO_ANNUITY = { includeAnnuity: false, annuityMonthlyAmount: 0, annuityInvestment: 0, annuityType: 'spia', annuityStartDate: null, annuityTaxDeferred: false, annuityCola: false };
-
-// The Scenario runner's defaults, as its submit handler sends them
+// The Scenario runner's defaults, as its submit handler sends them: one money-arriving row, no annuity
 const pageDefaults = {
     years: 40, iterations: 20, withdrawal: 96000, birthdate: '1969-07-07', retirementDate: '2027-01-01', filingStatus: 'single',
     initialTaxableBalance: 1000000, initialRothBasis: 15000, initialRothUnrealizedGain: 5000,
     initialBrokerageBasis: 100000, initialBrokerageUnrealizedGain: 300000, enableRothConversions: true,
-    socialSecurityMonthlyAmount: 2750, socialSecurityStartDate: '2031-07-07', newMoney: 1000000, yearNewMoney: 10,
+    socialSecurityMonthlyAmount: 2750, socialSecurityStartDate: '2031-07-07',
     annualStandardDeduction: 16000,
     stockAllocation: 0.6, bondAllocation: 0.3, cashAllocation: 0.1, stockReturn: 0.08, stockStdDev: 0.19,
     bondReturn: 0.045, bondStdDev: 0.04, cashReturn: 0.035, cashStdDev: 0.01, stockBondCorrelation: 0.1,
-    ...NO_ANNUITY,
+    moneyArrivals: [{ amount: 1000000, years: 10, kind: 'afterTax' }],
+    annuities: [],
 };
 
 const defaults = {
@@ -35,75 +34,125 @@ const defaults = {
     shares: { rothBasisShare: 1, brokerageGainShare: 0.5 },
 };
 
-// What a Free visitor's page sends with its defaults: no conversions or inheritance, the totals split by the Free shares
-const freeRequest = { ...pageDefaults, enableRothConversions: false, newMoney: 0, initialRothBasis: 20000, initialRothUnrealizedGain: 0, initialBrokerageBasis: 200000, initialBrokerageUnrealizedGain: 200000 };
+// What a Free visitor's page sends with its defaults: no conversions, its locked row at $0, the totals split by the Free shares
+const freeRequest = {
+    ...pageDefaults, enableRothConversions: false, moneyArrivals: [{ amount: 0, years: 10, kind: 'afterTax' }],
+    initialRothBasis: 20000, initialRothUnrealizedGain: 0, initialBrokerageBasis: 200000, initialBrokerageUnrealizedGain: 200000,
+};
 
-const withAnnuity = (annuity) => ({ ...pageDefaults, includeAnnuity: true, annuityMonthlyAmount: 2600, annuityInvestment: 400000, annuityType: 'spia', annuityStartDate: null, annuityTaxDeferred: false, annuityCola: false, ...annuity });
+const spia = (annuity) => ({ monthlyAmount: 2600, investment: 400000, type: 'spia', startDate: null, taxDeferred: false, cola: false, ...annuity });
+const dia = (annuity) => spia({ type: 'dia', startDate: '2029-03-15', ...annuity });
+const withAnnuities = (...annuities) => ({ ...pageDefaults, annuities });
 
-// Rebuilds a hash from version 1's values, so a test can damage one
-const hashOf = (values) => `s=1.${btoa(values.join('~')).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')}`;
+// Two arrivals of both kinds and two annuities, on their own terms
+const rows = {
+    ...pageDefaults,
+    moneyArrivals: [{ amount: 1000000, years: 10, kind: 'afterTax' }, { amount: 350000, years: 4, kind: 'taxDeferred' }],
+    annuities: [spia({ taxDeferred: true }), dia({ monthlyAmount: 1800.5, investment: 250000, cola: true })],
+};
+
+const toBase64Url = (text) => btoa(text).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+// Rebuilds a hash of a version from its values, so a test can damage one
+const hashOf = (values, version = 2) => `s=${version}.${toBase64Url(values.join('~'))}`;
 const valuesOf = (hash) => atob(hash.slice(4).replaceAll('-', '+').replaceAll('_', '/')).split('~');
 
-test('a request survives the round trip, with and without an annuity', () => {
+// The version-1 link of the page's defaults, made before version 2 (pinned: its order never changes)
+const PINNED_V1 = 's=1.NDB-MjB-ODAwMH4xOTY5MDcwN34yMDI3MDEwMX5zfjEwMDAwMDB-MTUwMDB-NTAwMH4xMDAwMDB-MzAwMDAwfjF-Mjc1MH4yMDMxMDcwN34xMDAwMDAwfjEwfjE2MDAwfjYwfjMwfjEwfjh-MTl-NC41fjR-My41fjF-MC4xfjA';
+// Version 1 with its annuity: the flag set and the annuity's values after it
+const v1WithAnnuity = (annuityValues) => hashOf([...valuesOf(PINNED_V1).slice(0, -1), '1', ...annuityValues], 1);
+
+test('a request survives the round trip, with 0 to 3 arrivals and 0 to 3 annuities', () => {
+    const arrivals = [{ amount: 1000000, years: 10, kind: 'afterTax' }, { amount: 350000, years: 4, kind: 'taxDeferred' }, { amount: 0, years: 0, kind: 'afterTax' }];
+    const annuities = [spia({}), dia({ taxDeferred: true }), spia({ cola: true, monthlyAmount: 2340 })];
     for (const request of [
         pageDefaults,
         freeRequest,
+        rows,
         { ...pageDefaults, filingStatus: 'married', annualStandardDeduction: 32000, withdrawal: 8000.5 * 12, stockReturn: 0.0725, stockBondCorrelation: -0.25 },
-        withAnnuity({}),
-        withAnnuity({ annuityType: 'dia', annuityStartDate: '2029-03-15', annuityTaxDeferred: true }),
-        withAnnuity({ annuityCola: true }),
+        ...[0, 1, 2, 3].flatMap((n) => [0, 1, 2, 3].map((m) => ({ ...pageDefaults, moneyArrivals: arrivals.slice(0, n), annuities: annuities.slice(0, m) }))),
     ]) {
         assert.deepEqual(plain(decode(encode(request))), request);
         assert.deepEqual(plain(decode(`#${encode(request)}`)), request);
     }
 });
 
-test('the COLA has one rate: a link writes 2%, and an older link with 1% or 3% still opens, at 2%', () => {
-    const values = valuesOf(encode(withAnnuity({ annuityCola: true })));
-    assert.equal(values[34], '2');
-    const older = hashOf(values.map((v, i) => (i === 34 ? '3' : v)));
-    assert.deepEqual(plain(decode(older)), withAnnuity({ annuityCola: true }));
-    assert.equal(decode(hashOf(values.map((v, i) => (i === 34 ? 'x' : v)))), null);
+test('a link writes version 2', () => {
+    assert.match(encode(pageDefaults), /^s=2\.[A-Za-z0-9_-]+$/);
+});
+
+test('version 2 keeps its order: a link made today still opens the same scenario', () => {
+    const pinned = 's=2.NDB-MjB-ODAwMH4xOTY5MDcwN34yMDI3MDEwMX5zfjEwMDAwMDB-MTUwMDB-NTAwMH4xMDAwMDB-MzAwMDAwfjF-Mjc1MH4yMDMxMDcwN34xNjAwMH42MH4zMH4xMH44fjE5fjQuNX40fjMuNX4xfjAuMX4yfjEwMDAwMDB-MTB-YX4zNTAwMDB-NH50fjJ-MjYwMH40MDAwMDB-c35-MX4wfjJ-MTgwMC41fjI1MDAwMH5kfjIwMjkwMzE1fjB-MX4y';
+    assert.equal(encode(rows), pinned);
+    assert.deepEqual(plain(decode(pinned)), rows);
+});
+
+test('a version 1 link still opens: its inheritance and annuity as one row each', () => {
+    assert.deepEqual(plain(decode(PINNED_V1)), pageDefaults);
+    // Without an inheritance: no rows
+    const noInheritance = hashOf(valuesOf(PINNED_V1).map((v, i) => (i === 14 ? '0' : v)), 1);
+    assert.deepEqual(plain(decode(noInheritance)).moneyArrivals, []);
+    // With a DIA, its COLA rate read and dropped (an older link's 3% opens at the app's one rate)
+    assert.deepEqual(plain(decode(v1WithAnnuity(['2600', '400000', 'd', '20290315', '1', '1', '3']))),
+        withAnnuities(dia({ taxDeferred: true, cola: true })));
+    assert.deepEqual(plain(decode(v1WithAnnuity(['2600', '400000', 's', '', '0', '0', '2']))), withAnnuities(spia({})));
+    // Damaged version 1 links are still refused whole
+    assert.equal(decode(v1WithAnnuity(['2600', '400000', 'd', '', '1', '1', '2'])), null, 'a DIA needs its start date');
+    assert.equal(decode(v1WithAnnuity(['2600', '400000', 's', '', '0', '0'])), null, 'an annuity value missing');
+    assert.equal(decode(hashOf([...valuesOf(PINNED_V1).slice(0, -1), '1'], 1)), null, 'an annuity flagged but not there');
+    assert.equal(decode(hashOf(valuesOf(PINNED_V1).slice(0, -1), 1)), null, 'a value missing');
+});
+
+test('the COLA has one rate: a link writes 2%, and any number still opens, at 2%', () => {
+    const values = valuesOf(encode(withAnnuities(spia({ cola: true }))));
+    assert.equal(values.at(-1), '2');
+    assert.deepEqual(plain(decode(hashOf(values.map((v, i, all) => (i === all.length - 1 ? '3' : v))))), withAnnuities(spia({ cola: true })));
+    assert.equal(decode(hashOf(values.map((v, i, all) => (i === all.length - 1 ? 'x' : v)))), null);
 });
 
 test('a SPIA leaves out the start date it does not use', () => {
-    const values = valuesOf(encode(withAnnuity({ annuityStartDate: '2030-01-01' })));
-    assert.equal(values[31], '');
-});
-
-test('version 1 keeps its order: a link made today still opens the same scenario', () => {
-    const pinned = 's=1.NDB-MjB-ODAwMH4xOTY5MDcwN34yMDI3MDEwMX5zfjEwMDAwMDB-MTUwMDB-NTAwMH4xMDAwMDB-MzAwMDAwfjF-Mjc1MH4yMDMxMDcwN34xMDAwMDAwfjEwfjE2MDAwfjYwfjMwfjEwfjh-MTl-NC41fjR-My41fjF-MC4xfjA';
-    assert.equal(encode(pageDefaults), pinned);
-    assert.deepEqual(plain(decode(pinned)), pageDefaults);
+    const values = valuesOf(encode(withAnnuities(spia({ startDate: '2030-01-01' }))));
+    assert.equal(values.at(-4), '');
 });
 
 test('the default scenario makes a short link', () => {
     const link = `https://montecarlo.otsconsulting.ai/index.html#${encode(pageDefaults)}`;
     assert.ok(link.length < 350, `${link.length} characters`);
-    assert.match(encode(withAnnuity({ annuityType: 'dia', annuityStartDate: '2029-03-15', annuityCola: true })), /^s=1\.[A-Za-z0-9_-]+$/);
+    const full = `https://montecarlo.otsconsulting.ai/index.html#${encode({ ...rows, annuities: [...rows.annuities, dia({})], moneyArrivals: [...rows.moneyArrivals, { amount: 5, years: 1, kind: 'afterTax' }] })}`;
+    assert.ok(full.length < 600, `${full.length} characters with three of each`);
 });
 
 test('a damaged link is refused whole', () => {
-    const good = valuesOf(encode(pageDefaults));
+    const good = valuesOf(encode(rows));
+    const base = 25; // the fields before the arrival count
     const damaged = (index, value) => hashOf(good.map((v, i) => (i === index ? value : v)));
     for (const hash of [
-        '', '#', 's=1.', 's=2.' + encode(pageDefaults).slice(4), 'x=1.' + encode(pageDefaults).slice(4), 's=1.not*base64',
+        '', '#', 's=2.', 's=3.' + encode(pageDefaults).slice(4), 'x=2.' + encode(pageDefaults).slice(4), 's=2.not*base64',
         encode(pageDefaults) + '%',
-        hashOf(good.slice(0, -1)),                // a value missing
-        hashOf([...good, '0']),                   // one too many
-        hashOf([...good.slice(0, -1), '1']),      // an annuity said to be included but not there
+        hashOf(good.slice(0, -1)),                 // a value missing
+        hashOf([...good, '0']),                    // one too many
+        hashOf(good.slice(0, base)),               // no counts at all
         damaged(0, ''), damaged(0, 'abc'), damaged(0, '0x10'), damaged(2, 'Infinity'), damaged(2, '1e999'),
         damaged(3, '19690230'), damaged(3, '1969-07-07'), damaged(5, 'x'), damaged(11, 'true'),
+        damaged(base, '4'), damaged(base, '1'), damaged(base, '-1'), damaged(base, 'x'), damaged(base, '01'),  // the arrival count
+        damaged(base + 3, 'z'),                    // an arrival's kind
+        damaged(base + 7, '3'), damaged(base + 7, 'q'), // the annuity count
+        damaged(base + 10, 'q'),                   // an annuity's type
     ]) {
         assert.equal(decode(hash), null, hash);
     }
-    const annuity = valuesOf(encode(withAnnuity({ annuityType: 'dia', annuityStartDate: '2029-03-15' })));
-    assert.equal(decode(hashOf(annuity.map((v, i) => (i === 31 ? '' : v)))), null, 'a DIA needs its start date');
-    assert.equal(decode(hashOf(annuity.map((v, i) => (i === 30 ? 'q' : v)))), null, 'an unknown annuity type');
+    const second = base + 8 + 7; // the second annuity's values
+    assert.equal(decode(damaged(second + 3, '')), null, 'a DIA needs its start date');
+    assert.equal(decode(damaged(second + 4, 'yes')), null, 'a bad flag');
+});
+
+test('a row past the horizon still decodes: the form refuses it', () => {
+    const late = { ...pageDefaults, years: 5, moneyArrivals: [{ amount: 1000, years: 30, kind: 'afterTax' }] };
+    assert.deepEqual(plain(decode(encode(late))), late);
 });
 
 test('the Free defaults need no paid feature', () => {
     assert.deepEqual(plain(featuresNeeded(freeRequest, defaults)), []);
+    assert.deepEqual(plain(featuresNeeded({ ...freeRequest, moneyArrivals: [] }, defaults)), []);
     assert.deepEqual(plain(featuresNeeded({ ...freeRequest, filingStatus: 'married', annualStandardDeduction: 32000 }, defaults)), []);
     // Without /api/me's shares, the split isn't judged
     assert.deepEqual(plain(featuresNeeded({ ...freeRequest, initialRothBasis: 1 }, { ...defaults, shares: null })), []);
@@ -112,7 +161,8 @@ test('the Free defaults need no paid feature', () => {
 test('each paid input names its feature', () => {
     const cases = [
         [{ enableRothConversions: true }, 'roth-conversions'],
-        [{ newMoney: 1 }, 'inheritance'],
+        [{ moneyArrivals: [{ amount: 1, years: 10, kind: 'afterTax' }] }, 'inheritance'],
+        [{ moneyArrivals: [{ amount: 0, years: 10, kind: 'afterTax' }, { amount: 0, years: 2, kind: 'afterTax' }, { amount: 5, years: 3, kind: 'taxDeferred' }] }, 'inheritance'],
         [{ annualStandardDeduction: 16001 }, 'standard-deduction'],
         [{ filingStatus: 'married' }, 'standard-deduction'],
         [{ stockReturn: 0.09 }, 'custom-returns'],
@@ -120,17 +170,16 @@ test('each paid input names its feature', () => {
         [{ stockBondCorrelation: 0 }, 'custom-returns'],
         [{ initialRothBasis: 15000, initialRothUnrealizedGain: 5000 }, 'account-basis-split'],
         [{ initialBrokerageBasis: 100000, initialBrokerageUnrealizedGain: 300000 }, 'account-basis-split'],
+        [{ annuities: [spia({})] }, 'annuity'],
+        [{ annuities: [dia({}), spia({ taxDeferred: true })] }, 'annuity'],
     ];
     for (const [change, feature] of cases) {
         assert.deepEqual(plain(featuresNeeded({ ...freeRequest, ...change }, defaults)), [feature], JSON.stringify(change));
     }
-    const annuity = { ...freeRequest, ...withAnnuity({}), ...pick(freeRequest, ['enableRothConversions', 'newMoney', 'initialRothBasis', 'initialRothUnrealizedGain', 'initialBrokerageBasis', 'initialBrokerageUnrealizedGain']) };
-    assert.deepEqual(plain(featuresNeeded(annuity, defaults)), ['annuity']);
-    assert.deepEqual(plain(featuresNeeded({ ...annuity, annuityCola: true }, defaults)), ['annuity', 'annuity-cola']);
+    // Any annuity's COLA
+    assert.deepEqual(plain(featuresNeeded({ ...freeRequest, annuities: [spia({}), dia({ cola: true })] }, defaults)), ['annuity', 'annuity-cola']);
     // The page's own defaults use Plus inputs: conversions, the inheritance and a basis split of their own
     assert.deepEqual(plain(featuresNeeded(pageDefaults, defaults)), ['roth-conversions', 'inheritance', 'account-basis-split']);
+    // A version 1 link's inheritance is a row like any other
+    assert.deepEqual(plain(featuresNeeded(decode(PINNED_V1), defaults)), ['roth-conversions', 'inheritance', 'account-basis-split']);
 });
-
-function pick(source, names) {
-    return Object.fromEntries(names.map((name) => [name, source[name]]));
-}

@@ -456,7 +456,7 @@
   "server.atMostThree": "Se pueden ingresar 3 como máximo.",
   "server.arrivalYears": "Debe estar entre 0 y {last} años después de jubilarse.",
   "server.arrivalKind": "Debe ser después de impuestos o con impuestos diferidos.",
-  "inputs.arrivalYearsMax": "Debe ser {last} o menos: el dinero tiene que llegar antes de que termine el plan.",
+  "inputs.arrivalYearsMax": "Dinero por llegar {n}: los años después de jubilarse deben ser {last} o menos, para que el dinero llegue antes de que termine el plan.",
   "server.socialSecurityNonNegative": "Los montos del Seguro Social no pueden ser negativos.",
   "server.allocationRange": "La asignación debe estar entre 0% y 100%.",
   "server.allocationTotal": "Las asignaciones deben sumar 100%.",

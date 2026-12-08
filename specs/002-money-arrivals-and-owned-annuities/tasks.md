@@ -216,26 +216,26 @@ description: "Task list for #114: money arriving later, and several owned annuit
 
 ### Tests for User Story 3
 
-- [ ] T037 [P] [US3] Extend `tools/scenario-link/scenario-link.test.mjs`:
+- [X] T037 [P] [US3] Extend `tools/scenario-link/scenario-link.test.mjs`:
   - version 2 round-trips 0–3 arrivals and 0–3 annuities;
   - a wrong count or a bad value decodes to `null`;
   - the pinned version-1 links (with and without an annuity) decode to the lists of contracts/scenario-link-v2.md;
   - a new pinned version-2 link;
   - `featuresNeeded` handles a non-zero arrival in any row, any annuity, and any COLA.
-- [ ] T038 [P] [US3] Extend `tools/gordon/gordon-script.test.mjs`: `setInheritance` fills row 1 as after-tax, the question asks for years after retiring, and Free visitors still aren't asked.
+- [X] T038 [P] [US3] Extend `tools/gordon/gordon-script.test.mjs`: `setInheritance` fills row 1 as after-tax, the question asks for years after retiring, and Free visitors still aren't asked.
 
 ### Implementation for User Story 3
 
-- [ ] T039 [US3] Implement version 2 in `MonteCarloSimulation.Web/wwwroot/scenario-link.js` as specified in contracts/scenario-link-v2.md:
+- [X] T039 [US3] Implement version 2 in `MonteCarloSimulation.Web/wwwroot/scenario-link.js` as specified in contracts/scenario-link-v2.md:
   - encode writes version 2;
   - decode reads 1 and 2;
   - update `featuresNeeded` for the lists.
-- [ ] T040 [US3] In `MonteCarloSimulation.Web/wwwroot/app.js`:
+- [X] T040 [US3] In `MonteCarloSimulation.Web/wwwroot/app.js`:
   - `applyScenarioRequest` fills the rows through `Inputs.setMoneyArrivals` and the annuity rows, skipping locked inputs as today and moving a passed DIA date per row;
   - `sharedLinkDefaults` covers the lists.
   
   A past-horizon row fails form validation with its row named (the spec's Clarifications).
-- [ ] T041 [US3] In `MonteCarloSimulation.Web/wwwroot/gordon.js` and `gordon-script.js`:
+- [X] T041 [US3] In `MonteCarloSimulation.Web/wwwroot/gordon.js` and `gordon-script.js`:
   - `get()` reads row 1;
   - `setInheritance` sets row 1's amount and years, with kind afterTax;
   - `gordon.ask.inheritanceWhen` says "years after you retire" in `en.json` and `es.json`;

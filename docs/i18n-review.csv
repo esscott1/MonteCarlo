@@ -461,7 +461,7 @@
 "server.atMostThree","server messages and field names","At most 3 can be entered.","Se pueden ingresar 3 como máximo.",""
 "server.arrivalYears","server messages and field names","Must be between 0 and {last} years after retiring.","Debe estar entre 0 y {last} años después de jubilarse.",""
 "server.arrivalKind","server messages and field names","Must be After-tax or Tax Deferred.","Debe ser después de impuestos o con impuestos diferidos.",""
-"inputs.arrivalYearsMax","shared","Must be {last} or less: money has to arrive before the plan ends.","Debe ser {last} o menos: el dinero tiene que llegar antes de que termine el plan.",""
+"inputs.arrivalYearsMax","shared","Money arriving {n}: years after retiring must be {last} or less, so the money arrives before the plan ends.","Dinero por llegar {n}: los años después de jubilarse deben ser {last} o menos, para que el dinero llegue antes de que termine el plan.",""
 "server.socialSecurityNonNegative","server messages and field names","Social Security amounts must be non-negative.","Los montos del Seguro Social no pueden ser negativos.",""
 "server.allocationRange","server messages and field names","Allocation must be between 0% and 100%.","La asignación debe estar entre 0% y 100%.",""
 "server.allocationTotal","server messages and field names","Allocations must total 100%.","Las asignaciones deben sumar 100%.",""

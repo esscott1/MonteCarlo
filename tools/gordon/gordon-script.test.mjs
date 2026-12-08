@@ -285,6 +285,29 @@ test('a change from the summary asks that question, then goes back to the summar
     assert.equal(engine.step, 'confirm');
 });
 
+// The inheritance is the first money-arriving row: the amount, then the years after retiring (the page's own
+// wording), filled in as after-tax money
+test('an inheritance asks for the years after retiring, and fills the first money-arriving row as after-tax', () => {
+    const page = fakePage();
+    const asked = converse(page, [
+        { choice: 'start' }, { text: 'June 1980' }, { text: 'January 2045' }, { choice: 'single' }, { text: '900k' }, { text: '0' }, { text: '100k' },
+        { text: '500k' },
+    ]);
+    assert.equal(asked.engine.step, 'inheritanceWhen');
+    assert.ok(keys(asked.turn).includes('gordon.ask.inheritanceWhen'));
+    const answered = page.play(asked.engine.reply({ text: '12' }));
+    assert.ok(keys(answered).includes('gordon.ack.inheritanceWhen'));
+    assert.deepEqual(page.actions.at(-1), { name: 'setInheritance', value: { amount: 500000, years: 12 } });
+
+    const en = JSON.parse(readFileSync(join(wwwroot, 'i18n', 'en.json'), 'utf8'));
+    const es = JSON.parse(readFileSync(join(wwwroot, 'i18n', 'es.json'), 'utf8'));
+    assert.match(en['gordon.ask.inheritanceWhen'], /after you retire/);
+    assert.match(es['gordon.ask.inheritanceWhen'], /después de jubilarse/);
+    // gordon.js's page: the first row, after-tax, its years and amount
+    const gordon = readFileSync(join(wwwroot, 'gordon.js'), 'utf8');
+    assert.match(gordon, /case 'setInheritance':\s*setValue\('arrivalKind0', 'afterTax'\);\s*setValue\('arrivalYears0', value\.years\);\s*return setMoney\('arrivalAmount0', value\.amount\);/);
+});
+
 test('a Free visitor isn\'t asked about an inheritance', () => {
     const page = fakePage({ plus: false });
     const { engine } = converse(page, [
