@@ -331,10 +331,10 @@ description: "Task list for #114: money arriving later, several annuities, and p
 
 ## Phase 8: Polish again after User Story 4
 
-- [ ] T059 Rerun T018's bit-identity comparison (no planned purchase), and time the Optimal default request again (SC-006).
-- [ ] T060 [P] `CLAUDE.md` (the Annuities bullet, the Annuity tab, `RunYearDetail`, the shared link's annuity group) and `README.md` (planned purchases) for User Story 4.
-- [ ] T061 Full suite (`dotnet test MonteCarlo.sln -c Release`, the Node tests from Git Bash), and a Strategy Lab `--quick` run matching the baseline (no `--publish`).
-- [ ] T062 Browser check of quickstart step 10, plus steps 4, 5 and 9 again (Plus, Free, Spanish).
+- [X] T059 Rerun T018's bit-identity comparison (no planned purchase), and time the Optimal default request again (SC-006).
+- [X] T060 [P] `CLAUDE.md` (the Annuities bullet, the Annuity tab, `RunYearDetail`, the shared link's annuity group) and `README.md` (planned purchases) for User Story 4.
+- [X] T061 Full suite (`dotnet test MonteCarlo.sln -c Release`, the Node tests from Git Bash), and a Strategy Lab `--quick` run matching the baseline (no `--publish`).
+- [X] T062 Browser check of quickstart step 10, plus steps 4, 5 and 9 again (Plus, Free, Spanish).
 
 ---
 

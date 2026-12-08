@@ -26,7 +26,12 @@ The Scenario runner's **Annuity** tab (Plus) adds up to three income annuities t
 1, 2 and 3): their cost isn't taken from the balances. Each pays a monthly amount (default $2,600) from the Retire On date (a **SPIA**) or from a date at least
 two years out (a **DIA**), for the rest of the horizon. The amount is fixed in dollars unless a **COLA** (Plus) raises it
 2% each January; a COLA annuity's first year pays 10% less than a level one, so ticking COLA lowers the monthly amount
-by 10% (and unticking puts it back). Each annuity has its own amount, investment, type, start date, account and COLA. Like Social Security, the payments are income that reduces what the portfolio must supply,
+by 10% (and unticking puts it back). Each annuity has its own amount, investment, type, start date, account and COLA. An annuity can also be **planned**: **Paid with** picks the money that buys it later, Tax Deferred, Brokerage or Roth
+on a purchase date you choose, or money arriving on the January 1 after it arrives. Tax Deferred money buys it in a
+tax-deferred account; any other money buys it with after-tax dollars (a Brokerage purchase pays tax on the gains it
+sells). A planned SPIA pays from its purchase date, a planned DIA from a date up to two years after it. When the account
+holds less than the price in some market, that run buys what it can, and the payment shrinks to match; the results say
+how many runs bought each in full. Like Social Security, the payments are income that reduces what the portfolio must supply,
 and any excess is saved to Brokerage. For taxes, an annuity in a tax-deferred account is all ordinary income. Otherwise
 the exclusion ratio applies: the investment amount (default $400,000) comes back tax-free, 1/312 of it in each of the
 first 312 payments (26 years), and after that every payment is ordinary income ([Annuity.cs](MonteCarloSimulation.Core/Annuity.cs)).

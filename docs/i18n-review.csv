@@ -362,7 +362,7 @@
 "runner.annuityLine.planned","app.js (Scenario runner)","An annuity bought on {date} with {source} pays {amount} a month from {start}{cola}; {taxes}.","Una anualidad comprada el {date} con {source} paga {amount} al mes desde {start}{cola}; {taxes}.",""
 "runner.annuityLine.plannedNumbered","app.js (Scenario runner)","Annuity {n}, bought on {date} with {source}, pays {amount} a month from {start}{cola}; {taxes}.","La anualidad {n}, comprada el {date} con {source}, paga {amount} al mes desde {start}{cola}; {taxes}.",""
 "runner.purchase.full","app.js (Scenario runner)","Bought in full in {full} of {runs} runs","Se compró completa en {full} de {runs} simulaciones",""
-"runner.purchase.partial","app.js (Scenario runner)","in {count} more, {share} of it on average, all the money could pay","en {count} más, {share} de ella en promedio, todo lo que el dinero pudo pagar",""
+"runner.purchase.partial","app.js (Scenario runner)","{count} bought {share} of it on average, all the money could pay","{count} compraron {share} de ella en promedio, todo lo que el dinero pudo pagar",""
 "runner.purchase.notReached","app.js (Scenario runner)","{count} fell short before buying it","{count} se quedaron cortas antes de comprarla",""
 "runner.annuityLine.cola","app.js (Scenario runner)",", rising {rate} each January",", con un aumento del {rate} cada enero",""
 "runner.annuityLine.basis","app.js (Scenario runner)","its {basis} investment comes back tax-free over its first 26 years of payments","su inversión de {basis} se devuelve libre de impuestos durante sus primeros 26 años de pagos",""

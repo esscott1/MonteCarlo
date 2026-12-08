@@ -191,7 +191,7 @@
   "runner.annuityLine.planned": "An annuity bought on {date} with {source} pays {amount} a month from {start}{cola}; {taxes}.",
   "runner.annuityLine.plannedNumbered": "Annuity {n}, bought on {date} with {source}, pays {amount} a month from {start}{cola}; {taxes}.",
   "runner.purchase.full": "Bought in full in {full} of {runs} runs",
-  "runner.purchase.partial": "in {count} more, {share} of it on average, all the money could pay",
+  "runner.purchase.partial": "{count} bought {share} of it on average, all the money could pay",
   "runner.purchase.notReached": "{count} fell short before buying it",
   "runner.annuityLine.cola": ", rising {rate} each January",
   "runner.annuityLine.basis": "its {basis} investment comes back tax-free over its first 26 years of payments",
