@@ -19,7 +19,7 @@ These are changes to existing types. Nothing is stored.
 | `MonthlyPer100k`, `RateAsOf`, `Step`, `ConsiderCola`, `ConsiderAfterTax` | unchanged | The Retire On purchase, as today. |
 | `ArrivalRates` | **new**, `IReadOnlyList<double?>?`, default null | The payout per $100,000 at the household's age on each arrival's purchase date. Indexed like `Template.MoneyArrivals`. A null list, a missing index, a null entry or a value ≤ 0 means no purchase from that arrival. |
 
-### `ArrivalOpportunity` (record, **new**, Optimizer-internal or public for tests)
+### `ArrivalOpportunity` (record, **new**, public: the test project reads it)
 
 | Field | Type | Rule |
 |---|---|---|

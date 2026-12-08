@@ -122,9 +122,11 @@ description: "Task list for #115: the Optimizer buys annuities with money that a
   - **The default arrival:** `start.totalSteps` equals `SpendingOptimizer.TotalSteps` of the inputs with the arrival rates, and the `result` matches `SpendingOptimizer.Optimize` byte for byte.
   - **An arrival dated when the household is over 80:** it gets a null rate, so no stage runs.
   - **Free:** the teaser equals the one without arrival rates.
+  - **"Consider buying an annuity" unticked** (`considerAnnuities: false`): no purchase stage at all, so `totalSteps` is 9.
+  - **A Pro visitor asking for a woman's rate:** each arrival's rate is the model's female rate at the age on its date.
 - [ ] T018 [P] [US1] In `MonteCarloSimulation.Web/wwwroot/optimal.html`, add an `<ul id="bought-arrivals" class="span-all" hidden>` to the Annuity tab, under the bought fields, with a heading line (`data-i18n="optimal.annuity.arrivalsHeading"`: "Bought with money arriving").
 - [ ] T019 [US1] In `MonteCarloSimulation.Web/wwwroot/optimal.js`:
-  - **Card.** `purchaseLine` keeps the Retire On line, and a new `arrivalPurchaseLine(decision)` adds one line per `optimum.arrivalPurchases`. It uses `optimal.purchase.arrival` (after-tax) or `optimal.purchase.arrivalTaxDeferred`, with `{amount}`, `{date}` (formatted), `{n}` (`arrivalIndex + 1`), `{payment}`, `{asOf}`, `{without}` and `{with}`, plus `optimal.purchase.cola` when `annualIncrease > 0`.
+  - **Card.** `purchaseLine` keeps the Retire On line, and a new `arrivalPurchaseLine(decision)` adds one line per `optimum.arrivalPurchases`. It uses `optimal.purchase.arrival` (after-tax) or `optimal.purchase.arrivalTaxDeferred`, with `{amount}`, `{date}` (formatted), `{n}` (`arrivalIndex + 1`), `{payment}`, `{asOf}`, `{without}` and `{with}`, plus `optimal.purchase.cola` when `annualIncrease > 0`. Each line ends with `optimal.purchase.futureRate` (FR-016): "This uses today's rate for your age then. Buying years from now may get a higher or lower rate."
   - **Annuity tab.** `renderPurchaseNotes` fills `#bought-arrivals` with the same facts, one `<li>` each, and hides it when there are none.
 - [ ] T020 [US1] In `MonteCarloSimulation.Web/wwwroot/optimal.js`, show what each arrival purchase took:
   - `bought` keeps the result's `arrivalPurchases`, and `arrivalTaken(i)` sums them by `arrivalIndex`.
@@ -132,7 +134,7 @@ description: "Task list for #115: the Optimizer buys annuities with money that a
   - `readRequest` adds `arrivalTaken(i)` back to `moneyArrivals[i].amount`.
   - An `arrivals:change` event that changes the row count clears the arrival add-backs and notes.
   - A result without arrival purchases restores the full amounts.
-- [ ] T021 [P] [US1] Add the new keys to `MonteCarloSimulation.Web/wwwroot/i18n/en.json` and `es.json`, with Spanish text: `optimal.purchase.arrival`, `optimal.purchase.arrivalTaxDeferred`, `optimal.annuity.arrivalsHeading`, `optimal.annuity.arrivalItem` (if used) and `optimal.arrivalPurchaseNote`. Run `node tools/i18n/review-sheet.mjs`.
+- [ ] T021 [P] [US1] Add the new keys to `MonteCarloSimulation.Web/wwwroot/i18n/en.json` and `es.json`, with Spanish text: `optimal.purchase.arrival`, `optimal.purchase.arrivalTaxDeferred`, `optimal.purchase.futureRate`, `optimal.annuity.arrivalsHeading`, `optimal.annuity.arrivalItem` (if used) and `optimal.arrivalPurchaseNote`. Run `node tools/i18n/review-sheet.mjs`.
 - [ ] T022 [US1] In `MonteCarloSimulation.Web.Tests/PagesTests.cs`, pin that `optimal.html` has `#bought-arrivals` on the Annuity tab, and run the i18n tests (`node --test tools/i18n/i18n.test.mjs`).
 
 **Checkpoint**: US1 works on the Optimal page on its own.
@@ -165,7 +167,7 @@ description: "Task list for #115: the Optimizer buys annuities with money that a
   - **The hand-off note.** It still reads `h.annuity`, the first owned entry.
 - [ ] T027 [US2] In `MonteCarloSimulation.Web/wwwroot/app.js` `applyOptimized`, build the arrival entries from `optimum.arrivalPurchases` as in T025, and add them as rows. They lower no balance.
   - Set `handoff.annuities` to every purchase made, keeping `handoff.annuity` as the Retire On one.
-  - In `handoffText`, add one sentence per arrival purchase: `runner.handoff.arrivalAnnuity` / `runner.optimized.arrivalAnnuity`, "It also plans a {amount} annuity bought on {date} with money arriving {n}, paying {payment}/month{cola}: the Annuity tab shows it." Use the existing `runner.optimized.cola` fragment.
+  - In `handoffText`, add one sentence per arrival purchase: `runner.handoff.arrivalAnnuity` / `runner.optimized.arrivalAnnuity`, "It also plans a {amount} annuity bought on {date} with money arriving {n}, paying {payment}/month{cola}: the Annuity tab shows it." Use the existing `runner.optimized.cola` fragment. When there is at least one arrival purchase, the note ends with `runner.handoff.futureRate` once (FR-016): "Annuities bought years from now use today's rates for your age then; the real rate may be higher or lower."
 - [ ] T028 [US2] In `MonteCarloSimulation.Web/wwwroot/gordon-script.js`, the Optimize summary lists every annuity in `detail.annuities`:
   - the Retire On one as today;
   - each arrival purchase with a new `gordon.optimized.arrivalAnnuity`: amount, payment, money arriving N, date.
@@ -187,7 +189,7 @@ description: "Task list for #115: the Optimizer buys annuities with money that a
 - [ ] T029 [P] [US3] In `MonteCarloSimulation.Optimizer.Tests/OptimizerTests.cs`, replace `NoSizesToTry_WithAnOwnedAnnuity_ARateOfZero_OrNoTaxDeferred` with these tests:
   - **One owned annuity:** `Amounts` is the full list, and `Apply` keeps the owned annuity and appends the new one.
   - **Three annuities:** `Amounts`, `AfterTaxAmounts` and `ArrivalOpportunities` are empty, and `TotalSteps` is 9.
-  - **The cap during the run:** with two owned annuities and two arrivals at generous rates, at most one purchase is kept (the earlier one), and the listener still ends at `TotalSteps`.
+  - **The cap during the run:** use two owned annuities, two arrivals at generous rates, and no Tax Deferred, Brokerage or Roth money, so there is no Retire On purchase. Only the earlier arrival's purchase is kept, and the listener still ends at `TotalSteps`.
   - **A rate of 0 or no Tax Deferred:** still no sizes.
 - [ ] T030 [P] [US3] In `MonteCarloSimulation.Web.Tests/RunOptimizeEndpointTests.cs`, replace `AScenarioThatPlansAPurchase_WeighsNoPurchase` with two tests:
   - **One owned annuity:** the stream's `totalSteps` is more than 9 and its `result.purchase` is not null.

@@ -26,6 +26,7 @@
 - Q: Should annuities the scenario already owns or plans stop the Optimizer from buying more? → A: No. The Optimizer considers buying additional annuities.
 - Q: Is it acceptable that the Optimal page's default (one arrival) goes from 46 to 65 checks, about 0.8 s more on 12 cores? → A: Yes.
 - Q: Which annuities may the Optimizer buy? → A: SPIAs only, level or with the COLA, as today.
+- Q: What rate does a purchase years in the future get? → A: Today's payout rate at the household's age on the purchase date (no safety margin). The page says plainly that a purchase years away may get a different rate.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -149,6 +150,7 @@ A Plus visitor's scenario on the Scenario runner already owns an annuity, or pla
 - **FR-013**: The Free tier MUST be unchanged: no arrival purchase is weighed for a Free visitor, and the teaser's range and annuity line are computed as today.
 - **FR-014**: Purchases MUST stay a Plus feature (`annuity`), the COLA `annuity-cola` and the gender `annuity-gender`, enforced by the server as today.
 - **FR-015**: All new text MUST be in English and Spanish.
+- **FR-016**: Wherever an arrival purchase is described (the Optimal page's card and the Scenario runner's hand-off note), the text MUST say plainly that its payment uses today's rate, and that buying years from now may get a higher or lower rate.
 
 ### Key Entities
 
