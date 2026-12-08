@@ -270,7 +270,7 @@ description: "Task list for #114: money arriving later, several annuities, and p
 
 ### Tests for User Story 4 (write first; they fail until T051-T055)
 
-- [ ] T047 [P] [US4] New `MonteCarloSimulation.Core.Tests/PlannedPurchaseTests.cs` (StdDev 0, so every market is the same). Each source:
+- [X] T047 [P] [US4] New `MonteCarloSimulation.Core.Tests/PlannedPurchaseTests.cs` (StdDev 0, so every market is the same). Each source:
   - **Tax Deferred**: in the purchase year Taxable falls by `price × (1 + rate × FractionAfter)`, no tax is due on the transfer, every payment is ordinary income, and nothing is paid before the purchase date;
   - **Brokerage**: realized gains include `gainFraction × sale`, the year's capital gains tax equals the tax on every gain at the year's final ordinary income, `AnnuityPurchaseTax` is the difference the purchase made, and the basis is the price;
   - **Roth before 59½**: limited to Roth basis, so it buys in part;
@@ -278,28 +278,28 @@ description: "Task list for #114: money arriving later, several annuities, and p
   - **money arriving**: the deposit falls by the price, the annuity pays from January 1 after the row's year, its basis follows the row's kind, and two seeds give the same purchase;
   - **a planned DIA** pays nothing before its start date;
   - **two purchases from one source in one year** are paid in row order.
-- [ ] T048 [P] [US4] Extend `CashFlowTests`, `ComponentTests.EveryYear_OrdinaryTaxSources_SumToOrdinaryTax` and `LeanRunTests` with a household holding one planned purchase from each source (one bought in part). Withdrawals less taxes must equal spending plus surcharges and surpluses, with the price outside withdrawals. Lean and full runs must agree on outcome and final balances.
+- [X] T048 [P] [US4] Extend `CashFlowTests`, `ComponentTests.EveryYear_OrdinaryTaxSources_SumToOrdinaryTax` and `LeanRunTests` with a household holding one planned purchase from each source (one bought in part). Withdrawals less taxes must equal spending plus surcharges and surpluses, with the price outside withdrawals. Lean and full runs must agree on outcome and final balances.
 - [X] T049 [P] [US4] `MonteCarloSimulation.Web.Tests/RunEndpointTests.cs`:
   - 400s on `annuities[i].paidWith` (unknown value, a missing or zero money-arriving row), `annuities[i].purchaseDate` (missing, before Retire On, past the horizon), `annuities[i].startDate` (a planned DIA not after the purchase date, or more than 2 years after it) and `annuities[i].investment` (two purchases overdrawing one money-arriving row);
   - the echo of `purchase`, and `annuityPurchasedEach`/`annuityPurchaseShareEach` in `years[]`;
   - a planned purchase with `paidWith` missing runs as owned.
   
   Also: in `TierAccessTests`, Free with a planned purchase gets a 403 on `annuities`; in `FreeRunViewTests`, `annuityPurchaseTax` is held back after the teaser years; in `RunOptimizeEndpointTests`, a planned purchase weighs no Optimizer purchase.
-- [ ] T050 [P] [US4] `tools/scenario-link/scenario-link.test.mjs`:
+- [X] T050 [P] [US4] `tools/scenario-link/scenario-link.test.mjs`:
   - v2 round-trips `paidWith` and `purchaseDate` for each source;
   - re-pin the v2 link with one planned purchase;
   - the pinned v1 link still decodes its annuity as owned.
 
 ### Implementation for User Story 4
 
-- [ ] T051 [US4] Core model: new `MonteCarloSimulation.Core/PlannedPurchase.cs` (`PlannedPurchase(DateOnly Date, PurchaseSource Source, int ArrivalIndex = -1)`, `PurchaseSource { TaxDeferred, Brokerage, Roth, MoneyArriving }`). Add `PlannedPurchase? Purchase` to `Annuity.cs`. Then check that `ParametersCopy` and `Scenario.Copy` carry it (records are copied by reference) and that their copy tests still pass.
-- [ ] T052 [US4] `MonteCarloSimulation.Core/RetirementTimeline.cs`:
+- [X] T051 [US4] Core model: new `MonteCarloSimulation.Core/PlannedPurchase.cs` (`PlannedPurchase(DateOnly Date, PurchaseSource Source, int ArrivalIndex = -1)`, `PurchaseSource { TaxDeferred, Brokerage, Roth, MoneyArriving }`). Add `PlannedPurchase? Purchase` to `Annuity.cs`. Then check that `ParametersCopy` and `Scenario.Copy` carry it (records are copied by reference) and that their copy tests still pass.
+- [X] T052 [US4] `MonteCarloSimulation.Core/RetirementTimeline.cs`:
   - a money-arriving purchase lowers its row's deposit by the price and joins the fixed annuity sums;
   - a balance-funded annuity's income and taxable part go to `PlannedIncome`/`PlannedTaxable` (per annuity, an `AmountList`), not the fixed sums;
   - `Purchases` lists that year's balance-funded purchases with `FractionAfter`.
   
   With no planned purchase every new field is empty and the sums are unchanged.
-- [ ] T053 [US4] New `MonteCarloSimulation.Core/PurchaseYear.cs` and `RunSimulator.cs` (research R11 to R13):
+- [X] T053 [US4] New `MonteCarloSimulation.Core/PurchaseYear.cs` and `RunSimulator.cs` (research R11 to R13):
   - **per-run shares**: a `double[]`, allocated only when a balance-funded purchase exists;
   - **the purchase step**, after `ApplyReturn`: the price, the share against what the source can pay (Brokerage keeping room for 20% of its gains), and the withdrawal;
   - **move `AnnuityYear.Compute` after the return**, adding `PlannedIncome × share`;
@@ -309,14 +309,14 @@ description: "Task list for #114: money arriving later, several annuities, and p
   
   `Report` fills `AnnuityPurchasedEach`, `AnnuityPurchaseShareEach` and `AnnuityPurchaseTax`, puts the tax sale in `BrokerageWithdrawal` and both sales' gains in `RealizedGains`, and scales `AnnuityIncomeEach`. Add the three fields to `RunYearDetail.cs`. Keep the per-year path allocation-free.
 - [X] T054 [US4] `MonteCarloSimulation.Web/AnnuityRequest.cs` (`PaidWith`, `PurchaseDate`, validation per contracts/api-requests.md, mapping to `PlannedPurchase` with the money-arriving date derived and the basis set from the source), `RunRequest.cs` (cross-row money-arriving totals, error keys), and `FreeRunView` (`annuityPurchaseTax` as tax detail).
-- [ ] T055 [US4] `MonteCarloSimulation.Web/wwwroot/index.html` row template and `app.js`:
+- [X] T055 [US4] `MonteCarloSimulation.Web/wwwroot/index.html` row template and `app.js`:
   - a **Paid with** select and a **Purchase date** field per row (research R14), with options for existing money-arriving rows only, kept in step as rows are added or removed;
   - the disabled tax-deferred box showing the source's treatment;
   - a planned DIA's `min`/`max`;
   - `refreshAnnuityRate` at the age on the purchase date;
   - `annuityRequest`, `fillAnnuityRow` and `applyScenarioRequest` carry both values;
   - `styles.css` as needed.
-- [ ] T056 [US4] Results in `app.js`:
+- [X] T056 [US4] Results in `app.js`:
   - the purchase year's note in the Withdrawal cell (source, price, and the share and payment when bought in part);
   - the scaled per-annuity lines;
   - the summary line per planned purchase (date, source, runs bought in full, the average share otherwise);
@@ -324,8 +324,8 @@ description: "Task list for #114: money arriving later, several annuities, and p
   - the who-paid note counting `annuityPurchaseTax` among capital gains.
   
   All text through `t()` with `en.json`/`es.json`, then `node tools/i18n/review-sheet.mjs`.
-- [ ] T057 [US4] `MonteCarloSimulation.Web/wwwroot/scenario-link.js`: add `paidWith` and `purchaseDate` to v2's `ANNUITY_FIELDS`, and decode v1 annuities as owned.
-- [ ] T058 [P] [US4] `PagesTests`: the template's Paid with select and Purchase date field, and the locks for Free. `tools/gordon` needs no change (Gordon adds no annuities); confirm its tests still pass.
+- [X] T057 [US4] `MonteCarloSimulation.Web/wwwroot/scenario-link.js`: add `paidWith` and `purchaseDate` to v2's `ANNUITY_FIELDS`, and decode v1 annuities as owned.
+- [X] T058 [P] [US4] `PagesTests`: the template's Paid with select and Purchase date field, and the locks for Free. `tools/gordon` needs no change (Gordon adds no annuities); confirm its tests still pass.
 
 **Checkpoint**: all four stories work.
 

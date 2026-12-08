@@ -126,6 +126,12 @@ window.Inputs = (() => {
         const add = form.querySelector('.arrival-add');
         if (add) add.disabled = rows.length >= MAX_ARRIVALS;
         checkArrivalYears(form);
+        arrivalsChanged(form);
+    }
+
+    // Tells the page the rows changed (the Scenario runner's Annuity tab can be paid with them)
+    function arrivalsChanged(form) {
+        form.dispatchEvent(new CustomEvent('arrivals:change'));
     }
 
     function addArrivalRow(form) {
@@ -172,6 +178,7 @@ window.Inputs = (() => {
             form.querySelector('.arrival-add')?.focus();
         });
         container.addEventListener('input', () => checkArrivalYears(form));
+        container.addEventListener('change', () => arrivalsChanged(form));
         // The message is in the page's language
         document.addEventListener('i18n:change', () => checkArrivalYears(form));
         for (const name of ['years', 'retirementDate']) {

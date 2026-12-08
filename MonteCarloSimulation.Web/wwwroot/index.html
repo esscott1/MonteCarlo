@@ -241,7 +241,7 @@
                 </div>
 
                 <div class="tab-panel field-grid" role="tabpanel" id="panel-annuity" aria-labelledby="tab-annuity" hidden>
-                    <p class="annuity-owned span-all"><span data-i18n="runner.annuity.owned">Annuities you already own</span><sup class="footnote"><a href="#" class="footnote-ref" aria-label="Note: an annuity you already own" data-i18n-aria-label="runner.annuity.noteOwnedAria">*</a><span class="footnote-tip" role="tooltip" data-i18n="runner.annuity.noteOwned">These annuities are already owned: their cost isn't taken from the balances on Your Money.</span></sup> <span class="paid-badge" data-feature="annuity" hidden></span></p>
+                    <p class="annuity-owned span-all"><span data-i18n="runner.annuity.owned">Annuities you own or plan to buy</span><sup class="footnote"><a href="#" class="footnote-ref" aria-label="Note: annuities you own or plan to buy" data-i18n-aria-label="runner.annuity.noteOwnedAria">*</a><span class="footnote-tip" role="tooltip" data-i18n="runner.annuity.noteOwned">An annuity you already own isn't paid for from the balances on Your Money. One you plan to buy is paid for on its purchase date with the money you choose: Tax Deferred money buys it in a tax-deferred account, and any other money with after-tax dollars.</span></sup> <span class="paid-badge" data-feature="annuity" hidden></span></p>
                     <div class="annuity-rows span-all" id="annuity-rows"></div>
                     <p class="subgroup-hint span-all" id="annuity-none" data-i18n="runner.annuity.none">No annuity is included. Add up to three.</p>
                     <div class="span-all">
@@ -254,7 +254,7 @@
                         <label class="checkbox-label"><input type="radio" name="annuitySex" value="female" data-requires="annuity-gender"> <span data-i18n="runner.annuity.female">Female</span></label>
                         <p class="subgroup-hint" data-i18n="runner.annuity.genderHint">Sets the suggested SPIA rate only.</p>
                     </fieldset>
-                    <!-- One owned annuity (app.js addAnnuityRow): its names and the radio group get the row's number -->
+                    <!-- One annuity, owned or planned (app.js addAnnuityRow): its names and the radio group get the row's number -->
                     <template id="annuity-row-template">
                         <fieldset class="annuity-row field-grid span-all">
                             <legend class="annuity-row-head"><span class="annuity-row-title"></span> <button type="button" class="link-button annuity-remove" data-i18n="runner.annuity.remove">Remove</button></legend>
@@ -262,8 +262,20 @@
                                 <input type="text" inputmode="decimal" class="money-input" name="annuityMonthlyAmount" pattern="[0-9,]*\.?[0-9]*" value="2,600" data-i18n-title="runner.annuity.monthlyTitle" title="The annuity's monthly payment, the first year's with a COLA. It stays the same every year unless a COLA raises it 2% each January." required data-requires="annuity">
                             </label>
                             <label><span data-i18n="runner.annuity.investment">Investment Amount</span>
-                                <input type="text" inputmode="decimal" class="money-input" name="annuityInvestment" pattern="[0-9,]*\.?[0-9]*" value="400,000" data-i18n-title="runner.annuity.investmentTitle" title="What you paid for the annuity: its tax basis, returned tax-free over its first 26 years of payments. Ignored when it's in a tax-deferred account." required data-requires="annuity">
+                                <input type="text" inputmode="decimal" class="money-input" name="annuityInvestment" pattern="[0-9,]*\.?[0-9]*" value="400,000" data-i18n-title="runner.annuity.investmentTitle" title="What you paid, or will pay, for the annuity: its tax basis, returned tax-free over its first 26 years of payments. Ignored when it's in a tax-deferred account." required data-requires="annuity">
                             </label>
+                            <label><span data-i18n="runner.annuity.paidWith">Paid with</span>
+                                <select name="annuityPaidWith" data-requires="annuity" data-i18n-title="runner.annuity.paidWithTitle" title="Already owned, or bought later with Tax Deferred, Brokerage or Roth money, or with money arriving.">
+                                    <option value="owned" selected data-i18n="runner.annuity.paidWith.owned">Already owned</option>
+                                    <option value="taxDeferred" data-i18n="runner.annuity.paidWith.taxDeferred">Tax Deferred</option>
+                                    <option value="brokerage" data-i18n="runner.annuity.paidWith.brokerage">Brokerage</option>
+                                    <option value="roth" data-i18n="runner.annuity.paidWith.roth">Roth</option>
+                                </select>
+                            </label>
+                            <label class="annuity-purchase" hidden><span data-i18n="runner.annuity.purchaseDate">Purchase date</span>
+                                <input type="date" name="annuityPurchaseDate" data-i18n-title="runner.annuity.purchaseDateTitle" title="The day it's bought: on or after your Retire On Date, before the plan ends." required disabled data-requires="annuity">
+                            </label>
+                            <p class="annuity-arrival-date subgroup-hint" hidden></p>
                             <div class="annuity-rate span-all" aria-live="polite" hidden>
                                 <p class="annuity-rate-text"></p>
                                 <button type="button" class="secondary-button annuity-rate-use" data-i18n="runner.rate.use">Use this rate</button>
@@ -271,17 +283,21 @@
                             </div>
                             <fieldset class="subgroup">
                                 <legend data-i18n="runner.annuity.type">Type</legend>
-                                <label class="checkbox-label"><input type="radio" name="annuityType" value="spia" checked data-requires="annuity"> <span>SPIA</span><sup class="footnote"><a href="#" class="footnote-ref" aria-label="Note 1: SPIA" data-i18n-aria-label="runner.annuity.noteSpiaAria">1</a><span class="footnote-tip" role="tooltip" data-i18n="runner.annuity.noteSpia">Single Premium Immediate Annuity: payments start on your Retire On Date.</span></sup></label>
-                                <label class="checkbox-label"><input type="radio" name="annuityType" value="dia" data-requires="annuity"> <span>DIA</span><sup class="footnote"><a href="#" class="footnote-ref" aria-label="Note 2: DIA" data-i18n-aria-label="runner.annuity.noteDiaAria">2</a><span class="footnote-tip" role="tooltip" data-i18n="runner.annuity.noteDia">Deferred Income Annuity: payments start on the date you enter, at least 2 years from today.</span></sup></label>
+                                <label class="checkbox-label"><input type="radio" name="annuityType" value="spia" checked data-requires="annuity"> <span>SPIA</span><sup class="footnote"><a href="#" class="footnote-ref" aria-label="Note 1: SPIA" data-i18n-aria-label="runner.annuity.noteSpiaAria">1</a><span class="footnote-tip" role="tooltip" data-i18n="runner.annuity.noteSpia">Single Premium Immediate Annuity: payments start on your Retire On Date, or on the purchase date for one you plan to buy.</span></sup></label>
+                                <label class="checkbox-label"><input type="radio" name="annuityType" value="dia" data-requires="annuity"> <span>DIA</span><sup class="footnote"><a href="#" class="footnote-ref" aria-label="Note 2: DIA" data-i18n-aria-label="runner.annuity.noteDiaAria">2</a><span class="footnote-tip" role="tooltip" data-i18n="runner.annuity.noteDia">Deferred Income Annuity: payments start on the date you enter: at least 2 years from today for one you already own, or after the purchase date and within 2 years of it for one you plan to buy.</span></sup></label>
                                 <label class="annuity-start" hidden><span data-i18n="runner.annuity.start">Payments start</span>
-                                    <input type="date" name="annuityStartDate" data-i18n-title="runner.annuity.startTitle" title="The date of the first payment: at least 2 years from today." required disabled data-requires="annuity">
+                                    <input type="date" name="annuityStartDate" data-i18n-title="runner.annuity.startTitle" title="The date of the first payment: at least 2 years from today for an annuity you own, within 2 years after the purchase date for one you plan to buy." required disabled data-requires="annuity">
                                 </label>
                             </fieldset>
                             <fieldset class="subgroup">
                                 <legend data-i18n="runner.annuity.taxesAndIncreases">Taxes and increases</legend>
-                                <label class="checkbox-label">
+                                <label class="checkbox-label annuity-tax-owned">
                                     <input type="checkbox" name="annuityTaxDeferred" data-requires="annuity">
                                     <span><span data-i18n="runner.annuity.taxDeferred">In a tax-deferred account</span><sup class="footnote"><a href="#" class="footnote-ref" aria-label="Note 3: how the payments are taxed" data-i18n-aria-label="runner.annuity.noteTaxDeferredAria">3</a><span class="footnote-tip" role="tooltip" data-i18n="runner.annuity.noteTaxDeferred">All distributions from an annuity in a tax-deferred account are taxed 100% as ordinary income. Otherwise the exclusion ratio applies: part of each payment is a tax-free return of the investment amount for 26 years, and after that the whole payment is taxable.</span></sup></span>
+                                </label>
+                                <label class="checkbox-label annuity-tax-planned" hidden>
+                                    <input type="checkbox" class="annuity-tax-source" disabled>
+                                    <span><span data-i18n="runner.annuity.taxDeferred">In a tax-deferred account</span> <small data-i18n="runner.annuity.taxBySource">(set by what pays for it)</small></span>
                                 </label>
                                 <label class="checkbox-label">
                                     <input type="checkbox" name="annuityCola" data-requires="annuity-cola" data-free-value="false">

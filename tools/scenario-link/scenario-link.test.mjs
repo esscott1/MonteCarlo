@@ -40,15 +40,20 @@ const freeRequest = {
     initialRothBasis: 20000, initialRothUnrealizedGain: 0, initialBrokerageBasis: 200000, initialBrokerageUnrealizedGain: 200000,
 };
 
-const spia = (annuity) => ({ monthlyAmount: 2600, investment: 400000, type: 'spia', startDate: null, taxDeferred: false, cola: false, ...annuity });
+const spia = (annuity) => ({
+    monthlyAmount: 2600, investment: 400000, type: 'spia', startDate: null, taxDeferred: false, cola: false, paidWith: 'owned', purchaseDate: null, ...annuity,
+});
 const dia = (annuity) => spia({ type: 'dia', startDate: '2029-03-15', ...annuity });
 const withAnnuities = (...annuities) => ({ ...pageDefaults, annuities });
 
-// Two arrivals of both kinds and two annuities, on their own terms
+// Two arrivals of both kinds and two annuities, on their own terms: one owned, one a planned purchase with Brokerage money
 const rows = {
     ...pageDefaults,
     moneyArrivals: [{ amount: 1000000, years: 10, kind: 'afterTax' }, { amount: 350000, years: 4, kind: 'taxDeferred' }],
-    annuities: [spia({ taxDeferred: true }), dia({ monthlyAmount: 1800.5, investment: 250000, cola: true })],
+    annuities: [
+        spia({ taxDeferred: true }),
+        dia({ monthlyAmount: 1800.5, investment: 250000, cola: true, paidWith: 'brokerage', purchaseDate: '2028-06-01' }),
+    ],
 };
 
 const toBase64Url = (text) => btoa(text).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
@@ -63,7 +68,11 @@ const v1WithAnnuity = (annuityValues) => hashOf([...valuesOf(PINNED_V1).slice(0,
 
 test('a request survives the round trip, with 0 to 3 arrivals and 0 to 3 annuities', () => {
     const arrivals = [{ amount: 1000000, years: 10, kind: 'afterTax' }, { amount: 350000, years: 4, kind: 'taxDeferred' }, { amount: 0, years: 0, kind: 'afterTax' }];
-    const annuities = [spia({}), dia({ taxDeferred: true }), spia({ cola: true, monthlyAmount: 2340 })];
+    const annuities = [
+        spia({}),
+        dia({ taxDeferred: true, paidWith: 'roth', purchaseDate: '2028-01-01' }),
+        spia({ cola: true, monthlyAmount: 2340, paidWith: 'arrival2' }),
+    ];
     for (const request of [
         pageDefaults,
         freeRequest,
@@ -81,7 +90,7 @@ test('a link writes version 2', () => {
 });
 
 test('version 2 keeps its order: a link made today still opens the same scenario', () => {
-    const pinned = 's=2.NDB-MjB-ODAwMH4xOTY5MDcwN34yMDI3MDEwMX5zfjEwMDAwMDB-MTUwMDB-NTAwMH4xMDAwMDB-MzAwMDAwfjF-Mjc1MH4yMDMxMDcwN34xNjAwMH42MH4zMH4xMH44fjE5fjQuNX40fjMuNX4xfjAuMX4yfjEwMDAwMDB-MTB-YX4zNTAwMDB-NH50fjJ-MjYwMH40MDAwMDB-c35-MX4wfjJ-MTgwMC41fjI1MDAwMH5kfjIwMjkwMzE1fjB-MX4y';
+    const pinned = 's=2.NDB-MjB-ODAwMH4xOTY5MDcwN34yMDI3MDEwMX5zfjEwMDAwMDB-MTUwMDB-NTAwMH4xMDAwMDB-MzAwMDAwfjF-Mjc1MH4yMDMxMDcwN34xNjAwMH42MH4zMH4xMH44fjE5fjQuNX40fjMuNX4xfjAuMX4yfjEwMDAwMDB-MTB-YX4zNTAwMDB-NH50fjJ-MjYwMH40MDAwMDB-c35-MX4wfjJ-b35-MTgwMC41fjI1MDAwMH5kfjIwMjkwMzE1fjB-MX4yfmJ-MjAyODA2MDE';
     assert.equal(encode(rows), pinned);
     assert.deepEqual(plain(decode(pinned)), rows);
 });
@@ -103,15 +112,34 @@ test('a version 1 link still opens: its inheritance and annuity as one row each'
 });
 
 test('the COLA has one rate: a link writes 2%, and any number still opens, at 2%', () => {
+    // The rate is the third value from the end, before what paid and the purchase date
     const values = valuesOf(encode(withAnnuities(spia({ cola: true }))));
-    assert.equal(values.at(-1), '2');
-    assert.deepEqual(plain(decode(hashOf(values.map((v, i, all) => (i === all.length - 1 ? '3' : v))))), withAnnuities(spia({ cola: true })));
-    assert.equal(decode(hashOf(values.map((v, i, all) => (i === all.length - 1 ? 'x' : v)))), null);
+    assert.equal(values.at(-3), '2');
+    assert.deepEqual(plain(decode(hashOf(values.map((v, i, all) => (i === all.length - 3 ? '3' : v))))), withAnnuities(spia({ cola: true })));
+    assert.equal(decode(hashOf(values.map((v, i, all) => (i === all.length - 3 ? 'x' : v)))), null);
 });
 
 test('a SPIA leaves out the start date it does not use', () => {
     const values = valuesOf(encode(withAnnuities(spia({ startDate: '2030-01-01' }))));
-    assert.equal(values.at(-4), '');
+    assert.equal(values.at(-6), '');
+});
+
+test('a planned purchase keeps what pays for it, and a purchase date only for a balance', () => {
+    for (const [paidWith, letter] of [['owned', 'o'], ['taxDeferred', 't'], ['brokerage', 'b'], ['roth', 'r'], ['arrival1', '1'], ['arrival2', '2'], ['arrival3', '3']]) {
+        const balance = ['taxDeferred', 'brokerage', 'roth'].includes(paidWith);
+        const annuity = spia({ paidWith, purchaseDate: '2031-07-01' });
+        const values = valuesOf(encode(withAnnuities(annuity)));
+        assert.equal(values.at(-2), letter, paidWith);
+        assert.equal(values.at(-1), balance ? '20310701' : '', paidWith);
+        assert.deepEqual(plain(decode(encode(withAnnuities(annuity)))), withAnnuities({ ...annuity, purchaseDate: balance ? '2031-07-01' : null }));
+    }
+    // A request without paidWith is owned
+    const { paidWith, purchaseDate, ...older } = spia({});
+    assert.deepEqual(plain(decode(encode(withAnnuities(older)))), withAnnuities(spia({})));
+    // An unknown source or a bad date is refused whole
+    const values = valuesOf(encode(withAnnuities(spia({ paidWith: 'roth', purchaseDate: '2031-07-01' }))));
+    assert.equal(decode(hashOf(values.map((v, i, all) => (i === all.length - 2 ? 'x' : v)))), null);
+    assert.equal(decode(hashOf(values.map((v, i, all) => (i === all.length - 1 ? '20310231' : v)))), null);
 });
 
 test('the default scenario makes a short link', () => {

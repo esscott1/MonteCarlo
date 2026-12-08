@@ -25,13 +25,18 @@ window.ScenarioLink = (function () {
         ['cashReturn', 'pct'], ['cashStdDev', 'pct'], ['stockBondCorrelation', 'num'],
     ];
     const ARRIVAL_FIELDS = [['amount', 'num'], ['years', 'num'], ['kind', { afterTax: 'a', taxDeferred: 't' }]];
-    const ANNUITY_FIELDS = [
+    // Version 1's annuity, and version 2's after it: what pays for it (already owned, a balance or a money-arriving row)
+    // and, for a balance, its purchase date
+    const V1_ANNUITY_FIELDS = [
         ['monthlyAmount', 'num'], ['investment', 'num'], ['type', { spia: 's', dia: 'd' }],
         ['startDate', 'date?'], ['taxDeferred', 'bool'], ['cola', 'bool'], ['colaRate', 'cola'],
     ];
+    const PAID_WITH = { owned: 'o', taxDeferred: 't', brokerage: 'b', roth: 'r', arrival1: '1', arrival2: '2', arrival3: '3' };
+    const BALANCE_SOURCES = ['taxDeferred', 'brokerage', 'roth'];
+    const ANNUITY_FIELDS = [...V1_ANNUITY_FIELDS, ['paidWith', PAID_WITH], ['purchaseDate', 'date?']];
 
     // Version 1's order: FIELDS with the one inheritance after the Social Security start date and the annuity flag last,
-    // then, when it's flagged, the annuity's values (ANNUITY_FIELDS)
+    // then, when it's flagged, the annuity's values (V1_ANNUITY_FIELDS)
     const V1_FIELDS = [
         ...FIELDS.slice(0, 14), ['newMoney', 'num'], ['yearNewMoney', 'num'], ...FIELDS.slice(14), ['includeAnnuity', 'bool'],
     ];
@@ -85,10 +90,20 @@ window.ScenarioLink = (function () {
             String(arrivals.length),
             ...arrivals.flatMap((arrival) => ARRIVAL_FIELDS.map(([name, how]) => write(name === 'kind' ? arrival.kind ?? 'afterTax' : arrival[name], how))),
             String(annuities.length),
-            // A SPIA leaves out the start date it doesn't use
-            ...annuities.flatMap((annuity) => ANNUITY_FIELDS.map(([name, how]) => write(name === 'startDate' && annuity.type !== 'dia' ? null : annuity[name], how))),
+            // A SPIA leaves out the start date it doesn't use, and only a balance's purchase has a purchase date
+            ...annuities.flatMap((annuity) => ANNUITY_FIELDS.map(([name, how]) => write(annuityValue(annuity, name), how))),
         ];
         return `s=${VERSION}.${toBase64Url(values.join('~'))}`;
+    }
+
+    function annuityValue(annuity, name) {
+        const paidWith = PAID_WITH[annuity.paidWith] ? annuity.paidWith : 'owned';
+        switch (name) {
+            case 'startDate': return annuity.type === 'dia' ? annuity.startDate : null;
+            case 'paidWith': return paidWith;
+            case 'purchaseDate': return BALANCE_SOURCES.includes(paidWith) ? annuity.purchaseDate : null;
+            default: return annuity[name];
+        }
     }
 
     // Reads fields from values starting at at into target, or returns false when one isn't a value (cola is checked, not kept)
@@ -129,13 +144,14 @@ window.ScenarioLink = (function () {
 
     // Version 1: its one inheritance and its annuity, if included, as one row each
     function decodeV1(values) {
-        const withAnnuity = values.length === V1_FIELDS.length + ANNUITY_FIELDS.length;
+        const withAnnuity = values.length === V1_FIELDS.length + V1_ANNUITY_FIELDS.length;
         if (values.length !== V1_FIELDS.length && !withAnnuity) return null;
         const flat = {};
         if (!readInto(flat, V1_FIELDS, values, 0)) return null;
         if (flat.includeAnnuity !== withAnnuity) return null;
-        const annuity = {};
-        if (withAnnuity && !readInto(annuity, ANNUITY_FIELDS, values, V1_FIELDS.length)) return null;
+        // Its annuity is one already owned
+        const annuity = { paidWith: 'owned', purchaseDate: null };
+        if (withAnnuity && !readInto(annuity, V1_ANNUITY_FIELDS, values, V1_FIELDS.length)) return null;
         if (withAnnuity && annuity.type === 'dia' && !annuity.startDate) return null;
         const { newMoney, yearNewMoney, includeAnnuity, ...request } = flat;
         request.moneyArrivals = newMoney !== 0 ? [{ amount: newMoney, years: yearNewMoney, kind: 'afterTax' }] : [];
