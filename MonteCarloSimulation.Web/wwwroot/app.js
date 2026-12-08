@@ -116,18 +116,20 @@ function initAnnuityCola() {
     setColaPriced(cola.checked);
 }
 
-// The annuity as /api/run takes it. Read from the elements, not FormData: disabled controls aren't in FormData.
+// The annuities as /api/run takes them. Read from the elements, not FormData: disabled controls aren't in FormData.
 function annuityRequest() {
     const el = form.elements;
+    if (!el['includeAnnuity'].checked) return { annuities: [] };
     const dia = el['annuityType'].value === 'dia';
     return {
-        includeAnnuity: el['includeAnnuity'].checked,
-        annuityMonthlyAmount: parseNumber(el['annuityMonthlyAmount'].value),
-        annuityInvestment: parseNumber(el['annuityInvestment'].value),
-        annuityType: el['annuityType'].value,
-        annuityStartDate: dia && el['annuityStartDate'].value ? el['annuityStartDate'].value : null,
-        annuityTaxDeferred: el['annuityTaxDeferred'].checked,
-        annuityCola: el['annuityCola'].checked,
+        annuities: [{
+            monthlyAmount: parseNumber(el['annuityMonthlyAmount'].value),
+            investment: parseNumber(el['annuityInvestment'].value),
+            type: el['annuityType'].value,
+            startDate: dia && el['annuityStartDate'].value ? el['annuityStartDate'].value : null,
+            taxDeferred: el['annuityTaxDeferred'].checked,
+            cola: el['annuityCola'].checked,
+        }],
     };
 }
 
@@ -377,7 +379,7 @@ function annuityFootnote(yd) {
     let text;
     if (returned > 0.5) {
         text = t('runner.note.annuity.basis', { basis: formatCurrency(returned), taxable: formatCurrency(yd.annuityTaxableIncome) });
-    } else if (view.parameters.annuity?.basis > 0) {
+    } else if (view.parameters.annuities?.[0]?.basis > 0) {
         text = t('runner.note.annuity.recovered');
     } else {
         text = t('runner.note.annuity.taxDeferred');
@@ -582,7 +584,7 @@ function accountChoiceLine(parameters, output) {
 
 // The annuity the run included: what it pays from when, any yearly increase, and how its payments are taxed
 function annuityLine(parameters) {
-    const annuity = parameters.annuity;
+    const annuity = parameters.annuities?.[0];
     if (!annuity) return '';
     return `<p>${t('runner.annuityLine', {
         amount: formatCurrency(annuity.monthlyPayment),
@@ -683,7 +685,7 @@ function renderSummary(view) {
             outcome,
             story,
             `${scenarioLine}
-                <p>${t('runner.inheritance', { amount: formatCurrency(parameters.newMoney), year: new Date(parameters.retirementDate).getUTCFullYear() + parameters.yearNewMoney })}</p>
+                <p>${t('runner.inheritance', { amount: formatCurrency(parameters.moneyArrivals?.[0]?.amount ?? 0), year: new Date(parameters.retirementDate).getUTCFullYear() + (parameters.moneyArrivals?.[0]?.year ?? 0) })}</p>
                 <p>${t('runner.avgFailure', { year: avgFailureYear.toFixed(0), rate: formatPercent(avgFailureReturn) })}</p>
                 ${lifetimeTaxLine}
                 ${accountChoiceLine(parameters, output)}`);
@@ -1024,8 +1026,7 @@ function runRequest() {
         initialRothUnrealizedGain: parseNumber(formData.get('initialRothUnrealizedGain')),
         initialBrokerageBasis: parseNumber(formData.get('initialBrokerageBasis')),
         initialBrokerageUnrealizedGain: parseNumber(formData.get('initialBrokerageUnrealizedGain')),
-        newMoney: parseNumber(formData.get('newMoney')),
-        yearNewMoney: Number(formData.get('yearNewMoney')),
+        moneyArrivals: [{ amount: parseNumber(formData.get('newMoney')), years: Number(formData.get('yearNewMoney')), kind: 'afterTax' }],
         socialSecurityStartDate: formData.get('socialSecurityStartDate'),
         socialSecurityMonthlyAmount: parseNumber(formData.get('socialSecurityMonthlyAmount')),
         annualStandardDeduction: parseNumber(formData.get('annualStandardDeduction')),

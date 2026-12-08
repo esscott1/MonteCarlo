@@ -19,8 +19,7 @@ namespace MonteCarloSimulation.Core.Tests
             InitialBrokerageUnrealizedGain = 350_000,
             Mean = 0.0807,
             StdDev = 0.1915,
-            NewMoney = 200_000,
-            YearNewMoney = 6,
+            MoneyArrivals = [new MoneyArrival(200_000, 6)],
             SocialSecurityStartDate = birthdate.AddYears(67),
             SocialSecurityMonthlyAmount = 3_100,
             AnnualStandardDeduction = 16_000,
@@ -43,10 +42,10 @@ namespace MonteCarloSimulation.Core.Tests
 
         private static SimulationParameters WithAnnuity(SimulationParameters parameters)
         {
-            parameters.Annuity = new Annuity
-            {
-                MonthlyPayment = 2_600, FirstPayment = new DateOnly(2031, 4, 15), Basis = 400_000, AnnualIncrease = 0.02
-            };
+            parameters.Annuities =
+            [
+                new Annuity { MonthlyPayment = 2_600, FirstPayment = new DateOnly(2031, 4, 15), Basis = 400_000, AnnualIncrease = 0.02 }
+            ];
             return parameters;
         }
 

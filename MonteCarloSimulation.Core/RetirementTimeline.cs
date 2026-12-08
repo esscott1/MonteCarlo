@@ -3,8 +3,11 @@ namespace MonteCarloSimulation.Core
     // One model year: the part of a calendar year that falls inside the retirement window. The first year starts
     // on the retirement date and the last ends on its anniversary, so both are partial unless retirement starts
     // on January 1. Every dollar amount for the year is derived from here. RmdDivisor is the year's required minimum
-    // distribution divisor (RequiredMinimumDistributions), null before RMDs start. The annuity's payments, gross
-    // income and taxable part (Annuity) don't depend on markets either, so they're laid out here too (0 without one).
+    // distribution divisor (RequiredMinimumDistributions), null before RMDs start. The annuities' income and taxable
+    // part don't depend on markets either, so they're laid out here too, summed over every annuity (0 without one):
+    // AnnuityPayments is the most payments any one of them makes, and AnnuityIncomeEach each one's income, in the
+    // parameters' order (for the year table). So is the money arriving at the end of the year, summed by account
+    // (MoneyArrival). The engine reads these fields; it never walks the lists itself.
     internal sealed record RetirementYear(
         int Index,
         int CalendarYear,
@@ -20,7 +23,10 @@ namespace MonteCarloSimulation.Core
         int MedicareMonths,
         int MedicarePeople,
         double? RmdDivisor,
-        TaxYear TaxYear)
+        TaxYear TaxYear,
+        AmountList AnnuityIncomeEach,
+        double ArrivalAfterTax,
+        double ArrivalTaxDeferred)
     {
         // The 59.5 early-withdrawal gate, judged at the start of the year: turning 59.5 mid-year unlocks
         // Tax Deferred and Roth gains from the following year.
@@ -59,13 +65,31 @@ namespace MonteCarloSimulation.Core
                 double inflationFactor = InflationFactor(calendarYear, retirement.Year);
                 double ageAtStart = (start.DayNumber - parameters.Birthdate.DayNumber) / 365.25;
                 int payments = SocialSecurityPayments(parameters.SocialSecurityStartDate, start, stop);
-                var (annuityPayments, annuityIncome, annuityTaxable) = AnnuityYearIncome(parameters.Annuity, calendarYear, start, stop);
+                int annuityPayments = 0;
+                double annuityIncome = 0, annuityTaxable = 0;
+                var annuityIncomeEach = new double[parameters.Annuities.Count];
+                for (int i = 0; i < annuityIncomeEach.Length; i++)
+                {
+                    var (eachPayments, eachIncome, eachTaxable) = AnnuityYearIncome(parameters.Annuities[i], calendarYear, start, stop);
+                    annuityPayments = Math.Max(annuityPayments, eachPayments);
+                    annuityIncome += eachIncome;
+                    annuityTaxable += eachTaxable;
+                    annuityIncomeEach[i] = eachIncome;
+                }
+                double arrivalAfterTax = 0, arrivalTaxDeferred = 0;
+                foreach (var arrival in parameters.MoneyArrivals)
+                {
+                    if (arrival.Year != years.Count) continue;
+                    if (arrival.Kind == MoneyKind.TaxDeferred) arrivalTaxDeferred += arrival.Amount;
+                    else arrivalAfterTax += arrival.Amount;
+                }
                 int medicareMonths = MedicareMonths(parameters.Birthdate, start, stop);
                 double? rmdDivisor = RequiredMinimumDistributions.DivisorFor(parameters.Birthdate, calendarYear);
                 var taxYear = TaxYear.For(tables, parameters.AnnualStandardDeduction * inflationFactor, inflationFactor);
 
                 years.Add(new RetirementYear(years.Count, calendarYear, start, stop, fraction, inflationFactor, ageAtStart, payments,
-                    annuityPayments, annuityIncome, annuityTaxable, medicareMonths, tables.MedicarePeople, rmdDivisor, taxYear));
+                    annuityPayments, annuityIncome, annuityTaxable, medicareMonths, tables.MedicarePeople, rmdDivisor, taxYear,
+                    annuityIncomeEach.Length == 0 ? AmountList.Empty : new AmountList(annuityIncomeEach), arrivalAfterTax, arrivalTaxDeferred));
             }
 
             return years;

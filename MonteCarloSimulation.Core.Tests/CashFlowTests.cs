@@ -26,11 +26,11 @@ namespace MonteCarloSimulation.Core.Tests
                 Birthdate = new DateOnly(1970, 3, 1), RetirementDate = new DateOnly(2027, 1, 1),
                 InitialTaxableBalance = 900_000, InitialRothBasis = 20_000, InitialRothUnrealizedGain = 10_000,
                 InitialBrokerageBasis = 100_000, InitialBrokerageUnrealizedGain = 300_000,
-                Mean = 0.07, StdDev = 0.12, NewMoney = 100_000, YearNewMoney = 5,
+                Mean = 0.07, StdDev = 0.12, MoneyArrivals = [new MoneyArrival(100_000, 5)],
                 SocialSecurityStartDate = new DateOnly(2037, 3, 1), SocialSecurityMonthlyAmount = 2_750,
                 AnnualStandardDeduction = 16_000, EnableRothConversions = true, ConversionTaxFunding = funding,
                 WithdrawalStrategy = order,
-                Annuity = new Annuity { MonthlyPayment = 4_900, FirstPayment = new DateOnly(2027, 1, 1), Basis = 0, AnnualIncrease = 0.02 },
+                Annuities = [new Annuity { MonthlyPayment = 4_900, FirstPayment = new DateOnly(2027, 1, 1), Basis = 0, AnnualIncrease = 0.02 }],
                 ScenarioDescription = "cash flow"
             };
             var timeline = RetirementTimeline.Build(parameters);

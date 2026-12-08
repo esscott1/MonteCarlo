@@ -85,7 +85,7 @@ A visitor shares a scenario with two arrivals and two annuities, and the person 
 - **A Tax Deferred arrival before 59½** can't be withdrawn until the 59½ rule allows, like any Tax Deferred money. It counts toward the next year's RMD, because it arrives at the end of its year.
 - **A Tax Deferred arrival with Roth conversions allowed** can be converted like any other Tax Deferred money.
 - **An arrival in the final model year** is deposited at the end of that year and only counts in the ending balance.
-- **An arrival after the plan ends** (years after retiring past the horizon) is refused by the page and the server with a message naming the row, including when it comes from an old shared link; today such an amount is silently ignored.
+- **An arrival after the plan ends** (years after retiring past the horizon) is refused by the page and the server with a message naming the row, including when it comes from an old shared link; today such an amount is silently ignored. A row of $0 is no arrival, so its year isn't checked: a Free visitor's locked row keeps its default year whatever the horizon.
 - **A DIA row** keeps today's rule: its start date is at least two years from today. Another row's start date doesn't affect it.
 - **A scenario that owns any annuity** gets no annuity purchase from the runner's Optimize button, as today.
 - **The Optimizer's purchase on the Retire On date** never uses a Tax Deferred arrival, because that money hasn't arrived yet.

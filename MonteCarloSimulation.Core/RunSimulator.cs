@@ -140,8 +140,8 @@ namespace MonteCarloSimulation.Core
             // Medicare IRMAA surcharges are a cost of the year on top of spending
             double irmaa = MedicareIrmaa.YearSurcharge(lookbackMagi, year);
             var ss = SocialSecurityYear.Compute(socialSecurity, taxYear, spending + irmaa);
-            // An annuity's payments are income too, their taxable part stacked on taxable Social Security
-            var annuity = year.AnnuityPayments > 0
+            // Annuity payments are income too, their taxable part stacked on taxable Social Security
+            var annuity = year.AnnuityIncome > 0
                 ? AnnuityYear.Compute(year.AnnuityIncome, year.AnnuityTaxable, taxYear, ss.Taxable, ss.Need)
                 : AnnuityYear.None(ss.Need);
             double periodRate = rate * year.Fraction;
@@ -192,10 +192,11 @@ namespace MonteCarloSimulation.Core
                 ? GainHarvest.Apply(accounts, taxYear, ordinaryIncome, realizedGains)
                 : 0;
 
-            // New money (e.g. an inheritance) arrives as after-tax cash in its year; so does any Social
-            // Security, then any annuity income, and then any RMD, beyond this year's spending
-            if (year.Index == parameters.YearNewMoney)
-                accounts.DepositBrokerageCash(parameters.NewMoney);
+            // Money arriving this year (MoneyArrival): after-tax money (an inheritance) into Brokerage as basis, Tax Deferred
+            // money (a rollover) into Tax Deferred. Then any Social Security, annuity income and RMD beyond this year's
+            // spending is saved as after-tax cash.
+            accounts.DepositBrokerageCash(year.ArrivalAfterTax);
+            accounts.DepositTaxable(year.ArrivalTaxDeferred);
             accounts.DepositBrokerageCash(ss.Surplus);
             accounts.DepositBrokerageCash(annuity.Surplus);
             accounts.DepositBrokerageCash(rmd.Surplus);
@@ -284,6 +285,9 @@ namespace MonteCarloSimulation.Core
                 AnnuityTaxableIncome = annuity.Taxable,
                 AnnuityTax = annuity.Tax,
                 AnnuityPayments = year.AnnuityPayments,
+                AnnuityIncomeEach = year.AnnuityIncomeEach,
+                MoneyArrivedAfterTax = year.ArrivalAfterTax,
+                MoneyArrivedTaxDeferred = year.ArrivalTaxDeferred,
                 RequiredMinimumDistribution = rmd.Gross,
                 RmdDivisor = year.RmdDivisor,
                 RmdSurplusToBrokerage = rmd.Surplus,

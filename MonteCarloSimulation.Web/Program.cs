@@ -169,7 +169,7 @@ app.MapPost("/api/run/optimize", async (
     FreeTier.SplitAccounts(request, access, freeDefaults.CurrentValue);
 
     // The runner asks for a man's rate (its gender choice is hidden), as its suggested SPIA rate does
-    var purchase = request.IncludeAnnuity
+    var purchase = request.HasAnnuity
         ? null
         : await OptimizerPurchases.ForAsync(access, considerAnnuities: true, request.AgeAtRetirement, female: false, spiaIndex, context.RequestAborted);
     return new OptimalStream(request.ToOptimizerInputs(purchase), jsonOptions.Value.SerializerOptions, teaser: !access.Can(Features.OptimizerFull));

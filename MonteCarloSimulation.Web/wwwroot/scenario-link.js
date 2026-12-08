@@ -67,8 +67,28 @@ window.ScenarioLink = (function () {
     const toBase64Url = (text) => btoa(text).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
     const fromBase64Url = (text) => atob(text.replaceAll('-', '+').replaceAll('_', '/'));
 
+    // A request as /api/run takes it, in the flat form version 1 carries: one inheritance and one annuity
+    function flat(request) {
+        const { moneyArrivals = [], annuities = [], ...rest } = request;
+        const arrival = moneyArrivals[0];
+        const annuity = annuities[0];
+        return {
+            ...rest,
+            newMoney: arrival?.amount ?? 0,
+            yearNewMoney: arrival?.years ?? 0,
+            includeAnnuity: !!annuity,
+            annuityMonthlyAmount: annuity?.monthlyAmount ?? 0,
+            annuityInvestment: annuity?.investment ?? 0,
+            annuityType: annuity?.type ?? 'spia',
+            annuityStartDate: annuity?.startDate ?? null,
+            annuityTaxDeferred: annuity?.taxDeferred ?? false,
+            annuityCola: annuity?.cola ?? false,
+        };
+    }
+
     // The hash (without #) for a request as the page sends it to /api/run
-    function encode(request) {
+    function encode(apiRequest) {
+        const request = apiRequest.moneyArrivals || apiRequest.annuities ? flat(apiRequest) : apiRequest;
         const fields = request.includeAnnuity ? [...FIELDS, ...ANNUITY_FIELDS] : FIELDS;
         const values = fields.map(([name, how]) => write(how === 'date?' && request.annuityType !== 'dia' ? null : request[name], how));
         return `s=${VERSION}.${toBase64Url(values.join('~'))}`;

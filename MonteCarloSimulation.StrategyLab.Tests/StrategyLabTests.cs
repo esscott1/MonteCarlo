@@ -128,7 +128,8 @@ namespace MonteCarloSimulation.StrategyLab.Tests
                     var t when t == typeof(RothConversionTarget) => RothConversionTarget.Bracket24,
                     var t when t == typeof(FilingStatus) => FilingStatus.MarriedJoint,
                     var t when t == typeof(AssetMix) => new AssetMix { StockWeight = 0.7, StockMean = 0.07 },
-                    var t when t == typeof(Annuity) => new Annuity { MonthlyPayment = 2_600, Basis = 400_000 },
+                    var t when t == typeof(IReadOnlyList<Annuity>) => new List<Annuity> { new() { MonthlyPayment = 2_600, Basis = 400_000 } },
+                    var t when t == typeof(IReadOnlyList<MoneyArrival>) => new List<MoneyArrival> { new(300_000, 3, MoneyKind.TaxDeferred) },
                     var t => throw new InvalidOperationException($"Add a test value for {t.Name} ({property.Name})")
                 };
                 property.SetValue(original, value);
@@ -137,8 +138,14 @@ namespace MonteCarloSimulation.StrategyLab.Tests
             var copy = Scenario.Copy(original);
 
             foreach (var property in typeof(SimulationParameters).GetProperties().Where(p => p.CanWrite))
-                Assert.True(Equals(property.GetValue(original), property.GetValue(copy)), $"{property.Name} was not copied");
+                Assert.True(SameValue(property.GetValue(original), property.GetValue(copy)), $"{property.Name} was not copied");
         }
+
+        // Lists compare by their items (the copy may share the list or copy it)
+        private static bool SameValue(object? a, object? b) =>
+            a is System.Collections.IEnumerable x && b is System.Collections.IEnumerable y && a is not string
+                ? x.Cast<object>().SequenceEqual(y.Cast<object>())
+                : Equals(a, b);
 
         [Fact]
         public void FundingSet_ComparesEveryRule_AgainstTodaysBrokerageOnlyBaseline()

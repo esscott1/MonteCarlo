@@ -27,9 +27,9 @@ description: "Task list for #114: money arriving later, and several owned annuit
 
 **Purpose**: capture today's numbers before any code changes (FR-017, SC-002).
 
-- [ ] T001 Write a throwaway console or test (not committed) that runs `MonteCarloEngine.Run` through the internal seeded overload, seeds 1–20, for the households in `MonteCarloSimulation.Core.Tests/CashFlowTests.cs` and `LeanRunTests.cs` and for the Scenario runner's default request (`RunRequest` defaults with $1,000,000 in year 10). Serialize each `SimulationRunOutput` to JSON with the Web's options, and save them under the session scratchpad as `baseline-engine/*.json`.
-- [ ] T002 [P] Run the Optimal default (`MonteCarloSimulation.StrategyLab` `OptimalDefaults`, or `SpendingOptimizer.Optimize` on the Optimal page's default `OptimalRequest.ToInputs` with `TestSpiaRates` seed figures), save its `SpendOptimum` JSON as `baseline-optimal.json` in the scratchpad, and time the request (Release).
-- [ ] T003 [P] Run `dotnet run -c Release --project MonteCarloSimulation.StrategyLab -- --quick` and copy its `summary.json` to the scratchpad as `baseline-lab-summary.json`.
+- [X] T001 Write a throwaway console or test (not committed) that runs `MonteCarloEngine.Run` through the internal seeded overload, seeds 1–20, for the households in `MonteCarloSimulation.Core.Tests/CashFlowTests.cs` and `LeanRunTests.cs` and for the Scenario runner's default request (`RunRequest` defaults with $1,000,000 in year 10). Serialize each `SimulationRunOutput` to JSON with the Web's options, and save them under the session scratchpad as `baseline-engine/*.json`.
+- [X] T002 [P] Run the Optimal default (`MonteCarloSimulation.StrategyLab` `OptimalDefaults`, or `SpendingOptimizer.Optimize` on the Optimal page's default `OptimalRequest.ToInputs` with `TestSpiaRates` seed figures), save its `SpendOptimum` JSON as `baseline-optimal.json` in the scratchpad, and time the request (Release).
+- [X] T003 [P] Run `dotnet run -c Release --project MonteCarloSimulation.StrategyLab -- --quick` and copy its `summary.json` to the scratchpad as `baseline-lab-summary.json`.
 
 ---
 
@@ -40,66 +40,66 @@ description: "Task list for #114: money arriving later, and several owned annuit
 **⚠️ CRITICAL**: no story work starts until T018's bit-identity check passes.
 
 **Core**
-- [ ] T004 Create `MonteCarloSimulation.Core/MoneyArrival.cs`:
+- [X] T004 Create `MonteCarloSimulation.Core/MoneyArrival.cs`:
   - the public `sealed record MoneyArrival(double Amount, int Year, MoneyKind Kind)` and the public enum `MoneyKind { AfterTax, TaxDeferred }`;
   - `public static int LastYear(DateOnly retirementDate, int years)`, which returns `end.Year − retirementDate.Year`, minus 1 when `end = retirementDate.AddYears(years)` is January 1 (research R3).
-- [ ] T005 In `MonteCarloSimulation.Core/SimulationParameters.cs`, replace `NewMoney`/`YearNewMoney` with `IReadOnlyList<MoneyArrival> MoneyArrivals { get; set; } = []` and `Annuity? Annuity` with `IReadOnlyList<Annuity> Annuities { get; set; } = []`. Update the doc comments.
-- [ ] T006 [P] Add `public void DepositTaxable(double amount) => Taxable += amount;` to `MonteCarloSimulation.Core/Accounts.cs`. It adds no basis.
-- [ ] T007 Update `MonteCarloSimulation.Core/RetirementTimeline.cs`:
+- [X] T005 In `MonteCarloSimulation.Core/SimulationParameters.cs`, replace `NewMoney`/`YearNewMoney` with `IReadOnlyList<MoneyArrival> MoneyArrivals { get; set; } = []` and `Annuity? Annuity` with `IReadOnlyList<Annuity> Annuities { get; set; } = []`. Update the doc comments.
+- [X] T006 [P] Add `public void DepositTaxable(double amount) => Taxable += amount;` to `MonteCarloSimulation.Core/Accounts.cs`. It adds no basis.
+- [X] T007 Update `MonteCarloSimulation.Core/RetirementTimeline.cs`:
   - `RetirementYear` gains `double[] AnnuityIncomeEach`, `double ArrivalAfterTax` and `double ArrivalTaxDeferred`.
   - `Build` calls `AnnuityYearIncome` per annuity:
     - `AnnuityIncome`/`AnnuityTaxable` start at 0 and add each annuity in list order;
     - `AnnuityPayments` is the largest count;
     - `AnnuityIncomeEach` holds each annuity's income.
   - `Build` sums the arrivals whose `Year == years.Count` into the two arrival fields by `Kind`.
-- [ ] T008 Update `MonteCarloSimulation.Core/RunSimulator.cs`:
+- [X] T008 Update `MonteCarloSimulation.Core/RunSimulator.cs`:
   - the annuity gate becomes `year.AnnuityIncome > 0`;
   - replace `if (year.Index == parameters.YearNewMoney) accounts.DepositBrokerageCash(parameters.NewMoney);` with `accounts.DepositBrokerageCash(year.ArrivalAfterTax); accounts.DepositTaxable(year.ArrivalTaxDeferred);` in the same place;
   - in `Report`, set the new `RunYearDetail` fields from the `RetirementYear`.
-- [ ] T009 [P] Add `MoneyArrivedAfterTax`, `MoneyArrivedTaxDeferred` (double) and `AnnuityIncomeEach` (`IReadOnlyList<double>`) to `MonteCarloSimulation.Core/RunYearDetail.cs`. Update the `AnnuityPayments` comment to "the most payments any one annuity makes this year". None of the three fields is tax detail, so they stay out of `MonteCarloSimulation.Web/FreeRunView.cs`'s `TaxDetailFields`.
+- [X] T009 [P] Add `MoneyArrivedAfterTax`, `MoneyArrivedTaxDeferred` (double) and `AnnuityIncomeEach` (`IReadOnlyList<double>`) to `MonteCarloSimulation.Core/RunYearDetail.cs`. Update the `AnnuityPayments` comment to "the most payments any one annuity makes this year". None of the three fields is tax detail, so they stay out of `MonteCarloSimulation.Web/FreeRunView.cs`'s `TaxDetailFields`.
 
 **Optimizer and Strategy Lab**
-- [ ] T010 [P] In `MonteCarloSimulation.Optimizer/`:
+- [X] T010 [P] In `MonteCarloSimulation.Optimizer/`:
   - `ParametersCopy.cs` copies `MoneyArrivals` and `Annuities` (new list instances);
   - in `AnnuityPurchase.cs`, "the template owns an annuity" becomes `template.Annuities.Count > 0`, and `Apply` sets `bought.Annuities = [annuity]`;
   - `PathSimulator.cs`'s upper bound sums `Math.Max(0, a.Amount)` over every arrival;
   - update the doc comments in `OptimizationModels.cs`.
-- [ ] T011 [P] In `MonteCarloSimulation.StrategyLab/`:
+- [X] T011 [P] In `MonteCarloSimulation.StrategyLab/`:
   - `Scenario.Copy` copies both lists;
   - `ScenarioGenerator.One`/`PageDefault`, `OptimalDefaults` and `PathRunner`'s upper bound use one `MoneyArrival(amount, year, AfterTax)`, kept even at amount 0 so `LabCsv` always has a row to read (a zero deposit changes nothing);
   - `LabCsv` and `Analysis` read amount and year from `MoneyArrivals[0]`.
 
 **Web**
-- [ ] T012 Create `MonteCarloSimulation.Web/MoneyArrivalRequest.cs`:
+- [X] T012 Create `MonteCarloSimulation.Web/MoneyArrivalRequest.cs`:
   - `{ Amount, Years, Kind }`, where `Kind` is `"afterTax"` or `"taxDeferred"`;
   - `Validate(int index, DateOnly retirementDate, int years, errors)`, giving errors keyed `moneyArrivals[i].amount` ("≥ 0"), `moneyArrivals[i].years` ("0 ≤ years ≤ `MoneyArrival.LastYear(retirementDate, years)`") and `moneyArrivals[i].kind`;
   - `ToMoneyArrival()`.
-- [ ] T013 Create `MonteCarloSimulation.Web/AnnuityRequest.cs` with `{ MonthlyAmount, Investment, Type, StartDate, TaxDeferred, Cola }`:
+- [X] T013 Create `MonteCarloSimulation.Web/AnnuityRequest.cs` with `{ MonthlyAmount, Investment, Type, StartDate, TaxDeferred, Cola }`:
   - move today's `RunRequest.ValidateAnnuity` rules into it, keyed `annuities[i].<field>`: monthly "> 0", investment "≥ 0", type `"spia"` or `"dia"`, and a DIA's start on or after `EarliestDiaStart(today)`;
   - add `ToAnnuity(DateOnly retirementDate)`, which maps a row as `RunRequest.ToAnnuity` does today.
-- [ ] T014 Update `MonteCarloSimulation.Web/RunRequest.cs` and `OptimalRequest.cs`:
+- [X] T014 Update `MonteCarloSimulation.Web/RunRequest.cs` and `OptimalRequest.cs`:
   - remove `NewMoney`/`YearNewMoney`, and from `RunRequest` also `IncludeAnnuity` and the `Annuity*` fields;
   - add `MoneyArrivals` (both) and `Annuities` (`RunRequest`), each "0–3", with more than 3 a 400 on `moneyArrivals`/`annuities`;
   - validate each row;
   - `ToParameters`/`ToInputs` map the lists;
   - in `ToOptimizerInputs`, `Purchase = Annuities.Count > 0 ? null : purchase`.
-- [ ] T015 Update `MonteCarloSimulation.Web/FreeTier.cs`:
+- [X] T015 Update `MonteCarloSimulation.Web/FreeTier.cs`:
   - `IPlanInputs` exposes `MoneyArrivals` in place of `NewMoney`;
   - `LockedInputs` refuses any arrival with `Amount != 0` without `inheritance` (key `moneyArrivals[i].amount`, message unchanged);
   - `LockedAnnuity` refuses non-empty `Annuities` without `annuity` (key `annuities`) and any row's `Cola` without `annuity-cola` (key `annuities[i].cola`).
   
   Check that `Program.cs`'s `/api/run/optimize` comment and its purchase check use `Annuities.Count > 0`.
-- [ ] T016 Make the pages send the new shapes from today's single fields, so the site works between phases:
+- [X] T016 Make the pages send the new shapes from today's single fields, so the site works between phases:
   - in `MonteCarloSimulation.Web/wwwroot/app.js` (`runRequest`, `annuityRequest`), `optimal.js` (`readRequest`) and `inputs.js`, send `moneyArrivals: [{ amount: newMoney, years: yearNewMoney, kind: 'afterTax' }]` and `annuities: includeAnnuity ? [row] : []`;
   - `annuityLine` and the inheritance summary line read `parameters.annuities[0]` and `parameters.moneyArrivals[0]`;
   - the hand-off and `applyScenarioRequest` map to and from the lists;
   - `gordon.js` reads and writes through the lists.
 
 **Tests and bit-identity**
-- [ ] T017 Update every test that builds `SimulationParameters` or a request with the old fields: Core tests (`CashFlowTests`, `LeanRunTests`, `ConversionCeilingTests`, `MonteCarloEngineTests`, `AnnuityTests`, `ComponentTests`, `MedicareIrmaaTests`), `OptimizerTests`, `StrategyLabTests`, and the Web tests (`RunEndpointTests`, `OptimalEndpointTests`, `RunOptimizeEndpointTests`, `TierAccessTests`, and `FreeRunViewTests`, which must still give identical bytes with the new fields).
+- [X] T017 Update every test that builds `SimulationParameters` or a request with the old fields: Core tests (`CashFlowTests`, `LeanRunTests`, `ConversionCeilingTests`, `MonteCarloEngineTests`, `AnnuityTests`, `ComponentTests`, `MedicareIrmaaTests`), `OptimizerTests`, `StrategyLabTests`, and the Web tests (`RunEndpointTests`, `OptimalEndpointTests`, `RunOptimizeEndpointTests`, `TierAccessTests`, and `FreeRunViewTests`, which must still give identical bytes with the new fields).
   - Add list cases to `ParametersCopy_CopiesEverySettableProperty` and `ScenarioCopy_CopiesEverySettableProperty`, comparing the lists by sequence.
   - Then `dotnet test MonteCarlo.sln` must pass.
-- [ ] T018 Bit-identity check: rerun T001–T003's captures on this branch and compare them with the baselines.
+- [X] T018 Bit-identity check: rerun T001–T003's captures on this branch and compare them with the baselines.
   - Engine JSON must be byte-identical apart from the three new `RunYearDetail` properties: strip `moneyArrivedAfterTax`, `moneyArrivedTaxDeferred` and `annuityIncomeEach` before comparing, and rename `parameters.newMoney/yearNewMoney/annuity` to the lists.
   - The Optimal result and the Lab `summary.json` numbers must match exactly.
   - Stop and investigate any difference.

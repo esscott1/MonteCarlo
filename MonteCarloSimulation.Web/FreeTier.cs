@@ -8,7 +8,7 @@ namespace MonteCarloSimulation.Web
     {
         string? FilingStatus { get; }
         bool EnableRothConversions { get; set; }
-        double NewMoney { get; set; }
+        List<MoneyArrivalRequest> MoneyArrivals { get; }
         double AnnualStandardDeduction { get; set; }
         double InitialRothBasis { get; set; }
         double InitialRothUnrealizedGain { get; set; }
@@ -26,8 +26,13 @@ namespace MonteCarloSimulation.Web
             var errors = new Dictionary<string, string>();
             if (!access.Can(Features.RothConversions) && request.EnableRothConversions)
                 errors["enableRothConversions"] = "Roth conversions are a Plus feature.";
-            if (!access.Can(Features.Inheritance) && request.NewMoney != 0)
-                errors["newMoney"] = "Inheritance is a Plus feature.";
+            if (!access.Can(Features.Inheritance) && request.MoneyArrivals is { } arrivals)
+            {
+                for (int i = 0; i < arrivals.Count; i++)
+                {
+                    if (arrivals[i] is { } row && row.Amount != 0) errors[$"moneyArrivals[{i}].amount"] = "Inheritance is a Plus feature.";
+                }
+            }
             if (!access.Can(Features.StandardDeduction)
                 && Math.Abs(request.AnnualStandardDeduction - free.StandardDeductionFor(FilingStatusInput.Of(request))) > 0.005)
                 errors["annualStandardDeduction"] = "Changing the standard deduction is a Plus feature.";
@@ -50,14 +55,20 @@ namespace MonteCarloSimulation.Web
             return errors;
         }
 
-        // The Scenario runner's Annuity tab: the annuity and its COLA are Plus
+        // The Scenario runner's Annuity tab: an annuity and its COLA are Plus
         public static Dictionary<string, string> LockedAnnuity(RunRequest request, Access access)
         {
             var errors = new Dictionary<string, string>();
-            if (!access.Can(Features.Annuity) && request.IncludeAnnuity)
-                errors["includeAnnuity"] = "Annuities are a Plus feature.";
-            if (!access.Can(Features.AnnuityCola) && request.AnnuityCola)
-                errors["annuityCola"] = "An annuity COLA is a Plus feature.";
+            if (!request.HasAnnuity) return errors;
+            if (!access.Can(Features.Annuity))
+                errors["annuities"] = "Annuities are a Plus feature.";
+            if (!access.Can(Features.AnnuityCola))
+            {
+                for (int i = 0; i < request.Annuities.Count; i++)
+                {
+                    if (request.Annuities[i] is { Cola: true }) errors[$"annuities[{i}].cola"] = "An annuity COLA is a Plus feature.";
+                }
+            }
             return errors;
         }
 

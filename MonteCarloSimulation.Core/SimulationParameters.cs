@@ -20,15 +20,16 @@ namespace MonteCarloSimulation.Core
         public double StdDev { get; set; }
         // Stocks/bonds/cash, each drawn every year (the Scenario runner). Null: draw from Mean/StdDev instead.
         public AssetMix? AssetMix { get; set; }
-        public double NewMoney { get; set; }
-        // Model year index (0 = the calendar year of RetirementDate) in which NewMoney arrives.
-        public int YearNewMoney { get; set; }
+        // Money arriving after retirement (an inheritance, a rollover): each deposited at the end of its model year into
+        // Brokerage or Tax Deferred (MoneyArrival). Empty: none.
+        public IReadOnlyList<MoneyArrival> MoneyArrivals { get; set; } = [];
         // First Social Security payment; payments then arrive monthly on the same day of the month.
         public DateOnly SocialSecurityStartDate { get; set; }
         // Monthly Social Security benefit, in today's (2026) dollars.
         public double SocialSecurityMonthlyAmount { get; set; }
-        // An income annuity the household already owns (the Scenario runner's Annuity tab). Null: none.
-        public Annuity? Annuity { get; set; }
+        // Income annuities the household already owns (the Scenario runner's Annuity tab), each paid and taxed on its own
+        // terms. Empty: none.
+        public IReadOnlyList<Annuity> Annuities { get; set; } = [];
         // Picks the bracket tables and Medicare IRMAA tiers (FederalTaxBrackets.For).
         public FilingStatus FilingStatus { get; set; } = FilingStatus.Single;
         // Annual standard deduction, in today's (2026) dollars.

@@ -17,7 +17,7 @@ namespace MonteCarloSimulation.Core.Tests
             SocialSecurityStartDate = retire.AddYears(100),
             AnnualStandardDeduction = 16_000,
             WithdrawalStrategy = WithdrawalStrategy.TaxOptimized,
-            Annuity = annuity,
+            Annuities = [annuity],
             ScenarioDescription = "annuity test"
         };
 

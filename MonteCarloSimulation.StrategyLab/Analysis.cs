@@ -342,7 +342,7 @@ namespace MonteCarloSimulation.StrategyLab
         {
             var p = s.Parameters;
             string ss = p.SocialSecurityMonthlyAmount > 0 ? $"SS ${p.SocialSecurityMonthlyAmount:N0}/mo at {s.SocialSecurityStartAge}" : "no SS";
-            string inheritance = p.NewMoney > 0 ? $", inherits ${p.NewMoney / 1000:N0}k in yr {p.YearNewMoney}" : "";
+            string inheritance = s.Inheritance.Amount > 0 ? $", inherits ${s.Inheritance.Amount / 1000:N0}k in yr {s.Inheritance.Year}" : "";
             return $"#{s.Id}: retire {p.RetirementDate:yyyy} at {s.RetirementAge:0.0} for {p.Years} yrs; ${s.TotalAssets / 1000:N0}k " +
                    $"({s.TaxDeferredShare:P0} TD, {s.RothShare:P0} Roth, {1 - s.TaxDeferredShare - s.RothShare:P0} brokerage @ {s.BrokerageGainFraction:P0} gains); " +
                    $"{ss}{inheritance}; inv. scenario {s.InvestmentScenarioId}";
