@@ -116,29 +116,29 @@ description: "Task list for #114: money arriving later, and several owned annuit
 
 ### Tests for User Story 1
 
-- [ ] T019 [P] [US1] Create `MonteCarloSimulation.Core.Tests/MoneyArrivalTests.cs`:
+- [X] T019 [P] [US1] Create `MonteCarloSimulation.Core.Tests/MoneyArrivalTests.cs`:
   - `LastYear` equals `RetirementTimeline.Build(p).Count − 1` for a January 1 retirement and a mid-year one;
   - a Tax Deferred arrival of X raises `Taxable` by exactly X at the end of its year and leaves both bases unchanged (SC-004);
   - two after-tax arrivals in one year deposit their sum;
   - a Tax Deferred arrival before 59½ isn't withdrawn until eligible, and counts in the next year's RMD;
   - `RunYearDetail.MoneyArrivedAfterTax`/`MoneyArrivedTaxDeferred` report them.
-- [ ] T020 [P] [US1] Extend `MonteCarloSimulation.Core.Tests/CashFlowTests.cs` and `LeanRunTests.cs` with a household that has a Tax Deferred arrival and a second after-tax arrival. The cash-flow identity (SC-005) and lean/full equality must still hold.
-- [ ] T021 [P] [US1] In `MonteCarloSimulation.Web.Tests/RunEndpointTests.cs` and `OptimalEndpointTests.cs`, add cases:
+- [X] T020 [P] [US1] Extend `MonteCarloSimulation.Core.Tests/CashFlowTests.cs` and `LeanRunTests.cs` with a household that has a Tax Deferred arrival and a second after-tax arrival. The cash-flow identity (SC-005) and lean/full equality must still hold.
+- [X] T021 [P] [US1] In `MonteCarloSimulation.Web.Tests/RunEndpointTests.cs` and `OptimalEndpointTests.cs`, add cases:
   - 4 arrivals is a 400 on `moneyArrivals`;
   - a negative amount, `years` above `LastYear`, and an unknown kind are each 400s on their row key;
   - `parameters.moneyArrivals` is echoed;
   - the year JSON has the new fields.
-- [ ] T022 [P] [US1] In `MonteCarloSimulation.Web.Tests/TierAccessTests.cs`: a Free visitor's non-zero arrival in row 2 is a 403 on `moneyArrivals[1].amount`, and a Plus visitor's three arrivals run.
+- [X] T022 [P] [US1] In `MonteCarloSimulation.Web.Tests/TierAccessTests.cs`: a Free visitor's non-zero arrival in row 2 is a 403 on `moneyArrivals[1].amount`, and a Plus visitor's three arrivals run.
 
 ### Implementation for User Story 1
 
-- [ ] T023 [US1] Replace the Inheritance box in `MonteCarloSimulation.Web/wwwroot/index.html` and `optimal.html` with a "Money arriving" fieldset (`data-i18n` keys `form.moneyArriving*`, Plus badge `data-feature="inheritance"`). It holds:
+- [X] T023 [US1] Replace the Inheritance box in `MonteCarloSimulation.Web/wwwroot/index.html` and `optimal.html` with a "Money arriving" fieldset (`data-i18n` keys `form.moneyArriving*`, Plus badge `data-feature="inheritance"`). It holds:
   - one static first row, with amount `value="1,000,000"`, `data-requires="inheritance"` and `data-free-value="0"`; years `value=10`, `min=0`, labelled "Years after retiring"; and a kind select (After-tax/Tax Deferred, `data-requires="inheritance"`, free value `afterTax`);
   - a `<template>` for added rows;
   - an **Add** button (`data-requires="inheritance"`, `data-locked="hide"`) and a per-row **Remove**.
   
   Keep the field-grid layout that `PagesTests` pins (the box stays second in Other Income).
-- [ ] T024 [US1] Add `initMoneyArrivals(form)`, `readMoneyArrivals(form)` and `setMoneyArrivals(form, rows)` to `MonteCarloSimulation.Web/wwwroot/inputs.js`:
+- [X] T024 [US1] Add `initMoneyArrivals(form)`, `readMoneyArrivals(form)` and `setMoneyArrivals(form, rows)` to `MonteCarloSimulation.Web/wwwroot/inputs.js`:
   - add and remove rows, with up to 3;
   - each row's years `max` uses the same rule as `MoneyArrival.LastYear`, and is reset on every row when a row is added and on `input`/`change` of the Horizon and Retire On fields;
   - in `MonteCarloSimulation.Web/wwwroot/i18n.js`, `I18n.fieldName` handles indexed keys: it strips `[i]`, translates the base (`field.moneyArrivals.amount`, `field.annuities.startDate`, …) and appends the row ("money arriving 2", "Annuity 2"; new `field.row.*` keys). Add a case to `tools/i18n/i18n.test.mjs` so every indexed server key has a template (FR-015);
@@ -146,17 +146,17 @@ description: "Task list for #114: money arriving later, and several owned annuit
   - the money formatting is reused.
   
   Wire them into `app.js` and `optimal.js` in place of T016's single-row mapping.
-- [ ] T025 [US1] Results in `MonteCarloSimulation.Web/wwwroot/app.js`:
+- [X] T025 [US1] Results in `MonteCarloSimulation.Web/wwwroot/app.js`:
   - the year table notes `moneyArrivedAfterTax` ("into Brokerage") and `moneyArrivedTaxDeferred` ("into Tax Deferred") in their year;
   - the summary lists every arrival from `parameters.moneyArrivals` whether or not runs fail (FR-009), replacing the failed-runs-only `runner.inheritance` line.
-- [ ] T026 [US1] Hand-off **version 3** for arrivals (contracts/handoff-v3.md):
+- [X] T026 [US1] Hand-off **version 3** for arrivals (contracts/handoff-v3.md):
   - `optimal.js`'s `simulatorHandoff` writes `version: 3` and `moneyArrivals`;
   - `app.js`'s `readSimulatorHandoff` accepts 2 and 3, mapping version 2's `newMoney`/`yearNewMoney` to one after-tax row when non-zero;
   - `applySimulatorHandoff` and `applyOptimized` call `Inputs.setMoneyArrivals`.
-- [ ] T027 [US1] Fix the wording to "years after retiring" in `index.html` (`runner.whenYears`), `en.json` and `es.json`.
+- [X] T027 [US1] Fix the wording to "years after retiring" in `index.html` (`runner.whenYears`), `en.json` and `es.json`.
   - Add every new key (labels, Add/Remove, kind names, the year-table notes, the summary lines, `field.moneyArrivals*` names for server messages) to `MonteCarloSimulation.Web/wwwroot/i18n/en.json` and `es.json`.
   - Run `node tools/i18n/review-sheet.mjs`.
-- [ ] T028 [US1] In `MonteCarloSimulation.Web.Tests/PagesTests.cs`, update:
+- [X] T028 [US1] In `MonteCarloSimulation.Web.Tests/PagesTests.cs`, update:
   - `OptimalPage_InputsAreTabbed…`, `ScenarioRunner_InputsAreTabbed…` and `OtherIncome_PutsTheStandardDeductionInATaxesBoxUnderInheritance` for the new fieldset and field names;
   - `FreeValues_AreWhatThePagesLockTheInputsAt` for the amount's 0 and the kind's afterTax;
   - `EnabledBadges_HaveSpotsThatStayVisible` for the inheritance badge.
@@ -176,7 +176,7 @@ description: "Task list for #114: money arriving later, and several owned annuit
 - [ ] T029 [P] [US2] Extend `MonteCarloSimulation.Core.Tests/AnnuityTests.cs`:
   - two annuities with different start dates and bases: the timeline's `AnnuityIncome`/`AnnuityTaxable` equal the sum of each one's `AnnuityYearIncome`, `AnnuityIncomeEach` holds each, and the DIA is 0 before its date;
   - an engine run taxes the pair stacked on Social Security, and `AnnuityTax` covers both.
-- [ ] T030 [P] [US2] Extend `ComponentTests.EveryYear_OrdinaryTaxSources_SumToOrdinaryTax` and `CashFlowTests` with two annuities, and `LeanRunTests` with a household holding two annuities.
+- [X] T030 [P] [US2] Extend `ComponentTests.EveryYear_OrdinaryTaxSources_SumToOrdinaryTax` and `CashFlowTests` with two annuities, and `LeanRunTests` with a household holding two annuities.
 - [ ] T031 [P] [US2] In `MonteCarloSimulation.Web.Tests/TierAccessTests.cs` (annuity group) and `RunEndpointTests.cs`:
   - 4 annuities is a 400;
   - a second row's DIA start within two years is a 400 on `annuities[1].startDate`;

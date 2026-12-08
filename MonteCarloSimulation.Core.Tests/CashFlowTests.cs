@@ -19,18 +19,23 @@ namespace MonteCarloSimulation.Core.Tests
         public void EveryYear_WithdrawalsLessTaxes_AreTheMoneyTheYearUsed(WithdrawalStrategy order, ConversionTaxFunding funding)
         {
             // Retires at 57 (the 59.5 gate), Social Security from 67, RMDs from 75, a tax-deferred annuity paying more
-            // than the early years need, and conversions to the top of 22% (big enough to push the year's gains up)
+            // than the early years need and an after-tax DIA from 2031, an inheritance and a Tax Deferred rollover, and
+            // conversions to the top of 22% (big enough to push the year's gains up)
             var parameters = new SimulationParameters
             {
                 Years = 30, Iterations = 1, Withdrawal = 75_000,
                 Birthdate = new DateOnly(1970, 3, 1), RetirementDate = new DateOnly(2027, 1, 1),
                 InitialTaxableBalance = 900_000, InitialRothBasis = 20_000, InitialRothUnrealizedGain = 10_000,
                 InitialBrokerageBasis = 100_000, InitialBrokerageUnrealizedGain = 300_000,
-                Mean = 0.07, StdDev = 0.12, MoneyArrivals = [new MoneyArrival(100_000, 5)],
+                Mean = 0.07, StdDev = 0.12, MoneyArrivals = [new MoneyArrival(100_000, 5), new MoneyArrival(300_000, 3, MoneyKind.TaxDeferred)],
                 SocialSecurityStartDate = new DateOnly(2037, 3, 1), SocialSecurityMonthlyAmount = 2_750,
                 AnnualStandardDeduction = 16_000, EnableRothConversions = true, ConversionTaxFunding = funding,
                 WithdrawalStrategy = order,
-                Annuities = [new Annuity { MonthlyPayment = 4_900, FirstPayment = new DateOnly(2027, 1, 1), Basis = 0, AnnualIncrease = 0.02 }],
+                Annuities =
+                [
+                    new Annuity { MonthlyPayment = 4_900, FirstPayment = new DateOnly(2027, 1, 1), Basis = 0, AnnualIncrease = 0.02 },
+                    new Annuity { MonthlyPayment = 1_500, FirstPayment = new DateOnly(2031, 6, 10), Basis = 250_000 }
+                ],
                 ScenarioDescription = "cash flow"
             };
             var timeline = RetirementTimeline.Build(parameters);

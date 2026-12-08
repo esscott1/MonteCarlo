@@ -215,5 +215,126 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.True(errors.TryGetProperty("cashStdDev", out _));
             Assert.True(errors.TryGetProperty("stockBondCorrelation", out _));
         }
+
+        // Money arriving: at most 3 rows, each checked on its own key
+        [Fact]
+        public async Task FourMoneyArrivals_AreA400()
+        {
+            var request = DefaultRequest();
+            request.MoneyArrivals = [.. Enumerable.Range(1, 4).Select(i => new MoneyArrivalRequest { Amount = 10_000, Years = i })];
+
+            var errors = await ErrorsAsync(await PostAsync(request));
+
+            Assert.Equal("At most 3 can be entered.", errors.GetProperty("moneyArrivals")[0].GetString());
+        }
+
+        [Fact]
+        public async Task ABadMoneyArrivalRow_IsA400OnItsOwnKeys()
+        {
+            var request = DefaultRequest();
+            request.MoneyArrivals =
+            [
+                new MoneyArrivalRequest { Amount = -1, Years = 2 },
+                // 40 years from Jan 1, 2027: the last model year is 39
+                new MoneyArrivalRequest { Amount = 50_000, Years = 40 },
+                new MoneyArrivalRequest { Amount = 50_000, Years = 5, Kind = "roth" }
+            ];
+
+            var errors = await ErrorsAsync(await PostAsync(request));
+
+            Assert.Equal("Must be non-negative.", errors.GetProperty("moneyArrivals[0].amount")[0].GetString());
+            Assert.Equal("Must be between 0 and 39 years after retiring.", errors.GetProperty("moneyArrivals[1].years")[0].GetString());
+            Assert.Equal("Must be After-tax or Tax Deferred.", errors.GetProperty("moneyArrivals[2].kind")[0].GetString());
+            Assert.False(errors.TryGetProperty("moneyArrivals[0].years", out _));
+        }
+
+        // A row of $0 is no money, so its year isn't held to the horizon (a Free visitor's locked row)
+        [Fact]
+        public async Task AZeroRowPastTheHorizon_Runs()
+        {
+            var request = DefaultRequest();
+            request.Years = 5;
+            request.MoneyArrivals = [new MoneyArrivalRequest { Amount = 0, Years = 10 }];
+
+            using var response = await PostAsync(request);
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+
+        [Fact]
+        public async Task MoneyArrivals_AreEchoed_AndLandInTheirYears()
+        {
+            var request = DefaultRequest();
+            request.MoneyArrivals =
+            [
+                new MoneyArrivalRequest { Amount = 200_000, Years = 3, Kind = "afterTax" },
+                new MoneyArrivalRequest { Amount = 300_000, Years = 3, Kind = "taxDeferred" },
+                new MoneyArrivalRequest { Amount = 50_000, Years = 6 }
+            ];
+
+            using var response = await PostAsync(request);
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var echoed = body.RootElement.GetProperty("parameters").GetProperty("moneyArrivals").EnumerateArray().ToList();
+            Assert.Equal(3, echoed.Count);
+            Assert.Equal(300_000, echoed[1].GetProperty("amount").GetDouble());
+            Assert.Equal(3, echoed[1].GetProperty("year").GetInt32());
+            Assert.Equal("TaxDeferred", echoed[1].GetProperty("kind").GetString());
+            Assert.Equal("AfterTax", echoed[2].GetProperty("kind").GetString());
+            // Every run that reaches 2030 (model year 3) records both deposits there
+            var runs = body.RootElement.GetProperty("output").GetProperty("result").GetProperty("runs").EnumerateArray().ToList();
+            foreach (var run in runs)
+            {
+                foreach (var year in run.GetProperty("years").EnumerateArray())
+                {
+                    int calendarYear = year.GetProperty("calendarYear").GetInt32();
+                    Assert.Equal(calendarYear == 2030 ? 200_000 : calendarYear == 2033 ? 50_000 : 0,
+                        year.GetProperty("moneyArrivedAfterTax").GetDouble());
+                    Assert.Equal(calendarYear == 2030 ? 300_000 : 0, year.GetProperty("moneyArrivedTaxDeferred").GetDouble());
+                    Assert.Equal(JsonValueKind.Array, year.GetProperty("annuityIncomeEach").ValueKind);
+                }
+            }
+        }
+
+        // Owned annuities: at most 3, each checked on its own key, each paid in the year table
+        [Fact]
+        public async Task FourAnnuities_AreA400()
+        {
+            var request = DefaultRequest();
+            request.Annuities = [.. Enumerable.Range(0, 4).Select(_ => new AnnuityRequest { MonthlyAmount = 1_000, Investment = 200_000 })];
+
+            var errors = await ErrorsAsync(await PostAsync(request));
+
+            Assert.Equal("At most 3 can be entered.", errors.GetProperty("annuities")[0].GetString());
+        }
+
+        [Fact]
+        public async Task TwoAnnuities_ArePaidEachOnItsOwnTerms()
+        {
+            // A DIA starts at least two years from today: January 1 three years on
+            var diaStart = new DateOnly(DateTime.Today.Year + 3, 1, 1);
+            var request = DefaultRequest();
+            request.Annuities =
+            [
+                new AnnuityRequest { MonthlyAmount = 1_000, Investment = 200_000, Type = "spia", TaxDeferred = true },
+                new AnnuityRequest { MonthlyAmount = 2_000, Investment = 300_000, Type = "dia", StartDate = diaStart, TaxDeferred = false }
+            ];
+
+            using var response = await PostAsync(request);
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var echoed = body.RootElement.GetProperty("parameters").GetProperty("annuities").EnumerateArray().ToList();
+            Assert.Equal(2, echoed.Count);
+            Assert.Equal(300_000, echoed[1].GetProperty("basis").GetDouble());
+            var firstRun = body.RootElement.GetProperty("output").GetProperty("result").GetProperty("runs")[0].GetProperty("years")
+                .EnumerateArray().ToList();
+            // 2027: only the SPIA pays (12 payments); the DIA's first year: both, each level at its entered amount
+            var diaYear = firstRun.Single(year => year.GetProperty("calendarYear").GetInt32() == diaStart.Year);
+            Assert.Equal([12_000, 0], firstRun[0].GetProperty("annuityIncomeEach").EnumerateArray().Select(x => x.GetDouble()));
+            Assert.Equal([12_000, 24_000], diaYear.GetProperty("annuityIncomeEach").EnumerateArray().Select(x => x.GetDouble()));
+            Assert.Equal(36_000, diaYear.GetProperty("annuityIncome").GetDouble());
+        }
     }
 }

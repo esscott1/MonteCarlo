@@ -72,13 +72,139 @@ window.Inputs = (() => {
         input.setSelectionRange(newPos, newPos);
     }
 
-    function initMoneyInputs() {
-        document.querySelectorAll('.money-input').forEach((input) => {
-            input.addEventListener('keyup', () => formatMoneyInputLive(input));
-            input.addEventListener('blur', () => {
-                input.value = formatWithCommas(input.value);
-            });
+    function initMoneyInput(input) {
+        input.addEventListener('keyup', () => formatMoneyInputLive(input));
+        input.addEventListener('blur', () => {
+            input.value = formatWithCommas(input.value);
         });
+    }
+
+    function initMoneyInputs() {
+        document.querySelectorAll('.money-input').forEach(initMoneyInput);
+    }
+
+    // --- Money arriving (Other Income, both pages): up to 3 rows of an amount, the years after retiring it arrives
+    // and its kind, After-tax (into Brokerage) or Tax Deferred (into Tax Deferred). The first row is always there (0 for
+    // none); rows after it come from Add and have their own Remove, and are hidden while the inheritance feature is
+    // locked, so a Free visitor sees the one locked row. Inputs are named by row: arrivalAmount0, arrivalYears0, ... ---
+
+    const MAX_ARRIVALS = 3;
+    const ARRIVAL_FIELDS = ['Amount', 'Years', 'Kind'];
+    let arrivalTemplate = null;
+
+    const arrivalRows = (form) => [...form.querySelectorAll('.arrival-row')];
+    const arrivalInput = (row, field) => row.querySelector(`[name^="arrival${field}"]`);
+
+    // The last model year money can arrive in, as MoneyArrival.LastYear: the horizon's last calendar year, one less when
+    // the window ends on January 1 (a January 1 Retire On date). Null until both are filled in.
+    function lastArrivalYear(form) {
+        const years = Number(form.elements['years']?.value);
+        const retire = form.elements['retirementDate']?.value ?? '';
+        if (!(years > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(retire)) return null;
+        return years - (retire.endsWith('-01-01') ? 1 : 0);
+    }
+
+    // Money after the horizon ends is refused, as the server does; a row of 0 is no money, so its year isn't checked
+    // (a Free visitor's locked row keeps its default year whatever the horizon)
+    function checkArrivalYears(form) {
+        const last = lastArrivalYear(form);
+        arrivalRows(form).forEach((row) => {
+            const years = arrivalInput(row, 'Years');
+            const amount = parseNumber(arrivalInput(row, 'Amount').value) || 0;
+            years.setCustomValidity(last !== null && amount > 0 && Number(years.value) > last
+                ? t('inputs.arrivalYearsMax', { last }) : '');
+        });
+    }
+
+    // Names each row's inputs by its place, shows Remove on every row but the first, and Add while there's room
+    function renumberArrivals(form) {
+        const rows = arrivalRows(form);
+        rows.forEach((row, i) => {
+            ARRIVAL_FIELDS.forEach((field) => { arrivalInput(row, field).name = `arrival${field}${i}`; });
+            row.querySelector('.arrival-remove').hidden = i === 0;
+        });
+        const add = form.querySelector('.arrival-add');
+        if (add) add.disabled = rows.length >= MAX_ARRIVALS;
+        checkArrivalYears(form);
+    }
+
+    function addArrivalRow(form) {
+        const row = arrivalTemplate.cloneNode(true);
+        form.querySelector('.arrival-rows').append(row);
+        initMoneyInput(arrivalInput(row, 'Amount'));
+        renumberArrivals(form);
+        // Locked or outlined like the first row, for the visitor's tier
+        window.Paywall?.applyLocks?.();
+        sizeInputs(form);
+        return row;
+    }
+
+    function initMoneyArrivals(form) {
+        const first = arrivalRows(form)[0];
+        if (!first) return;
+        // A new row is the first as the page drew it, at 0 in year 0, hidden while the feature is locked
+        arrivalTemplate = first.cloneNode(true);
+        arrivalTemplate.dataset.requires = 'inheritance';
+        arrivalTemplate.dataset.locked = 'hide';
+        arrivalTemplate.querySelectorAll('input, select').forEach((input) => {
+            input.classList.remove('locked');
+            input.readOnly = false;
+            input.disabled = false;
+            delete input.dataset.lockedTier;
+            delete input.dataset.enabledTier;
+            input.removeAttribute('style');
+        });
+        arrivalInput(arrivalTemplate, 'Amount').setAttribute('value', '0');
+        arrivalInput(arrivalTemplate, 'Years').setAttribute('value', '0');
+
+        form.querySelector('.arrival-add')?.addEventListener('click', () => {
+            if (arrivalRows(form).length >= MAX_ARRIVALS) return;
+            const amount = arrivalInput(addArrivalRow(form), 'Amount');
+            amount.focus();
+            amount.select();
+        });
+        const container = form.querySelector('.arrival-rows');
+        container.addEventListener('click', (e) => {
+            const remove = e.target.closest('.arrival-remove');
+            if (!remove) return;
+            remove.closest('.arrival-row').remove();
+            renumberArrivals(form);
+            form.querySelector('.arrival-add')?.focus();
+        });
+        container.addEventListener('input', () => checkArrivalYears(form));
+        for (const name of ['years', 'retirementDate']) {
+            for (const type of ['input', 'change']) form.elements[name]?.addEventListener(type, () => checkArrivalYears(form));
+        }
+        renumberArrivals(form);
+    }
+
+    // The rows as /api/run and /api/optimal take them. Read from the elements: a locked select is disabled, so it isn't
+    // in FormData.
+    function readMoneyArrivals(form) {
+        return arrivalRows(form).map((row) => ({
+            amount: parseNumber(arrivalInput(row, 'Amount').value),
+            years: Number(arrivalInput(row, 'Years').value),
+            kind: arrivalInput(row, 'Kind').value === 'taxDeferred' ? 'taxDeferred' : 'afterTax',
+        }));
+    }
+
+    // Fills the rows from a hand-off, a shared link or Gordon: one row per arrival (the first set to 0 when there are
+    // none), skipping locked inputs so a Free visitor's keep their Free values
+    function setMoneyArrivals(form, arrivals) {
+        const list = (arrivals ?? []).slice(0, MAX_ARRIVALS);
+        const rows = arrivalRows(form);
+        while (rows.length > Math.max(1, list.length)) rows.pop().remove();
+        while (rows.length < list.length) rows.push(addArrivalRow(form));
+        const set = (input, value) => {
+            if (!input.classList.contains('locked')) input.value = value;
+        };
+        rows.forEach((row, i) => {
+            const arrival = list[i];
+            set(arrivalInput(row, 'Amount'), formatWithCommas(String(arrival?.amount ?? 0)));
+            if (arrival) set(arrivalInput(row, 'Years'), String(arrival.years ?? 0));
+            set(arrivalInput(row, 'Kind'), arrival?.kind === 'taxDeferred' ? 'taxDeferred' : 'afterTax');
+        });
+        renumberArrivals(form);
     }
 
     // --- The tabs: click or arrow keys to switch, the choice remembered (per page) for the next visit ---
@@ -422,6 +548,9 @@ window.Inputs = (() => {
         refreshAccountTotals,
         initFilingStatus,
         setFilingStatus,
+        initMoneyArrivals,
+        readMoneyArrivals,
+        setMoneyArrivals,
         sizeInputs,
         formatAsOf,
         initFormFootnotes,

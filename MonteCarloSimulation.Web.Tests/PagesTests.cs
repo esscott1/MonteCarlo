@@ -106,7 +106,7 @@ namespace MonteCarloSimulation.Web.Tests
                 name => Assert.Contains($@"name=""{name}""", Panel("panel-assets")));
             Assert.All(new[] { "initialTaxableBalance", "enableRothConversions", "initialRothBasis", "initialRothUnrealizedGain", "initialBrokerageBasis", "initialBrokerageUnrealizedGain" },
                 name => Assert.Contains($@"name=""{name}""", Panel("panel-money")));
-            Assert.All(new[] { "socialSecurityAt62", "socialSecurityAt67", "socialSecurityAt70", "annualStandardDeduction", "newMoney", "yearNewMoney" },
+            Assert.All(new[] { "socialSecurityAt62", "socialSecurityAt67", "socialSecurityAt70", "annualStandardDeduction", "arrivalAmount0", "arrivalYears0", "arrivalKind0" },
                 name => Assert.Contains($@"name=""{name}""", Panel("panel-income")));
 
             // The Annuity tab only shows what the Optimizer decided: nothing to enter (every field read-only or disabled)
@@ -197,7 +197,7 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.All(new[] { "retirementDate", "birthdate", "years", "iterations" }, name => Assert.Contains($@"name=""{name}""", Panel("panel-demographics")));
             Assert.All(new[] { "initialTaxableBalance", "initialRothBasis", "initialRothUnrealizedGain", "initialBrokerageBasis", "initialBrokerageUnrealizedGain", "enableRothConversions" },
                 name => Assert.Contains($@"name=""{name}""", Panel("panel-money")));
-            Assert.All(new[] { "socialSecurityMonthlyAmount", "socialSecurityStartDate", "annualStandardDeduction", "newMoney", "yearNewMoney" },
+            Assert.All(new[] { "socialSecurityMonthlyAmount", "socialSecurityStartDate", "annualStandardDeduction", "arrivalAmount0", "arrivalYears0", "arrivalKind0" },
                 name => Assert.Contains($@"name=""{name}""", Panel("panel-income")));
             Assert.All(new[] { "includeAnnuity", "annuityMonthlyAmount", "annuityInvestment", "annuityType", "annuityStartDate", "annuityTaxDeferred", "annuityCola", "annuitySex" },
                 name => Assert.Contains($@"name=""{name}""", Panel("panel-annuity")));
@@ -355,7 +355,11 @@ namespace MonteCarloSimulation.Web.Tests
             })
                 Assert.Matches($@"name=""{name}""[^>]*value=""{Regex.Escape(value)}""[^>]*data-requires=""custom-returns""", html);
             Assert.Matches(@"name=""enableRothConversions""[^>]*data-requires=""roth-conversions"" data-free-value=""false""", html);
-            Assert.Matches(@"name=""newMoney""[^>]*data-requires=""inheritance"" data-free-value=""0""", html);
+            // The first money-arriving row: $1,000,000 after-tax in year 10, a Free visitor's held at $0 after-tax; Add hides
+            Assert.Matches(@"name=""arrivalAmount0""[^>]*value=""1,000,000""[^>]*data-requires=""inheritance"" data-free-value=""0""", html);
+            Assert.Matches(@"name=""arrivalYears0""[^>]*value=""10""[^>]*data-requires=""inheritance""", html);
+            Assert.Matches(@"name=""arrivalKind0""[^>]*data-requires=""inheritance"" data-free-value=""afterTax""", html);
+            Assert.Matches(@"class=""secondary-button arrival-add"" data-requires=""inheritance"" data-locked=""hide""", html);
             if (path == "/index.html")
             {
                 Assert.Matches(@"name=""includeAnnuity""[^>]*data-requires=""annuity"" data-free-value=""false""", html);
@@ -459,8 +463,8 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Contains(@"data-i18n=""form.taxDeferred""", panel[..panel.IndexOf(@"data-i18n=""form.roth""", StringComparison.Ordinal)]);
         }
 
-        // Other Income: Social Security spans the first column's two rows, so Inheritance and then the Taxes box, holding
-        // only the standard deduction, stack in the second
+        // Other Income: Social Security spans the first column's two rows, so Money arriving (one row to start) and then
+        // the Taxes box, holding only the standard deduction, stack in the second
         [Theory]
         [InlineData("/index.html")]
         [InlineData("/optimal.html")]
@@ -470,8 +474,10 @@ namespace MonteCarloSimulation.Web.Tests
             string panel = Regex.Match(html, @"id=""panel-income""(.*?)(?=<div class=""tab-panel)", RegexOptions.Singleline).Groups[1].Value;
             var boxes = Regex.Matches(panel, @"<fieldset class=""([^""]+)"">(.*?)</fieldset>", RegexOptions.Singleline);
 
-            Assert.Equal(new[] { "subgroup span-two-rows", "subgroup", "subgroup" }, boxes.Select(m => m.Groups[1].Value));
-            Assert.Contains(@"name=""newMoney""", boxes[1].Groups[2].Value);
+            Assert.Equal(new[] { "subgroup span-two-rows", "subgroup money-arriving", "subgroup" }, boxes.Select(m => m.Groups[1].Value));
+            Assert.Equal(new[] { "arrivalAmount0", "arrivalYears0", "arrivalKind0" },
+                Regex.Matches(boxes[1].Groups[2].Value, @"name=""(\w+)""").Select(m => m.Groups[1].Value));
+            Assert.Single(Regex.Matches(boxes[1].Groups[2].Value, @"class=""arrival-row"""));
             Assert.Contains(@"<legend data-i18n=""form.taxesLegend"">Taxes</legend>", boxes[2].Groups[2].Value);
             Assert.Equal(new[] { "annualStandardDeduction" }, Regex.Matches(boxes[2].Groups[2].Value, @"name=""(\w+)""").Select(m => m.Groups[1].Value));
         }

@@ -449,6 +449,44 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         }
 
+        // A Free visitor's one row stays at 0 (its locked default); money in any row is refused on that row's key
+        [Fact]
+        public async Task AFreeVisitor_SendingMoneyInASecondRow_GetsA403OnThatRow()
+        {
+            using var app = App();
+            var request = FreeRunRequest();
+            request.MoneyArrivals =
+            [
+                new MoneyArrivalRequest { Amount = 0, Years = 10 },
+                new MoneyArrivalRequest { Amount = 250_000, Years = 4, Kind = "taxDeferred" }
+            ];
+
+            var errors = await ErrorsAsync(await PostAsync(app, "/api/run", request), HttpStatusCode.Forbidden);
+
+            Assert.Equal("Inheritance is a Plus feature.", errors.GetProperty("moneyArrivals[1].amount")[0].GetString());
+            Assert.False(errors.TryGetProperty("moneyArrivals[0].amount", out _));
+        }
+
+        [Fact]
+        public async Task APlusVisitor_RunsThreeMoneyArrivals()
+        {
+            using var app = App();
+            string cookie = await UnlockAsync(Client(app), "plus", PlusCode);
+            var request = FreeRunRequest();
+            request.MoneyArrivals =
+            [
+                new MoneyArrivalRequest { Amount = 500_000, Years = 10 },
+                new MoneyArrivalRequest { Amount = 250_000, Years = 4, Kind = "taxDeferred" },
+                new MoneyArrivalRequest { Amount = 100_000, Years = 1, Kind = "afterTax" }
+            ];
+
+            using var response = await PostAsync(app, "/api/run", request, cookie);
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            Assert.Equal(3, body.RootElement.GetProperty("parameters").GetProperty("moneyArrivals").GetArrayLength());
+        }
+
         // --- The Annuity tab: Plus, its COLA Pro ---
 
         // A DIA paying $2,600 a month from a little over two years out, with the default $400,000 basis

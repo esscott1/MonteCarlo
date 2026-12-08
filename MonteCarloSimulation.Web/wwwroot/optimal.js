@@ -65,7 +65,7 @@ function readRequest() {
         initialRothUnrealizedGain: cents(parseNumber(data.get('initialRothUnrealizedGain')) + taken('initialRothUnrealizedGain')),
         initialBrokerageBasis: cents(parseNumber(data.get('initialBrokerageBasis')) + taken('initialBrokerageBasis')),
         initialBrokerageUnrealizedGain: cents(parseNumber(data.get('initialBrokerageUnrealizedGain')) + taken('initialBrokerageUnrealizedGain')),
-        moneyArrivals: [{ amount: parseNumber(data.get('newMoney')), years: Number(data.get('yearNewMoney')), kind: 'afterTax' }],
+        moneyArrivals: Inputs.readMoneyArrivals(optimalForm),
         socialSecurityAt62: parseNumber(data.get('socialSecurityAt62')),
         socialSecurityAt67: parseNumber(data.get('socialSecurityAt67')),
         socialSecurityAt70: parseNumber(data.get('socialSecurityAt70')),
@@ -393,7 +393,7 @@ function simulatorHandoff(optimum) {
     const bought = optimum.purchase?.amount > 0 ? optimum.purchase : null;
     const left = (field) => cents(q[field] - taken(field, bought));
     return {
-        version: 2,
+        version: 3,
         recommendedAge: r.age,
         iterations: 99,
         withdrawalMonthly: Math.round(r.spendAtMidpoint / 12),
@@ -407,21 +407,20 @@ function simulatorHandoff(optimum) {
         initialRothUnrealizedGain: left('initialRothUnrealizedGain'),
         initialBrokerageBasis: left('initialBrokerageBasis'),
         initialBrokerageUnrealizedGain: left('initialBrokerageUnrealizedGain'),
-        newMoney: q.moneyArrivals[0]?.amount ?? 0,
-        yearNewMoney: q.moneyArrivals[0]?.years ?? 0,
+        moneyArrivals: q.moneyArrivals,
         annualStandardDeduction: q.annualStandardDeduction,
         filingStatus: q.filingStatus,
         enableRothConversions: q.enableRothConversions,
         // cola: bought with the app's COLA (its monthlyPayment is the first year's); missing in older hand-offs, meaning
         // none. taxDeferred: false when bought with after-tax money (missing means true), and saleTax the estimated tax
         // on the Brokerage sold for it, already out of the Brokerage balance.
-        annuity: bought ? {
+        annuities: bought ? [{
             investment: bought.amount,
             monthlyPayment: bought.monthlyPayment,
             cola: bought.annualIncrease > 0,
             taxDeferred: !isAfterTax(bought),
             saleTax: bought.source?.brokerageSaleTax ?? 0,
-        } : null,
+        }] : [],
         assetMix: {
             stockAllocation: q.stockAllocation,
             bondAllocation: q.bondAllocation,
@@ -468,6 +467,7 @@ Inputs.initMoneyInputs();
 Inputs.initBalanceTotals(optimalForm);
 Inputs.initAccountTotals(optimalForm);
 Inputs.initFilingStatus(optimalForm);
+Inputs.initMoneyArrivals(optimalForm);
 Inputs.sizeInputs(optimalForm);
 Inputs.initCollapsibleInputs(optimalForm);
 Inputs.initFormFootnotes(optimalForm);

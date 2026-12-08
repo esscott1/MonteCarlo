@@ -210,14 +210,27 @@
                             <span class="paid-badge" data-feature="optimizer-full" hidden></span>
                         </p>
                     </fieldset>
-                    <fieldset class="subgroup">
-                        <legend><span data-i18n="form.inheritance">Inheritance</span> <span class="paid-badge" data-feature="inheritance" hidden></span></legend>
-                        <label><span data-i18n="form.newMoney">New Money</span>
-                            <input type="text" inputmode="decimal" class="money-input" name="newMoney" pattern="[0-9,]*\.?[0-9]*" value="1,000,000" required data-requires="inheritance" data-free-value="0">
-                        </label>
-                        <label><span data-i18n="runner.whenYears">When (years from now)</span>
-                            <input type="number" name="yearNewMoney" min="0" step="1" value="10" required data-requires="inheritance">
-                        </label>
+                    <fieldset class="subgroup money-arriving">
+                        <legend><span data-i18n="form.moneyArriving">Money arriving</span> <span class="paid-badge" data-feature="inheritance" hidden></span></legend>
+                        <div class="arrival-rows">
+                            <div class="arrival-row">
+                                <label><span data-i18n="form.arrivalAmount">Amount</span>
+                                    <input type="text" inputmode="decimal" class="money-input" name="arrivalAmount0" pattern="[0-9,]*\.?[0-9]*" value="1,000,000" required data-requires="inheritance" data-free-value="0">
+                                </label>
+                                <label><span data-i18n="form.arrivalYears">Years after retiring</span>
+                                    <input type="number" name="arrivalYears0" min="0" step="1" value="10" required data-requires="inheritance">
+                                </label>
+                                <label><span data-i18n="form.arrivalKind">Kind</span>
+                                    <select name="arrivalKind0" data-requires="inheritance" data-free-value="afterTax">
+                                        <option value="afterTax" selected data-i18n="form.arrivalKind.afterTax">After-tax</option>
+                                        <option value="taxDeferred" data-i18n="form.arrivalKind.taxDeferred">Tax Deferred</option>
+                                    </select>
+                                </label>
+                                <button type="button" class="link-button arrival-remove" data-i18n="form.arrivalRemove" hidden>Remove</button>
+                            </div>
+                        </div>
+                        <p class="subgroup-hint" data-i18n="form.arrivalHint">After-tax money (an inheritance, a home sale) goes into Brokerage; Tax Deferred money (a rollover) into Tax Deferred.</p>
+                        <button type="button" class="secondary-button arrival-add" data-requires="inheritance" data-locked="hide" data-i18n="form.arrivalAdd">Add money arriving</button>
                     </fieldset>
                     <fieldset class="subgroup">
                         <legend data-i18n="form.taxesLegend">Taxes</legend>

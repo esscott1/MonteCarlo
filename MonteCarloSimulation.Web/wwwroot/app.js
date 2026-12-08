@@ -327,9 +327,15 @@ function withdrawalBreakdown(yd) {
     if (yd.rothConversionTaxWithheld > 0.5) {
         parts.push(t('runner.money.conversionWithheld', { amount: formatCurrency(yd.rothConversionTaxWithheld) }));
     }
+    // Money arriving lands at the year's end, after the year's withdrawals: not part of them or of the net
+    const arrived = [
+        ...(yd.moneyArrivedAfterTax > 0.5 ? [t('runner.money.arrivedBrokerage', { amount: formatCurrency(yd.moneyArrivedAfterTax) })] : []),
+        ...(yd.moneyArrivedTaxDeferred > 0.5 ? [t('runner.money.arrivedTaxDeferred', { amount: formatCurrency(yd.moneyArrivedTaxDeferred) })] : []),
+    ];
     return bulletList([
         t('runner.money.net', { amount: formatCurrency(net) }) + uses,
         t('runner.money.totalWithdrawals', { amount: formatCurrency(yearWithdrawals(yd)) }) + bulletList(parts),
+        ...arrived,
     ]);
 }
 
@@ -582,6 +588,18 @@ function accountChoiceLine(parameters, output) {
     return `<p>${t('runner.accounts', { order, conversions: t(`target.phrase.${target}`), funding, picked })} (<a href="model-info.html" class="summary-link">${t('common.why')}</a>)</p>`;
 }
 
+// The money the run had arriving after retirement: each amount, the year it lands (at that year's end) and where
+function arrivalsLine(parameters) {
+    const retired = new Date(`${parameters.retirementDate}T00:00:00Z`).getUTCFullYear();
+    return (parameters.moneyArrivals ?? [])
+        .filter((arrival) => arrival.amount > 0)
+        .map((arrival) => `<p>${t(arrival.kind === 'TaxDeferred' ? 'runner.arrival.taxDeferred' : 'runner.arrival.afterTax', {
+            amount: formatCurrency(arrival.amount),
+            year: retired + arrival.year,
+        })}</p>`)
+        .join('');
+}
+
 // The annuity the run included: what it pays from when, any yearly increase, and how its payments are taxed
 function annuityLine(parameters) {
     const annuity = parameters.annuities?.[0];
@@ -673,7 +691,7 @@ function renderSummary(view) {
         cash: formatAllocation(mix.cashWeight * 100),
         mean: formatPercent(parameters.mean),
         stdDev: formatPercent(parameters.stdDev),
-    })}</p>${parameters.filingStatus === 'MarriedJoint' ? `<p>${t('runner.filingMarried')}</p>` : ''}${annuityLine(parameters)}`;
+    })}</p>${parameters.filingStatus === 'MarriedJoint' ? `<p>${t('runner.filingMarried')}</p>` : ''}${arrivalsLine(parameters)}${annuityLine(parameters)}`;
 
     if (result.outOfMoneyCount > 0) {
         const survival = 1 - (result.outOfMoneyCount / parameters.iterations);
@@ -685,7 +703,6 @@ function renderSummary(view) {
             outcome,
             story,
             `${scenarioLine}
-                <p>${t('runner.inheritance', { amount: formatCurrency(parameters.moneyArrivals?.[0]?.amount ?? 0), year: new Date(parameters.retirementDate).getUTCFullYear() + (parameters.moneyArrivals?.[0]?.year ?? 0) })}</p>
                 <p>${t('runner.avgFailure', { year: avgFailureYear.toFixed(0), rate: formatPercent(avgFailureReturn) })}</p>
                 ${lifetimeTaxLine}
                 ${accountChoiceLine(parameters, output)}`);
@@ -1026,7 +1043,7 @@ function runRequest() {
         initialRothUnrealizedGain: parseNumber(formData.get('initialRothUnrealizedGain')),
         initialBrokerageBasis: parseNumber(formData.get('initialBrokerageBasis')),
         initialBrokerageUnrealizedGain: parseNumber(formData.get('initialBrokerageUnrealizedGain')),
-        moneyArrivals: [{ amount: parseNumber(formData.get('newMoney')), years: Number(formData.get('yearNewMoney')), kind: 'afterTax' }],
+        moneyArrivals: Inputs.readMoneyArrivals(form),
         socialSecurityStartDate: formData.get('socialSecurityStartDate'),
         socialSecurityMonthlyAmount: parseNumber(formData.get('socialSecurityMonthlyAmount')),
         annualStandardDeduction: parseNumber(formData.get('annualStandardDeduction')),
@@ -1124,12 +1141,19 @@ function initChart() {
 // included) in sessionStorage. Read it once (so a reload doesn't re-run), fill the form, explain where the values came from, and run.
 const SIMULATOR_HANDOFF_KEY = 'simulatorHandoff';
 
+// The money arriving a hand-off or shared link carries: its moneyArrivals (hand-off version 3), or an older one's single
+// inheritance (newMoney in yearNewMoney), which was always after-tax
+function arrivalsOf(source) {
+    if (Array.isArray(source.moneyArrivals)) return source.moneyArrivals;
+    return source.newMoney > 0 ? [{ amount: source.newMoney, years: source.yearNewMoney ?? 0, kind: 'afterTax' }] : [];
+}
+
 function readSimulatorHandoff() {
     try {
         const raw = sessionStorage.getItem(SIMULATOR_HANDOFF_KEY);
         sessionStorage.removeItem(SIMULATOR_HANDOFF_KEY);
         const handoff = raw ? JSON.parse(raw) : null;
-        return handoff && handoff.version === 2 ? handoff : null;
+        return handoff && (handoff.version === 2 || handoff.version === 3) ? handoff : null;
     } catch {
         return null;
     }
@@ -1138,6 +1162,8 @@ function readSimulatorHandoff() {
 function applySimulatorHandoff() {
     const h = readSimulatorHandoff();
     if (!h) return;
+    // Version 3 carries the bought annuity as a list (of at most one); version 2 as one or null
+    if (h.version === 3) h.annuity = h.annuities?.[0] ?? null;
 
     const set = (name, value) => { form.elements[name].value = value; };
     const setMoney = (name, value) => set(name, formatWithCommas(String(value)));
@@ -1155,9 +1181,9 @@ function applySimulatorHandoff() {
     // The status first: it moves the deduction to its default, which the hand-off's own amount then replaces
     Inputs.setFilingStatus(form, h.filingStatus ?? 'single');
     setMoney('annualStandardDeduction', h.annualStandardDeduction);
-    ['initialTaxableBalance', 'initialRothBasis', 'initialRothUnrealizedGain', 'initialBrokerageBasis', 'initialBrokerageUnrealizedGain', 'newMoney']
+    ['initialTaxableBalance', 'initialRothBasis', 'initialRothUnrealizedGain', 'initialBrokerageBasis', 'initialBrokerageUnrealizedGain']
         .forEach((name) => setMoney(name, h[name]));
-    set('yearNewMoney', h.yearNewMoney);
+    Inputs.setMoneyArrivals(form, arrivalsOf(h));
     form.elements['enableRothConversions'].checked = h.enableRothConversions;
     applyHandoffAnnuity(h.annuity);
     Inputs.setAssetMix(form, h.assetMix);
@@ -1570,9 +1596,9 @@ function applyScenarioRequest(r) {
     // The status first: it moves the deduction to its default, which the link's own amount then replaces
     Inputs.setFilingStatus(form, r.filingStatus);
     setMoney('annualStandardDeduction', r.annualStandardDeduction);
-    ['initialTaxableBalance', 'initialRothBasis', 'initialRothUnrealizedGain', 'initialBrokerageBasis', 'initialBrokerageUnrealizedGain', 'newMoney']
+    ['initialTaxableBalance', 'initialRothBasis', 'initialRothUnrealizedGain', 'initialBrokerageBasis', 'initialBrokerageUnrealizedGain']
         .forEach((name) => setMoney(name, r[name]));
-    set('yearNewMoney', r.yearNewMoney);
+    Inputs.setMoneyArrivals(form, arrivalsOf(r));
     check('enableRothConversions', r.enableRothConversions);
 
     let diaMoved = false;
@@ -1629,6 +1655,7 @@ Inputs.initMoneyInputs();
 Inputs.initBalanceTotals(form);
 Inputs.initAccountTotals(form);
 Inputs.initFilingStatus(form);
+Inputs.initMoneyArrivals(form);
 Inputs.sizeInputs(form);
 initSocialSecurityDefault();
 initAnnuity();

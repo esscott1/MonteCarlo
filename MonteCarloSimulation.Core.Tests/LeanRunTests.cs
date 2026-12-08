@@ -49,6 +49,28 @@ namespace MonteCarloSimulation.Core.Tests
             return parameters;
         }
 
+        private static SimulationParameters WithArrivals(SimulationParameters parameters)
+        {
+            parameters.MoneyArrivals =
+            [
+                new MoneyArrival(200_000, 6),
+                new MoneyArrival(350_000, 2, MoneyKind.TaxDeferred),
+                new MoneyArrival(75_000, 12)
+            ];
+            return parameters;
+        }
+
+        private static SimulationParameters WithTwoAnnuities(SimulationParameters parameters)
+        {
+            WithAnnuity(parameters);
+            parameters.Annuities =
+            [
+                .. parameters.Annuities,
+                new Annuity { MonthlyPayment = 1_800, FirstPayment = parameters.RetirementDate, Basis = 0 }
+            ];
+            return parameters;
+        }
+
         public static TheoryData<WithdrawalStrategy, RothConversionTarget, ConversionTaxFunding> Combinations()
         {
             var data = new TheoryData<WithdrawalStrategy, RothConversionTarget, ConversionTaxFunding>();
@@ -73,7 +95,11 @@ namespace MonteCarloSimulation.Core.Tests
                 // The Scenario runner's stocks/bonds/cash market
                 WithAssetMix(Parameters(new DateOnly(1975, 9, 30), new DateOnly(2027, 1, 1), 90_000)),
                 // An annuity: a non-qualified DIA with a COLA, its surplus years saved to Brokerage
-                WithAnnuity(Parameters(new DateOnly(1975, 9, 30), new DateOnly(2027, 1, 1), 110_000))
+                WithAnnuity(Parameters(new DateOnly(1975, 9, 30), new DateOnly(2027, 1, 1), 110_000)),
+                // Money arriving of both kinds: a Tax Deferred rollover behind the gate and a second inheritance
+                WithArrivals(Parameters(new DateOnly(1975, 9, 30), new DateOnly(2027, 1, 1), 100_000)),
+                // Two annuities on their own terms, the second a qualified SPIA
+                WithTwoAnnuities(Parameters(new DateOnly(1961, 5, 2), new DateOnly(2027, 7, 1), 140_000))
             };
             var strategy = WithdrawalStrategies.For(order);
             var ceiling = ConversionTargets.CeilingFor(target);

@@ -72,12 +72,13 @@ test('every validation message the server can send has an English template to tr
     const templates = Object.entries(en).filter(([key]) => key.startsWith('server.')).map(([, text]) => text);
     const asPattern = (text) => text.replace(/\{\w+\}/g, '{}');
     const known = new Set(templates.map(asPattern));
-    const sources = ['RunRequest.cs', 'OptimalRequest.cs', 'AssetMixRequest.cs', 'ChangeRequest.cs', 'TierAccess.cs', 'FreeTier.cs', 'SpiaRateEndpoints.cs'];
+    const sources = ['RunRequest.cs', 'OptimalRequest.cs', 'AssetMixRequest.cs', 'MoneyArrivalRequest.cs', 'AnnuityRequest.cs', 'ChangeRequest.cs', 'TierAccess.cs', 'FreeTier.cs', 'SpiaRateEndpoints.cs'];
     let count = 0;
     for (const source of sources) {
         const code = readFileSync(join(repo, 'MonteCarloSimulation.Web', source), 'utf8');
-        // A message is a "string" or an interpolated $"string", whose {expressions} may contain quotes of their own
-        for (const m of code.matchAll(/errors\["\w+"\]\s*=\s*(\$?)"((?:\{[^}]*\}|[^"{])*)"/g)) {
+        // A message is a "string" or an interpolated $"string", whose {expressions} may contain quotes of their own; its key
+        // a field name or a row's ($"moneyArrivals[{i}].amount")
+        for (const m of code.matchAll(/errors\[\$?"[\w.[\]{}]+"\]\s*=\s*(\$?)"((?:\{[^}]*\}|[^"{])*)"/g)) {
             const message = m[1] ? m[2].replace(/\{[^}]+\}/g, '{}') : m[2];
             assert.ok(known.has(asPattern(message)), `${source}: no server.* template for "${m[2]}"`);
             count++;

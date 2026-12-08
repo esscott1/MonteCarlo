@@ -302,6 +302,8 @@ window.Paywall = (function () {
         ready,
         can,
         decorate,
+        // Locks, hides or outlines every [data-requires] element again, for inputs a page has just added
+        applyLocks: apply,
         refresh,
         subscribeHref,
         get me() { return me; },

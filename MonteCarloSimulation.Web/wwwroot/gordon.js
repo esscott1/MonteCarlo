@@ -76,8 +76,9 @@ window.Gordon = (() => {
                 taxDeferred: num('initialTaxableBalance'),
                 roth: num('initialRothBasis') + num('initialRothUnrealizedGain'),
                 brokerage: num('initialBrokerageBasis') + num('initialBrokerageUnrealizedGain'),
-                inheritance: num('newMoney'),
-                inheritanceYears: Number(el['yearNewMoney'].value),
+                // The first money-arriving row (Inputs.initMoneyArrivals), which Gordon fills as an after-tax inheritance
+                inheritance: num('arrivalAmount0'),
+                inheritanceYears: Number(el['arrivalYears0'].value),
                 socialSecurityMonthly: num('socialSecurityMonthlyAmount'),
                 socialSecurityStart: el['socialSecurityStartDate'].value,
                 mix: { stocks: Number(el['stockAllocation'].value), bonds: Number(el['bondAllocation'].value), cash: Number(el['cashAllocation'].value) },
@@ -101,8 +102,9 @@ window.Gordon = (() => {
                 case 'setRoth': return setAccount('roth', value);
                 case 'setBrokerage': return setAccount('brokerage', value);
                 case 'setInheritance':
-                    setValue('yearNewMoney', value.years);
-                    return setMoney('newMoney', value.amount);
+                    setValue('arrivalKind0', 'afterTax');
+                    setValue('arrivalYears0', value.years);
+                    return setMoney('arrivalAmount0', value.amount);
                 case 'setSocialSecurityAmount': return setMoney('socialSecurityMonthlyAmount', value);
                 // Its input event marks the date as chosen, so it no longer follows the birthdate
                 case 'setSocialSecurityStart': return setValue('socialSecurityStartDate', value);
