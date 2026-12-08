@@ -1,4 +1,4 @@
-# Implementation Plan: Money arriving later, and several owned annuities
+# Implementation Plan: Money arriving later, several annuities, and planned annuity purchases
 
 **Branch**: `feature/114-money-arrivals` | **Date**: 2026-12-08 | **Spec**: [spec.md](spec.md)
 
@@ -21,6 +21,13 @@ Two lists replace two single values. They are on `SimulationParameters` and flow
 
 The Optimizer's purchase search is untouched apart from reading the lists. Buying from arrivals is #115.
 
+**Planned purchases (User Story 4, added 2026-12-08).** An `Annuity` may carry a `Purchase` (date and source). Without one it is owned, exactly as today.
+- **From a money-arriving row** the purchase doesn't depend on markets. `RetirementTimeline.Build` lowers that row's deposit by the price and lays the annuity out like an owned one, its basis set by the row's kind.
+- **From a balance** (Tax Deferred, Brokerage, Roth) it does. The timeline keeps the annuity's full-price income apart and lists the purchases dated in each year. In that year, after the return, `SimulateYear` takes the price from the source (or what the source can pay, scaling the annuity for the rest of the run), and after the conversion it pays a Brokerage sale's gains tax with a second Brokerage sale stacked on top of the year's income. That is the pattern a conversion's tax sale uses today, so the year's taxes stay exact (research R11–R13).
+- **Unchanged when nothing is planned:** both new steps are skipped, and the annuity step that moves after the return is a pure function. So scenarios without planned purchases stay bit-identical.
+
+The Web adds `paidWith` and `purchaseDate` to each annuity row; the page adds a **Paid with** select and a **Purchase date** field per row. Shared link version 2, not yet released, gains the two values in each annuity group.
+
 ## Technical Context
 
 **Language/Version**: C# on .NET 10 (`net10.0`); browser JavaScript (ES2020, no framework, no build step); Node 22 for the JS tests
@@ -41,7 +48,7 @@ The Optimizer's purchase search is untouched apart from reading the lists. Buyin
 
 **Constraints**:
 - **Bit-identical results** (FR-017): for one after-tax arrival and at most one annuity, the engine, the Optimizer and the Strategy Lab must give the same numbers as today.
-- **Untouched engine logic**: no change to withdrawal ordering, taxes or conversions.
+- **Untouched engine logic**: no change to withdrawal ordering, taxes or conversions. Planned purchases add steps that run only in a purchase year; the withdrawal strategies and the conversion don't change.
 - **English and Spanish** for every new string.
 - **Server-enforced Free locks.**
 
@@ -55,7 +62,7 @@ The Optimizer's purchase search is untouched apart from reading the lists. Buyin
 
 | Principle | How this plan meets it | Status |
 |---|---|---|
-| I. The goal decides | No account-order, conversion or tax-funding choice changes. A Tax Deferred arrival is drawn by the existing strategies. No Strategy Lab rerun is needed for a decision; the lab must only stay numerically unchanged. | Pass |
+| I. The goal decides | No account-order, conversion or tax-funding choice changes. A Tax Deferred arrival is drawn by the existing strategies. A planned purchase's source is the visitor's own plan, not a choice the app makes for them, and where its gains tax comes from follows the existing conversion-tax pattern. No Strategy Lab rerun is needed for a decision; the lab must only stay numerically unchanged. | Pass |
 | II. One engine | Arrivals and several annuities are modelled in Core once. The Web only validates and formats. The rule for the last model year that a row may arrive in (FR-015) lives in Core (`MoneyArrival.LastYear`), tested against `RetirementTimeline.Build`, and the Web calls it. Bit-identity checks are part of the plan. | Pass |
 | III. Tested before it ships | New Core, Web and JS tests (see Testing). `dotnet test` and the Node tests run before the PR is ready. Both pages are checked in a browser. | Pass |
 | IV. English and Spanish | New labels go in the HTML with `data-i18n` keys, and script text goes through `t()` with `en.json` and `es.json`. The review sheet is regenerated. | Pass |
@@ -89,6 +96,9 @@ specs/002-money-arrivals-and-owned-annuities/
 ```text
 MonteCarloSimulation.Core/
 ├── MoneyArrival.cs            # new: MoneyArrival record, MoneyKind enum, LastYear(retirementDate, years)
+├── PlannedPurchase.cs         # new (US4): PlannedPurchase record, PurchaseSource enum
+├── Annuity.cs                 # (US4) optional Purchase
+├── PurchaseYear.cs            # new (US4): a purchase year's price, scale and gains tax sale
 ├── SimulationParameters.cs    # MoneyArrivals, Annuities replace NewMoney/YearNewMoney, Annuity
 ├── RetirementTimeline.cs      # sums per year: annuity income/taxable, AnnuityIncomeEach, ArrivalAfterTax/ArrivalTaxDeferred
 ├── RunSimulator.cs            # gate on AnnuityIncome > 0; deposit both arrival kinds; Report the new fields
@@ -159,6 +169,13 @@ CLAUDE.md, README.md               # architecture and Plus list
    - the summary naming arrivals and annuities whatever the outcome.
 7. **Links, hand-off and Gordon**: scenario link v2 with v1 mapping; hand-off v3 with v2 accepted; `applyOptimized`; Gordon's `setInheritance` and wording.
 8. **i18n, docs and verification**: Spanish, the review sheet, CLAUDE.md and README, the full tests, a Lab `--quick` comparison, a browser check, and timing the Optimal default.
+9. **Planned purchases (US4)**, on the finished branch:
+   - Core tests first: each source, a purchase bought in part, a money-arriving source, the DIA window, cash flow and lean runs;
+   - Core model and timeline, then the two `SimulateYear` steps and the report fields;
+   - Web validation and mapping;
+   - the Annuity tab's **Paid with** and **Purchase date**, the per-row SPIA rate at the purchase age, and the results' purchase notes and summary line;
+   - shared link version 2's two extra annuity values;
+   - then phase 8's checks again.
 
 ## Testing
 
@@ -186,6 +203,18 @@ CLAUDE.md, README.md               # architecture and Plus list
   - `featuresNeeded` covers the rows;
   - Gordon conversations fill row 1;
   - the i18n coverage tests pass.
+
+- **Planned purchases (US4)**:
+  - a Tax Deferred purchase moves the price into the annuity without tax, and every payment is ordinary income;
+  - a Brokerage purchase realizes `gainFraction × sale`, and the year's capital gains tax equals the tax with every gain counted (the purchase's included);
+  - a Roth purchase before 59½ is limited to Roth basis;
+  - a purchase bought in part pays exactly that share of the payment, with basis scaled the same way;
+  - a money-arriving purchase lowers that deposit and runs identically in every market;
+  - a DIA pays nothing before its start date;
+  - `CashFlowTests`, `EveryYear_OrdinaryTaxSources_SumToOrdinaryTax` and `LeanRunTests` cover each source;
+  - Web: validation of `paidWith`, the purchase date, the DIA window and money-arriving totals, the Free 403, the echo, and `/api/run/optimize` weighing no purchase;
+  - JS: scenario-link v2 round-trips the two new values (the pinned v2 link is re-pinned: v2 isn't released yet).
+- **Bit-identity again**: the phase-1 baseline must still match with no planned purchase.
 
 ## Complexity Tracking
 

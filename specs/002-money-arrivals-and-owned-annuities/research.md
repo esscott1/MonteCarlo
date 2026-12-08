@@ -79,3 +79,38 @@ Every point below was decided from the code as it is today, CLAUDE.md, and the o
 
 - **Decision**: the Lab's households keep one after-tax inheritance, mapped to a one-item `MoneyArrivals`. `LabCsv` writes the same columns, from that arrival. `EngineFingerprint` hashes `RunYearDetail.ToString()`, so the new fields change the fingerprint and the next Lab run starts fresh. Its numbers must not change: verify with `--quick` against the baseline. A `--publish` is needed only if `summary.json`'s numbers differ, and they mustn't.
 - **Alternatives considered**: keeping the fingerprint stable by excluding the new fields was rejected, because a fresh run is cheap and the fingerprint is meant to follow the report.
+
+## R11. Planned purchases: when the price leaves the source (US4)
+
+- **Decision**: the purchase step runs in the purchase's model year, right after that year's return and before the annuities, the RMD and the withdrawals. It takes `price × (1 + annualRate × FractionAfter)` from the source, where `FractionAfter` is the part of the calendar year from the purchase date to the model year's end.
+- **Rationale**: the model grows each account once a year by `1 + rate × Fraction`. To first order, taking that amount after the year's growth leaves the same year-end balance as taking the price on the purchase date (the money earns the return only before it). A purchase on the model year's first day takes the price as if before the growth, so a January 1 purchase is exact. The new annuity's payments that year are then known before the year's need is worked out.
+- **Alternatives considered**: taking the price at the start of the year (loses growth for a mid-year purchase), or at the year's end (gains growth the money never earned).
+
+## R12. Planned purchases: taxes (US4)
+
+- **Decision**:
+  - **Tax Deferred** buys a qualified annuity: the price moves without tax (`WithdrawTaxable` with no ordinary income), every payment is ordinary income, and the year's RMD is based on last year-end's balance less the transfer.
+  - **Roth** buys a non-qualified annuity (basis = price): a Roth withdrawal, limited to basis before 59½.
+  - **Brokerage** sells the price (`SellBrokerage`), realizing `gainFraction × price` of gains, which aren't taxed yet. After the year's withdrawals and conversion, `PurchaseYear` pays their tax: the tax with every gain counted at the year's final ordinary income, less the tax without the purchase's gains. It sells Brokerage for it, grossed up on top of all the year's gains with `TaxYear.GrossUpBrokerageSale`, as a conversion's tax sale is. If Brokerage is short, Roth (eligible) pays the rest, and a year still short is a shortfall. Then gain harvesting runs on whatever 0% room is left.
+- **Rationale**: the strategies and the conversion pay exactly their own taxes today, so charging the purchase the difference its gains make keeps the year's total exact (`CashFlowTests`) without changing any strategy. The gains sit on top of the year's stack, so they never take 0% room the withdrawals would use; that's slightly conservative.
+- **Alternatives considered**: threading the purchase's gains into every strategy as "gains so far" (exact ordering, but touches every strategy and the lean search); an up-front tax estimate like the Optimizer's (inexact cash flow).
+
+## R13. Planned purchases: short money and money arriving (US4)
+
+- **Decision**:
+  - **The share bought** is `min(1, available / amountNeeded)`. Available means: Tax Deferred, the balance; Roth, the eligible balance; Brokerage, `balance × (1 − 0.20 × gainFraction)`, which leaves room for the sale's gains tax at the top 20% rate (the most a gain can be taxed). The annuity's payments and basis are multiplied by that share for the rest of the run (`PlannedIncome × share`).
+  - **Money arriving** pays from the row as it arrives: in `RetirementTimeline.Build` the row's deposit falls by the price, and the annuity, dated January 1 after the row's year, is laid out like an owned one. It doesn't depend on markets, so it's bought in full in every run, and the server refuses a price above the row.
+- **Rationale**: the owner chose "buy what it can". Reserving the gains tax inside Brokerage's limit means buying in part never makes the year fail on its own. A money-arriving purchase on the day the money arrives keeps it market-free, the same rule #115's Optimizer purchases use.
+- **Alternatives considered**: letting a money-arriving purchase take any later date (the money would have to sit somewhere in between, mixing it into Brokerage's gains); a fixed reserve for Brokerage (wrong when gains are small).
+
+## R14. Planned purchases: the page and links (US4)
+
+- **Decision**:
+  - **Annuity tab rows** each gain **Paid with** (Already owned; Tax Deferred; Brokerage; Roth; Money arriving 1–3, listing only rows that exist) and **Purchase date**.
+    - The purchase date is hidden for Already owned, editable for a balance source, and shown read-only (January 1 after the row's year) for a money-arriving source.
+    - The "in a tax-deferred account" box shows the source's treatment, disabled, for a planned row.
+    - A planned DIA's start date gets `min` = purchase date + 1 day and `max` = purchase date + 2 years.
+    - The suggested SPIA rate uses the age on the purchase date.
+  - **Results**: the purchase year's Withdrawal cell notes "Bought Annuity N for $X from <source>", plus, when bought in part, the share and the resulting monthly payment. The summary adds one line per planned purchase: its date and source, and in how many runs it was bought in full (with the average share when it wasn't).
+  - **Shared link version 2** isn't released, so its annuity group is changed in place: `paidWith` (`o`, `t`, `b`, `r`, `1`, `2`, `3`) and `purchaseDate` (`yyyymmdd`, or empty) are added after `cola`. The pinned v2 link is re-pinned. Version 1 links decode their annuity as Already owned.
+- **Rationale**: one select keeps each row's purpose obvious, and it puts the tax treatment where the money comes from.

@@ -51,6 +51,13 @@ Run `dotnet run --project MonteCarloSimulation.Web`, open http://localhost:5091/
    - A request with an arrival or an annuity returns a 403.
 8. **Gordon.** Go through the setup with an inheritance. The question says "years after you retire", and row 1 is filled as after-tax.
 9. **Spanish.** Switch the language. Every new label, note and message is in Spanish.
+10. **Planned purchases (US4).**
+    - Add an annuity paid with **Brokerage**: a SPIA, $400,000, purchase date seven years after the Retire On date, and **Use this rate**. The rate is for the age on that date.
+    - Run. In the purchase year, the Withdrawal cell notes the purchase, Brokerage falls by about the price, and the Taxes cell includes the sale's gains tax. The annuity pays from that date, and nothing in the years before.
+    - Switch it to **Tax Deferred**: no tax on the transfer, and every payment is ordinary income.
+    - Lower Brokerage until some runs can't pay the price: those runs buy part, the year notes the share and the lower payment, and the summary says in how many runs it was bought in full.
+    - Add a DIA paid with **Money arriving 1**: the purchase date shows January 1 after that row's year, and the start date accepts only dates up to 2 years after it. That row's deposit falls by the price.
+    - Share the scenario and open the link: the sources and dates come back.
 
 ## 4. Timing
 

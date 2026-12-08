@@ -38,6 +38,21 @@ Added:
   - The Free view (`FreeRunView`) keeps these fields; they aren't tax detail.
 - **`/api/run/optimize`** weighs no annuity purchase when `annuities` isn't empty, as it does today for `includeAnnuity`.
 
+### Planned purchases (US4)
+
+Each annuity row may add:
+
+```json
+{ "monthlyAmount": 2400, "investment": 400000, "type": "spia", "startDate": null, "taxDeferred": false, "cola": false,
+  "paidWith": "brokerage", "purchaseDate": "2034-01-01" }
+```
+
+- `paidWith`: `"owned"` (default when missing), `"taxDeferred"`, `"brokerage"`, `"roth"`, `"arrival1"`–`"arrival3"`.
+- `purchaseDate`: required for a balance source. It is ignored for a money-arriving source, whose date is January 1 after that row's year.
+- **400** on `annuities[i].paidWith` (unknown value, or a missing or empty money-arriving row), `annuities[i].purchaseDate` (missing, before the Retire On date, or not before the horizon's end), `annuities[i].startDate` (a planned DIA not after the purchase date, more than 2 years after it, or past the horizon) and `annuities[i].investment` (purchases from one money-arriving row costing more than its amount).
+- **Echo**: `parameters.annuities[i].purchase` is `{ date, source: "TaxDeferred"|"Brokerage"|"Roth"|"MoneyArriving", arrivalIndex }`, or null for an owned annuity.
+- **Each `years[]` entry** adds `annuityPurchasedEach` and `annuityPurchaseShareEach` (arrays, one per annuity) and `annuityPurchaseTax`. `FreeRunView` keeps the two lists. `annuityPurchaseTax` is tax detail, so it's held back like the other tax fields.
+
 ## `POST /api/optimal`
 
 Removed: `newMoney`, `yearNewMoney`. Added: `moneyArrivals` with the same shape, validation and Free rule. Its stream (`start`, `progress`, `result`/`teaser`, `done`) is unchanged.

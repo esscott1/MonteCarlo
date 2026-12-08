@@ -9,13 +9,17 @@ The hash is `index.html#s=2.<base64url>`. The values are joined by `~` in this f
    - `type` (`s` for SPIA, `d` for DIA);
    - `startDate` (`yyyymmdd`, or empty for a SPIA);
    - `taxDeferred` (0/1), `cola` (0/1);
-   - `colaRate` (written `2`, read as any number, left out of the request).
+   - `colaRate` (written `2`, read as any number, left out of the request);
+   - (US4) `paidWith` (`o` already owned, `t` Tax Deferred, `b` Brokerage, `r` Roth, `1`–`3` a money-arriving row);
+   - (US4) `purchaseDate` (`yyyymmdd`, or empty when owned or paid from a money-arriving row).
+
+   Version 2 isn't released yet, so these two values are added in place and the pinned version-2 link is re-pinned.
 
 **Decoding rules**
 - **Whole or nothing**: the value count must equal what the counts imply, every value must parse, and a DIA needs a date. Otherwise `decode` returns `null`, as today.
 - **Version 1 links** still decode:
   - `newMoney`/`yearNewMoney` become `moneyArrivals: [{ amount: newMoney, years: yearNewMoney, kind: "afterTax" }]` when `newMoney != 0`, and `[]` when it is 0;
-  - an included annuity becomes a one-item `annuities` list, and no annuity becomes `[]`.
+  - an included annuity becomes a one-item `annuities` list, already owned, and no annuity becomes `[]`.
 - **`featuresNeeded`**:
   - any arrival with a non-zero amount needs `inheritance`;
   - any annuity needs `annuity`;

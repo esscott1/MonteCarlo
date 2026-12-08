@@ -1,4 +1,4 @@
-# Feature Specification: Money arriving later, and several owned annuities
+# Feature Specification: Money arriving later, several annuities, and planned annuity purchases
 
 **Issue**: #114 (https://github.com/esscott1/MonteCarlo/issues/114)
 
@@ -8,7 +8,7 @@
 
 **Status**: Draft
 
-**Input**: The owner's confirmed summary of issue #114. Up to 3 "money arriving" rows (amount, years after retiring, and a kind: After-tax into Brokerage, or Tax Deferred into Tax Deferred) replace the single Inheritance box on the Scenario runner and the Optimal page. The Scenario runner holds up to 3 owned annuities, each pre-tax or after-tax, SPIA or DIA with its own start date, investment, payment and COLA. Results, shared links and Gordon's guided setup carry the new inputs, and old links still open. It is for Plus visitors (the `inheritance` and `annuity`/`annuity-cola` features); Free keeps today's locks. Buying annuities with arriving money is issue #115, which this one blocks. A household with one after-tax inheritance and at most one annuity must get bit-identical results to today.
+**Input**: The owner's confirmed summary of issue #114. Up to 3 "money arriving" rows (amount, years after retiring, and a kind: After-tax into Brokerage, or Tax Deferred into Tax Deferred) replace the single Inheritance box on the Scenario runner and the Optimal page. The Scenario runner holds up to 3 owned annuities, each pre-tax or after-tax, SPIA or DIA with its own start date, investment, payment and COLA. Results, shared links and Gordon's guided setup carry the new inputs, and old links still open. It is for Plus visitors (the `inheritance` and `annuity`/`annuity-cola` features); Free keeps today's locks. Buying annuities with arriving money is issue #115, which this one blocks. A household with one after-tax inheritance and at most one annuity must get bit-identical results to today. Amended the same day at the owner's request: an annuity in the Scenario runner may also be a **planned purchase** on a future date, paid from Tax Deferred, Brokerage, Roth or a money-arriving row (User Story 4).
 
 ## Clarifications
 
@@ -17,6 +17,10 @@
 - Q: When a money-arriving row's years after retiring fall past the end of the horizon, should the app refuse it or accept it and note that it never arrives? → A: Refuse it, on the page and the server, even when it comes from an old shared link.
 - Q: How should a Free visitor see the money-arriving rows? → A: One row, locked (amount 0, After-tax, the default year) with the Plus badge, and no Add button, as the Inheritance box is today.
 - Q: How should the results tell several owned annuities apart? → A: Numbered only, "Annuity 1", "Annuity 2", "Annuity 3", in the order of the Annuity tab's rows.
+- Q: Should the Scenario runner let a visitor plan an annuity bought on a future date, and in which issue? → A: Yes, in #114: each annuity row is either already owned or bought on a purchase date the visitor enters.
+- Q: When an annuity is bought on a future date, where does its price come from? → A: The visitor picks the source: Tax Deferred, Brokerage, Roth, or a money-arriving row.
+- Q: For a DIA bought on a future date, how far after the purchase date may payments start? → A: Any time after the purchase date, up to 2 years after it.
+- Q: In a market where the chosen balance can't cover the price on the purchase date, what should happen? → A: Buy what it can, and scale the monthly payment down in proportion; the year table says the purchase was smaller.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -78,6 +82,26 @@ A visitor shares a scenario with two arrivals and two annuities, and the person 
 
 ---
 
+### User Story 4 - Plan an annuity purchase for a future date (Priority: P2)
+
+A Plus visitor retiring at 60 plans to buy a SPIA at 67 with $400,000 of Brokerage money, and a DIA with $500,000 of a $1,000,000 inheritance arriving in year 10, its payments starting a year after it is bought. On the Scenario runner's Annuity tab each annuity row says what pays for it: **Already owned** (as today), **Tax Deferred**, **Brokerage**, **Roth**, or a **money-arriving row**. A planned purchase has a purchase date. The run takes the price from that source on that date, in every simulated market, and pays the annuity from then on.
+
+**Why this priority**: an annuity bought later in retirement, once Social Security has started or an inheritance has arrived, is a common plan. Treating it as already owned overstates the balances in the years before the purchase, and leaves out the tax of selling Brokerage to pay for it.
+
+**Independent Test**: add a Brokerage-funded SPIA bought seven years out, run, and check the purchase year: Brokerage falls by the price, the year's capital gains include the sale's gains and their tax, and the annuity pays from the purchase date. In the years before, nothing is paid and nothing is taken.
+
+**Acceptance Scenarios**:
+
+1. **Given** an annuity row paid with **Tax Deferred** and a purchase date seven years out, **When** the visitor runs, **Then** in the purchase year the Tax Deferred balance falls by the price, no tax is due on the transfer, every payment is ordinary income, and the annuity pays nothing before its purchase date (a SPIA) or its start date (a DIA).
+2. **Given** a row paid with **Brokerage**, **When** the visitor runs, **Then** the purchase year's realized gains include the sale's gains, the year's taxes include their tax (paid like any other tax that year), and the annuity's investment is its basis, recovered tax-free over 312 payments.
+3. **Given** a row paid with **Roth** before 59½, **When** the visitor runs, **Then** only Roth contributions (basis) can pay, as for any Roth withdrawal then.
+4. **Given** a row paid with a **money-arriving row**, **When** the visitor runs, **Then** the purchase is made from that money as it arrives: the row's deposit falls by the price, the purchase date is the day after it arrives, and the annuity is pre-tax for a Tax Deferred row and after-tax for an after-tax row.
+5. **Given** a market where the source holds less than the price on the purchase date, **When** that run reaches the purchase, **Then** it buys what the source can pay, the monthly payment and basis fall in the same proportion, and the year table says so. **And** the summary says in how many runs each purchase was made in full.
+6. **Given** a DIA bought on a future date, **When** the visitor sets its start date, **Then** the page and the server accept only a date after the purchase date and no more than 2 years after it.
+7. **Given** an annuity row set to SPIA and bought on a future date, **When** the visitor looks at the suggested SPIA rate, **Then** it is for the age on the purchase date.
+
+---
+
 ### Edge Cases
 
 - **Two rows in the same year** both arrive. Each goes to its own account; two after-tax rows add together.
@@ -86,7 +110,14 @@ A visitor shares a scenario with two arrivals and two annuities, and the person 
 - **A Tax Deferred arrival with Roth conversions allowed** can be converted like any other Tax Deferred money.
 - **An arrival in the final model year** is deposited at the end of that year and only counts in the ending balance.
 - **An arrival after the plan ends** (years after retiring past the horizon) is refused by the page and the server with a message naming the row, including when it comes from an old shared link; today such an amount is silently ignored. A row of $0 is no arrival, so its year isn't checked: a Free visitor's locked row keeps its default year whatever the horizon.
-- **A DIA row** keeps today's rule: its start date is at least two years from today. Another row's start date doesn't affect it.
+- **An owned DIA row** keeps today's rule: its start date is at least two years from today. Another row's start date doesn't affect it. A **planned** DIA's start date is instead after its purchase date and no more than 2 years after it.
+- **A planned purchase on the Retire On date** is paid from the balances as entered: the same as buying at retirement.
+- **A purchase date past the horizon**, or a DIA start date past it, is refused with the row named.
+- **Two purchases from the same source in the same year** are paid in the Annuity tab's row order; the second gets what the first left.
+- **Two purchases from the same money-arriving row** may not together cost more than the row's amount; the server refuses it with the row named.
+- **A Tax Deferred purchase before 59½** is a transfer, not a withdrawal, so the 59½ rule doesn't stop it. The purchase year's RMD is based on the Tax Deferred balance less what was moved into the annuity.
+- **Brokerage paying for a purchase** keeps enough to pay the sale's own gains tax; that is part of what it "can pay". If spending later that year empties Brokerage first, the tax comes from Roth, and a year that still can't pay it falls short like any other.
+- **A purchase after age 80** gets no suggested SPIA rate (the rate table stops at 80), but can still be entered with its own monthly amount.
 - **A scenario that owns any annuity** gets no annuity purchase from the runner's Optimize button, as today.
 - **The Optimizer's purchase on the Retire On date** never uses a Tax Deferred arrival, because that money hasn't arrived yet.
 - **A link carrying a row the visitor's tier can't use** (Plus) behaves as a locked input does in a link today.
@@ -131,10 +162,23 @@ A visitor shares a scenario with two arrivals and two annuities, and the person 
 - **FR-017**: For a household with one after-tax arrival and at most one annuity, every result MUST be bit-identical to today's: the Scenario runner's runs for the same seed, the Optimizer's result, and the Strategy Lab's numbers.
 - **FR-018**: Every new visible text MUST be in English and Spanish.
 
+**Planned purchases (User Story 4)**
+- **FR-019**: Each annuity row in the Scenario runner MUST say what pays for it: **Already owned** (today's behaviour, the default), **Tax Deferred**, **Brokerage**, **Roth**, or one of the money-arriving rows. A planned purchase (any choice but Already owned) MUST have a purchase date, on or after the Retire On date and before the horizon ends. The 3-annuity limit counts owned and planned annuities together.
+- **FR-020**: On the purchase date, in every simulated market, the run MUST take the annuity's price (its investment) from the chosen source. Before that date the money stays in the source and earns the market's return, and the annuity pays nothing.
+- **FR-021**: The source MUST set the annuity's tax treatment, replacing the "in a tax-deferred account" choice: Tax Deferred money (a balance, or a Tax Deferred money-arriving row) buys a pre-tax annuity (basis 0, no tax on the transfer); Brokerage, Roth and after-tax money-arriving rows buy an after-tax annuity (basis = the price paid).
+- **FR-022**: A Brokerage-funded purchase MUST realize the sale's gains in the purchase year, and their tax MUST be computed exactly with the year's other income and paid that year, so each year's withdrawals less its taxes still equal the money it used (SC-005).
+- **FR-023**: A Roth-funded purchase MUST follow the 59½ rule for Roth withdrawals: before it, only Roth contributions (basis) can pay.
+- **FR-024**: When the source holds less than the price on the purchase date, the purchase MUST buy what it can, and the monthly payment and basis MUST fall in the same proportion. For Brokerage, "what it can" leaves room for the sale's own gains tax.
+- **FR-025**: A purchase paid with a money-arriving row MUST be made as that money arrives: the purchase date is the day after the row's year ends, the row's deposit falls by the price, and the price may not exceed the row's amount (with every purchase from that row counted together).
+- **FR-026**: A planned SPIA MUST pay from its purchase date. A planned DIA's start date MUST be after the purchase date and no more than 2 years after it. The suggested SPIA rate MUST use the age on the purchase date.
+- **FR-027**: The year table MUST note each purchase in its year (the amount, the source, and when it bought less than planned, the share it bought and the payment that results). The summary MUST name each planned purchase and say in how many runs it was made in full.
+- **FR-028**: Shared links MUST carry each annuity's source and purchase date. A scenario with a planned purchase counts as owning annuities, so the runner's Optimize button weighs no purchase of its own (as with owned annuities). A scenario without planned purchases MUST give exactly the results it gives without this story (FR-017).
+
 ### Key Entities
 
 - **Money arrival**: an amount that arrives after retirement. It has the amount, the number of years after the retirement year it arrives (at that year's end), and its kind: After-tax (into Brokerage as basis) or Tax Deferred (into Tax Deferred, no basis). A scenario has 0 to 3.
-- **Owned annuity**: an income annuity the household already holds, so its cost isn't taken from the balances. It has the monthly payment, the first payment date (the Retire On date for a SPIA, or its own date for a DIA), the investment (its basis when after-tax, 0 when pre-tax) and its COLA. A scenario has 0 to 3.
+- **Owned annuity**: an income annuity the household already holds, so its cost isn't taken from the balances. It has the monthly payment, the first payment date (the Retire On date for a SPIA, or its own date for a DIA), the investment (its basis when after-tax, 0 when pre-tax) and its COLA. A scenario has 0 to 3 annuities, owned and planned together.
+- **Planned purchase**: an annuity bought during the plan. On top of an owned annuity's fields it has the purchase date and the source that pays (Tax Deferred, Brokerage, Roth, or a money-arriving row), which also sets its tax treatment. In each simulated market it is bought in full or, when the source runs short, in part.
 
 ## Success Criteria *(mandatory)*
 
@@ -146,6 +190,8 @@ A visitor shares a scenario with two arrivals and two annuities, and the person 
 - **SC-004**: A Tax Deferred arrival of X raises the Tax Deferred balance by exactly X at the end of its year, and adds nothing to any basis.
 - **SC-005**: In every simulated year, the year's withdrawals less its taxes still equal the money the year used, with several annuities and both kinds of arrival.
 - **SC-006**: The Optimal page's default request takes no more than 5% longer than today.
+- **SC-007**: A visitor can plan an annuity bought seven years out with Brokerage money, run it, and find in the year table the year it was bought, its price, the gains tax it caused, and the payments that follow, in under 3 minutes without help.
+- **SC-008**: In every simulated year with a planned purchase, the source falls by exactly the price paid (with the sale's tax shown on its own), and a purchase bought in part pays exactly that share of the planned payment.
 
 ## Assumptions
 
@@ -156,4 +202,7 @@ A visitor shares a scenario with two arrivals and two annuities, and the person 
 - **The Optimal page gains no owned-annuity inputs;** its Annuity tab still shows only what its Optimizer decided.
 - **The Strategy Lab keeps one after-tax inheritance per household.** Its numbers don't change, though its engine fingerprint may (it covers the year report's shape), so the next lab run starts fresh.
 - **A Free visitor's Annuity tab** shows **Add annuity** locked, with the Plus badge, as today's Include checkbox is.
-- **The Free/Plus feature ids don't change.** The `inheritance` feature now covers every money-arriving row.
+- **The Free/Plus feature ids don't change.** The `inheritance` feature now covers every money-arriving row, and `annuity` covers planned purchases as well as owned annuities.
+- **The visitor enters a planned annuity's monthly payment,** as for an owned one; the suggested SPIA rate helps. The app doesn't forecast future annuity prices.
+- **A purchase's timing within its year** follows the model's yearly step: the price is taken as if on the purchase date, so the money earns that year's return only for the part of the year before it.
+- **Roth money buys an after-tax (non-qualified) annuity,** as the Optimizer's Roth-funded purchase does: its price is its basis. An annuity held inside a Roth account is not modelled.
