@@ -8702,5 +8702,18 @@
         "weakMarketWealthHigherShare": 0.063
       }
     ]
+  },
+  "contributions": {
+    "scenariosCompared": 1000,
+    "meanSpendDiff": -0.00026023704407113235,
+    "meanCi": [
+      -0.00033461127090855114,
+      -0.00018566204155736726
+    ],
+    "shareLowered": 0.011,
+    "shareRaised": 0.001,
+    "lossThreshold": 0.005,
+    "lossShareLimit": 0.05,
+    "passesBar": true
   }
 }

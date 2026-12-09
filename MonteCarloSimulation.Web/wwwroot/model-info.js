@@ -217,6 +217,22 @@ function funding(s) {
         ${app ? `<p>${t('info.funding.appUses', { code: code(app.code), definition: labDefinition(app) })}</p>` : ''}`;
 }
 
+// Roth contributions while working: on the lab's households each given a job, the app's pick of order and
+// conversion line contributing the most allowed in its working years, against the same pick without contributions.
+function contributions(s) {
+    const c = s.contributions;
+    const threshold = share(c.lossThreshold, 1);
+    return `
+        <p class="info-lede">${t('info.contributions.lede', { households: c.scenariosCompared.toLocaleString('en-US') })}</p>
+        <div class="stat-grid">
+            <div class="stat-tile key"><b>${pct(c.meanSpendDiff, 2)}</b><span>${t('info.contributions.mean', { from: pct(c.meanCi[0], 2), to: pct(c.meanCi[1], 2) })}</span></div>
+            <div class="stat-tile"><b>${share(c.shareLowered, 1)}</b><span>${t('info.contributions.lowered', { threshold })}</span></div>
+            <div class="stat-tile"><b>${share(c.shareRaised, 1)}</b><span>${t('info.contributions.raised', { threshold })}</span></div>
+        </div>
+        <p>${t('info.contributions.bar', { limit: share(c.lossShareLimit), threshold })}</p>
+        <p>${t(c.passesBar ? 'info.contributions.verdict' : 'info.contributions.verdictFails')}</p>`;
+}
+
 // How the app picks the withdrawal order: each order under the 12% fill against the best order
 // for the same household.
 function orderChoice(s) {
@@ -522,6 +538,7 @@ function render() {
         section('tested', t('info.section.tested'), whatWasTested(s)),
         section('definitions', t('info.section.definitions'), definitions(s)),
         s.funding ? section('funding', t('info.section.funding'), funding(s)) : '',
+        s.contributions ? section('contributions', t('info.section.contributions'), contributions(s)) : '',
         section('choosing', t('info.section.choosing'),
             (s.orderChoice ? orderChoice(s) : '') + (s.conversionChoice ? conversionChoice(s) : '') + `<h3>${t('info.direct.heading')}</h3>` + directQuestion(s)),
         s.scheduleStudy ? section('early-conversion', t('info.section.earlyConversion'), earlyConversion(s)) : '',

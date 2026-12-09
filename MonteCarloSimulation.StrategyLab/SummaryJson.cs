@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace MonteCarloSimulation.StrategyLab
 {
@@ -14,5 +15,19 @@ namespace MonteCarloSimulation.StrategyLab
             WriteIndented = true,
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase
         };
+
+        // The published summary with one top-level section replaced (or removed, for null), everything else as it was:
+        // how a set published on its own (contributions) joins the main set's summary, and how the main set's publish
+        // keeps it.
+        public static string WithSection(string summaryJson, string section, JsonNode? value)
+        {
+            var root = JsonNode.Parse(summaryJson)!.AsObject();
+            root[section] = value?.DeepClone();
+            return root.ToJsonString(Options);
+        }
+
+        // A top-level section of a published summary, or null when it has none.
+        public static JsonNode? Section(string summaryJson, string section) =>
+            JsonNode.Parse(summaryJson)?.AsObject()[section]?.DeepClone();
     }
 }

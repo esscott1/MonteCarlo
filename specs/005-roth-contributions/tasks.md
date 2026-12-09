@@ -133,7 +133,7 @@ description: "Task list for #120: Roth IRA contributions from a job's pay in wor
 
 ### Tests for User Story 3 ⚠️ write first, see them fail
 
-- [ ] T023 [P] [US3] In `MonteCarloSimulation.StrategyLab.Tests/StrategyLabTests.cs`:
+- [X] T023 [P] [US3] In `MonteCarloSimulation.StrategyLab.Tests/StrategyLabTests.cs`:
   - the `contributions` set: 16 combinations, W2+C1+R0 first, every app pair with R0 and R1, unique codes;
   - `ScenarioGenerator.WithJob`: deterministic for a seed; leaves every other parameter of the household unchanged; the job lies inside the window, pays 3,000-20,000 a month and lasts 1-15 years;
   - `PathRunner` with R0 runs exactly like `RothContributions = None`;
@@ -142,27 +142,27 @@ description: "Task list for #120: Roth IRA contributions from a job's pay in wor
 
 ### Implementation for User Story 3
 
-- [ ] T024 [US3] In `MonteCarloSimulation.StrategyLab/Candidates.cs`:
+- [X] T024 [US3] In `MonteCarloSimulation.StrategyLab/Candidates.cs`:
   - give `Combination` `RothContributionRule? Contribution`, its code ending `+R0` (none) or `+R1` (most allowed);
   - add `R0`/`R1` and `Candidates.Contributions` (`contributions`, with its pro-rata code `W1+C1+R0`);
   - `SetNamed` knows it.
-- [ ] T025 [US3] In `MonteCarloSimulation.StrategyLab/PathRunner.cs`, set `_parameters.RothContributions` from the combination when it's given.
-- [ ] T026 [US3] Add `ScenarioGenerator.WithJob(Scenario, int seed)` to `MonteCarloSimulation.StrategyLab/Scenario.cs` (research R5): its own `Random`, monthly gross log-uniform 3,000-20,000, from `RetirementDate` for 1-15 years inside the window. For this set, `scenarios.csv` gets two more columns, `JobMonthly` (the gross monthly pay) and `JobYears` (its whole years). The other sets' `scenarios.csv` is unchanged.
-- [ ] T027 [US3] Add `ContributionComparison` (data-model.md) and `Summary.Contributions` (nullable, last, defaulting to null) to `MonteCarloSimulation.StrategyLab/Analysis.cs`, plus `Analysis.CompareContributions(rows)`, using the existing interval helper.
-- [ ] T028 [US3] In `MonteCarloSimulation.StrategyLab/Program.cs`:
+- [X] T025 [US3] In `MonteCarloSimulation.StrategyLab/PathRunner.cs`, set `_parameters.RothContributions` from the combination when it's given.
+- [X] T026 [US3] Add `ScenarioGenerator.WithJob(Scenario, int seed)` to `MonteCarloSimulation.StrategyLab/Scenario.cs` (research R5): its own `Random`, monthly gross log-uniform 3,000-20,000, from `RetirementDate` for 1-15 years inside the window. For this set, `scenarios.csv` gets two more columns, `JobMonthly` (the gross monthly pay) and `JobYears` (its whole years). The other sets' `scenarios.csv` is unchanged.
+- [X] T027 [US3] Add `ContributionComparison` (data-model.md) and `Summary.Contributions` (nullable, last, defaulting to null) to `MonteCarloSimulation.StrategyLab/Analysis.cs`, plus `Analysis.CompareContributions(rows)`, using the existing interval helper.
+- [X] T028 [US3] In `MonteCarloSimulation.StrategyLab/Program.cs`:
   - the `contributions` set uses `WithJob` households and prints the comparison;
   - `--publish` is allowed with that set, and merges only `contributions` into the published `strategy-lab.json`, keeping everything else;
   - the main set's `--publish` keeps an existing `contributions` section;
   - update the header comment and CLAUDE.md's command list.
-- [ ] T029 [US3] Run T023 until it passes. Run `dotnet run -c Release --project MonteCarloSimulation.StrategyLab -- --set contributions --quick` and check that the output is sensible.
-- [ ] T030 [US3] Run the full set: `--set contributions` (1,000 households, 200 paths), recording its duration. Read `passesBar`.
+- [X] T029 [US3] Run T023 until it passes. Run `dotnet run -c Release --project MonteCarloSimulation.StrategyLab -- --set contributions --quick` and check that the output is sensible.
+- [X] T030 [US3] Run the full set: `--set contributions` (1,000 households, 200 paths), recording its duration. Read `passesBar`.
   - **If true:** run `--set contributions --publish` and check that `git diff` of `strategy-lab.json` touches only `contributions`.
   - **If false:** STOP. Go to Phase 6.
-- [ ] T031 [P] [US3] In `MonteCarloSimulation.Web/wwwroot/model-info.js`, add the "Roth contributions while working" section after the funding comparison when `s.contributions` exists:
+- [X] T031 [P] [US3] In `MonteCarloSimulation.Web/wwwroot/model-info.js`, add the "Roth contributions while working" section after the funding comparison when `s.contributions` exists:
   - the lede;
   - stat tiles: mean change with its interval, share lowered past 0.5%, share raised;
   - the verdict, naming the app's rule.
-- [ ] T032 [P] [US3] Add the `info.contributions.*` keys to `en.json` and `es.json`, then run `node tools/i18n/review-sheet.mjs`.
+- [X] T032 [P] [US3] Add the `info.contributions.*` keys to `en.json` and `es.json`, then run `node tools/i18n/review-sheet.mjs`.
 
 **Checkpoint**: Model Info shows the lab's comparison, and the app's rule is the one it supports.
 

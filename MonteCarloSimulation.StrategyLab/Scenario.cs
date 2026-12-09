@@ -119,6 +119,20 @@ namespace MonteCarloSimulation.StrategyLab
             return new Scenario(id, parameters, retirementAge, assets, taxDeferredShare, rothShare, gainFraction, ssStartAge, investment.Id);
         }
 
+        // The household with a W-2 job added, for the contributions set: drawn from its own Random, so the household
+        // itself (and every other set) is unchanged. Gross pay of $3,000-$20,000 a month (log-uniform, today's
+        // dollars), from the plan start for 1-15 whole years, never past the plan's end.
+        public static Scenario WithJob(Scenario scenario, int seed)
+        {
+            var rng = new Random(unchecked(seed * 1_000_003 + scenario.Id) ^ 0x5EED);
+            double monthly = Math.Exp(Math.Log(3_000) + (Math.Log(20_000) - Math.Log(3_000)) * rng.NextDouble());
+            int years = Math.Min(rng.Next(1, 16), scenario.Parameters.Years);
+            var parameters = Scenario.Copy(scenario.Parameters);
+            var start = parameters.RetirementDate;
+            parameters.Employment = new Employment(monthly, start, start.AddYears(years).AddDays(-1));
+            return scenario with { Parameters = parameters };
+        }
+
         // The main page's default inputs (Retire On 2027-01-01, born 1970-01-01, 30 years, $950k Tax Deferred,
         // $15k/$5k Roth, $200k/$200k Brokerage, $1M inheritance in year 10, $2,750/month from the 62nd birthday),
         // under one investment scenario. Negative ids keep them apart from the generated set.

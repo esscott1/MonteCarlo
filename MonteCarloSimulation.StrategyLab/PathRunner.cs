@@ -26,6 +26,7 @@ namespace MonteCarloSimulation.StrategyLab
             _parameters.Iterations = 1;
             _parameters.EnableRothConversions = combination.Policy.Converts;
             if (combination.Funding is not null) _parameters.ConversionTaxFunding = combination.Funding.Value;
+            if (combination.Contribution is not null) _parameters.RothContributions = combination.Contribution.Value;
             _ceiling = combination.Policy.Ceiling ?? RothConversion.DefaultCeiling;
             // A schedule depends on the household (its Social Security start, its RMD age), so it's built once here
             _schedule = combination.Policy.Schedule?.Invoke(_parameters);

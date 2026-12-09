@@ -16,12 +16,15 @@ namespace MonteCarloSimulation.StrategyLab
             CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
             try
             {
-                foreach (var scenario in ScenarioGenerator.Generate(3, seed: 1))
+                foreach (var household in ScenarioGenerator.Generate(3, seed: 1))
+                {
+                    var scenario = set.WithJobs ? ScenarioGenerator.WithJob(household, seed: 1) : household;
                     foreach (var combination in set.All)
                     {
                         var run = new PathRunner(scenario.Parameters, combination).Run(scenario.TotalAssets * 0.045, path: 0, out _);
                         foreach (var year in run.Years) text.Append(year);
                     }
+                }
             }
             finally
             {

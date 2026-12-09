@@ -8,7 +8,7 @@ using MonteCarloSimulation.StrategyLab;
 // spend the most, or does another order or conversion policy do better? Runs every combination on the same seeded
 // market paths for many generated households and writes CSVs plus summary.json.
 //
-//   dotnet run -c Release --project MonteCarloSimulation.StrategyLab -- [--set main|funding|schedules] [--scenarios 1000]
+//   dotnet run -c Release --project MonteCarloSimulation.StrategyLab -- [--set main|funding|schedules|contributions] [--scenarios 1000]
 //       [--paths 200] [--seed 2026] [--single-year 1000] [--out MonteCarloSimulation.StrategyLab/output] [--quick] [--publish]
 //       [--validate]
 //
@@ -16,11 +16,13 @@ using MonteCarloSimulation.StrategyLab;
 // --set schedules runs Roth conversion lines that change from year to year (ConversionSchedules). --validate reruns
 // the same households on the next --paths markets (path i is new Random(paths + i)), in its own folder: once both the
 // schedules run and its --validate run are complete, either run writes the schedule study (ScheduleStudy) to
-// schedules.json in the validation folder.
+// schedules.json in the validation folder. --set contributions gives each household a job (ScenarioGenerator.WithJob)
+// and compares the app's pairs with and without Roth contributions in the working years.
 // Completed scenarios are appended to results.csv as they finish; rerunning with the same settings (and the same
 // engine - see EngineFingerprint) resumes and redoes only the fast parts. --publish (main set) writes summary.json to
 // the web app, where the Model Info page reads it, including the funding comparison and the schedule study when those
-// runs exist.
+// runs exist, and keeping a published contributions comparison. --publish with --set contributions replaces only
+// that comparison in the published file.
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 
@@ -45,9 +47,9 @@ for (int i = 0; i < args.Length; i++)
         default: Console.Error.WriteLine($"Unknown argument {args[i]}"); return 1;
     }
 }
-if (publish && (set != Candidates.Main || validate))
+if (publish && ((set != Candidates.Main && set != Candidates.Contributions) || validate))
 {
-    Console.Error.WriteLine("--publish needs the main set on its own markets (the funding comparison is folded into it).");
+    Console.Error.WriteLine("--publish needs the main set (the funding comparison is folded into it) or the contributions set, on its own markets.");
     return 1;
 }
 
@@ -64,7 +66,8 @@ Console.WriteLine($"Strategy Lab ({set.Name}): {scenarioCount} scenarios x {comb
     $"(from path {pathOffset}), seed {seed} -> {runDir}");
 
 var scenarios = ScenarioGenerator.Generate(scenarioCount, seed);
-LabCsv.WriteScenarios(Path.Combine(runDir, "scenarios.csv"), scenarios);
+if (set.WithJobs) scenarios = scenarios.Select(s => ScenarioGenerator.WithJob(s, seed)).ToList();
+LabCsv.WriteScenarios(Path.Combine(runDir, "scenarios.csv"), scenarios, set.WithJobs);
 
 // Resume: skip scenarios whose rows are already complete
 var resultsPath = Path.Combine(runDir, "results.csv");
@@ -94,12 +97,16 @@ Parallel.ForEach(todo, new ParallelOptions { MaxDegreeOfParallelism = Environmen
     }
 });
 
-// The main page's defaults under each investment scenario
-Console.WriteLine("Main page defaults under each investment scenario...");
-var pageDefault = InvestmentScenarios.All
-    .AsParallel().AsOrdered()
-    .Select(inv => { var s = ScenarioGenerator.PageDefault(inv); return (Scenario: s, Rows: ScenarioEvaluator.Evaluate(s, combinations, paths)); })
-    .ToList();
+// The main page's defaults under each investment scenario (not for a set with jobs: the page's defaults have none)
+IReadOnlyList<(Scenario Scenario, IReadOnlyList<ResultRow> Rows)> pageDefault = [];
+if (!set.WithJobs)
+{
+    Console.WriteLine("Main page defaults under each investment scenario...");
+    pageDefault = InvestmentScenarios.All
+        .AsParallel().AsOrdered()
+        .Select(inv => { var s = ScenarioGenerator.PageDefault(inv); return (Scenario: s, Rows: ScenarioEvaluator.Evaluate(s, combinations, paths)); })
+        .ToList();
+}
 LabCsv.WriteResults(Path.Combine(runDir, "page-default.csv"), pageDefault.SelectMany(p => p.Rows).ToList());
 
 Console.WriteLine($"Single-year check: {singleYearCount} situations...");
@@ -149,12 +156,31 @@ if (set == Candidates.Main)
     }
 }
 
+if (set == Candidates.Contributions)
+    summary = summary with { Contributions = Analysis.CompareContributions(rows, seed) };
+
 var json = JsonSerializer.Serialize(summary, SummaryJson.Options);
 File.WriteAllText(Path.Combine(runDir, "summary.json"), json);
 if (publish)
 {
-    // The Model Info page's data, committed with the web app
+    // The Model Info page's data, committed with the web app. The contributions set changes only its own section;
+    // the main set's summary keeps a contributions section already published.
     Directory.CreateDirectory(Path.GetDirectoryName(SummaryJson.PublishedPath)!);
+    string? published = File.Exists(SummaryJson.PublishedPath) ? File.ReadAllText(SummaryJson.PublishedPath) : null;
+    string contributionsSection = JsonNamingPolicy.CamelCase.ConvertName(nameof(Summary.Contributions));
+    if (set == Candidates.Contributions)
+    {
+        if (published is null)
+        {
+            Console.Error.WriteLine($"Nothing published at {SummaryJson.PublishedPath} to add the contributions comparison to: publish the main set first.");
+            return 1;
+        }
+        json = SummaryJson.WithSection(published, contributionsSection, JsonSerializer.SerializeToNode(summary.Contributions, SummaryJson.Options));
+    }
+    else if (published is not null && SummaryJson.Section(published, contributionsSection) is { } kept)
+    {
+        json = SummaryJson.WithSection(json, contributionsSection, kept);
+    }
     File.WriteAllText(SummaryJson.PublishedPath, json);
     Console.WriteLine($"Published to {SummaryJson.PublishedPath}");
 }
@@ -167,6 +193,17 @@ foreach (var c in summary.VsBaseline.OrderByDescending(c => c.MeanSpendDiff))
 Console.WriteLine($"Regret: mean {summary.Regret.Mean:P2}, median {summary.Regret.Median:P2}, >1% in {summary.Regret.ShareOver1Pct:P0}, >3% in {summary.Regret.ShareOver3Pct:P0}");
 var sy = summary.SingleYear;
 Console.WriteLine($"Single year: {sy.Checked} checked, {sy.WithinFiveDollars} within $5 of the minimum, {sy.MaterialGaps} gaps (median ${sy.MedianMaterialGap:N0}), Roth-before-others {sy.RothBeforeOthers}");
+
+if (summary.Contributions is { } contributions)
+{
+    Console.WriteLine();
+    Console.WriteLine($"Roth contributions while working: the app's pick with the most allowed vs without, {contributions.ScenariosCompared} households:");
+    Console.WriteLine($"  mean {contributions.MeanSpendDiff:P2} (95% CI {contributions.MeanCi[0]:P2}..{contributions.MeanCi[1]:P2}), lowered by more than {contributions.LossThreshold:P1} in {contributions.ShareLowered:P1}, " +
+                      $"raised by more than {contributions.LossThreshold:P1} in {contributions.ShareRaised:P1}");
+    Console.WriteLine(contributions.PassesBar
+        ? $"Verdict: the bar holds (no more than {contributions.LossShareLimit:P0} of households lowered): contribute the most allowed."
+        : $"Verdict: the bar fails (more than {contributions.LossShareLimit:P0} of households lowered): the rule should be chosen per household.");
+}
 
 // The schedule study, once both the fit run and the validation run are complete
 if (set == Candidates.Schedules)
