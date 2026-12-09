@@ -39,9 +39,16 @@ namespace MonteCarloSimulation.Optimizer
 
         private static IReadOnlyList<double> Steps(SimulationParameters template, AnnuityPurchaseOptions options, double limit)
         {
-            if (template.Annuities.Count > 0 || !(options.MonthlyPer100k > 0) || !(options.Step > 0)) return [];
-            int count = (int)Math.Floor(limit / options.Step + 1e-9);
-            return Enumerable.Range(1, Math.Max(0, count)).Select(k => k * options.Step).ToList();
+            if (template.Annuities.Count > 0 || !(options.MonthlyPer100k > 0)) return [];
+            return StepsUpTo(limit, options.Step);
+        }
+
+        // Every multiple of `step` up to `limit`
+        private static IReadOnlyList<double> StepsUpTo(double limit, double step)
+        {
+            if (!(step > 0)) return [];
+            int count = (int)Math.Floor(limit / step + 1e-9);
+            return Enumerable.Range(1, Math.Max(0, count)).Select(k => k * step).ToList();
         }
 
         // What to try: every Tax Deferred size as a level SPIA, each again with a COLA when the options say to, then the
@@ -57,6 +64,68 @@ namespace MonteCarloSimulation.Optimizer
             Add(Amounts(template, options), AnnuityFunding.TaxDeferred);
             if (options.ConsiderAfterTax) Add(AfterTaxAmounts(template, options), AnnuityFunding.AfterTax);
             return candidates;
+        }
+
+        // The chances to buy with money arriving (AnnuityPurchaseOptions.ArrivalRates), by date and then index: each
+        // money-arriving row with a positive rate, on January 1 after it arrives (MoneyArrival.PurchaseDate) when that's
+        // before the plan ends, with at least one Step of it left after the template's own planned purchases with it.
+        // None once the template holds MaxAnnuities annuities.
+        public static IReadOnlyList<ArrivalOpportunity> ArrivalOpportunities(SimulationParameters template, AnnuityPurchaseOptions options)
+        {
+            var rates = options.ArrivalRates;
+            if (rates is null || template.Annuities.Count >= MaxAnnuities || !(options.Step > 0)) return [];
+            var end = template.RetirementDate.AddYears(template.Years);
+            var opportunities = new List<ArrivalOpportunity>();
+            for (int i = 0; i < template.MoneyArrivals.Count && i < rates.Count; i++)
+            {
+                if (rates[i] is not { } rate || !(rate > 0)) continue;
+                var arrival = template.MoneyArrivals[i];
+                var date = arrival.PurchaseDate(template.RetirementDate);
+                double available = arrival.Amount - PlannedWith(template, i);
+                if (date >= end || StepsUpTo(available, options.Step).Count == 0) continue;
+                var funding = arrival.Kind == MoneyKind.TaxDeferred ? AnnuityFunding.TaxDeferred : AnnuityFunding.AfterTax;
+                opportunities.Add(new ArrivalOpportunity(i, date, rate, available, funding));
+            }
+            return opportunities.OrderBy(o => o.Date).ThenBy(o => o.ArrivalIndex).ToList();
+        }
+
+        // What the template's own planned purchases take from money-arriving row `arrivalIndex`
+        private static double PlannedWith(SimulationParameters template, int arrivalIndex) =>
+            template.Annuities
+                .Where(a => a.Purchase is { Source: PurchaseSource.MoneyArriving } p && p.ArrivalIndex == arrivalIndex)
+                .Sum(a => a.Purchase!.Price);
+
+        // What to try with one arrival's money: every Step up to what's left of it, level, then each again with the COLA
+        // when the options weigh COLAs, paid the arrival's way
+        public static IReadOnlyList<AnnuityCandidate> ArrivalCandidates(ArrivalOpportunity opportunity, AnnuityPurchaseOptions options)
+        {
+            var amounts = StepsUpTo(opportunity.Available, options.Step);
+            var candidates = amounts.Select(amount => new AnnuityCandidate(amount, Cola: false, opportunity.Funding)).ToList();
+            if (options.ConsiderCola) candidates.AddRange(amounts.Select(amount => new AnnuityCandidate(amount, Cola: true, opportunity.Funding)));
+            return candidates;
+        }
+
+        // The template with a SPIA bought with an arrival's money: a planned purchase (PlannedPurchase, paid with that
+        // money-arriving row), as the Scenario runner plans one, so the plan handed to it runs the same. The engine takes
+        // its price from the money as it arrives; it pays from the purchase date, at the rate for the household's age then,
+        // level or with the COLA. Tax Deferred money buys a qualified annuity (no basis), after-tax money a non-qualified one
+        // (its price is its basis). The annuities already there stay. Pure: it changes a copy of the template.
+        public static SimulationParameters ApplyArrival(SimulationParameters template, ArrivalOpportunity opportunity, double amount, bool cola)
+        {
+            var bought = ParametersCopy.Of(template);
+            bought.Annuities =
+            [
+                .. template.Annuities,
+                new Annuity
+                {
+                    MonthlyPayment = MonthlyPayment(opportunity.MonthlyPer100k, amount, cola),
+                    FirstPayment = opportunity.Date,
+                    Basis = opportunity.Funding == AnnuityFunding.AfterTax ? amount : 0,
+                    AnnualIncrease = cola ? Annuity.ColaIncrease : 0,
+                    Purchase = new PlannedPurchase(opportunity.Date, PurchaseSource.MoneyArriving, amount, opportunity.ArrivalIndex)
+                }
+            ];
+            return bought;
         }
 
         // The first payment, to the cent

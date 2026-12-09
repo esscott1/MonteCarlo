@@ -42,14 +42,23 @@ namespace MonteCarloSimulation.Optimizer
         private static int FinalistCount(IReadOnlyList<AnnuityCandidate> candidates, AnnuityPurchaseOptions options) =>
             ByKind(options) ? candidates.Select(c => (c.Funding, c.Cola)).Distinct().Count() : Math.Min(PurchaseFinalists, candidates.Count);
 
-        // How many steps Optimize reports: 9 claiming ages for the plan without a purchase, and with purchases to try,
-        // one for screening them and 9 for each finalist.
+        // How many steps Optimize reports: 9 claiming ages for the plan without a purchase, and with purchases to try on
+        // the Retire On date, one for screening them and 9 for each finalist; then for each chance to buy with money
+        // arriving, one for screening and 9 for each of its finalists (the best level purchase and, with COLAs weighed,
+        // the best COLA one). Known before the run: a stage the plan's annuity limit cuts reports its steps at once.
         public static int TotalSteps(OptimizationInputs inputs)
         {
             if (inputs.Purchase is not { } options) return ClaimingAges.Count;
             var candidates = AnnuityPurchase.Candidates(inputs.Template, options);
-            return ClaimingAges.Count * (1 + FinalistCount(candidates, options)) + (candidates.Count > 0 ? 1 : 0);
+            int steps = ClaimingAges.Count * (1 + FinalistCount(candidates, options)) + (candidates.Count > 0 ? 1 : 0);
+            foreach (var opportunity in AnnuityPurchase.ArrivalOpportunities(inputs.Template, options))
+                steps += ArrivalSteps(AnnuityPurchase.ArrivalCandidates(opportunity, options), options);
+            return steps;
         }
+
+        // One arrival's stage: its screen, then a full search of each finalist
+        private static int ArrivalSteps(IReadOnlyList<AnnuityCandidate> candidates, AnnuityPurchaseOptions options) =>
+            candidates.Count == 0 ? 0 : 1 + ClaimingAges.Count * (options.ConsiderCola ? 2 : 1);
 
         // The same result, reporting as it goes: `listener` hears each finished step (from worker threads), and
         // cancelling the token stops the work, throwing OperationCanceledException.
@@ -60,6 +69,12 @@ namespace MonteCarloSimulation.Optimizer
         // at each claiming age, with that age's order and conversion target, the purchases that let the most paths
         // survive (then the most after-tax money left) - and the PurchaseFinalists are searched in full. The plan with
         // the highest midpoint spend wins; a purchase is recommended only if it beats the plan without one.
+        //
+        // Then each chance to buy with money arriving (AnnuityPurchase.ArrivalOpportunities), in date order, on top of the
+        // best plan so far: its purchases (each size of what's left of that money, level and with the COLA) are screened
+        // the same way at that plan's recommended spend, the best level one and the best COLA one are searched in full,
+        // and the better is kept only if it raises the midpoint spend. Stages stop once the plan holds
+        // AnnuityPurchase.MaxAnnuities annuities.
         public static OptimizationResult Optimize(OptimizationInputs inputs, OptimizationListener? listener, CancellationToken cancellationToken)
         {
             var template = inputs.Template;
@@ -72,40 +87,27 @@ namespace MonteCarloSimulation.Optimizer
             try
             {
                 var without = Plan(inputs, template, paths, progress, cancellationToken);
-                if (options is null || candidates.Count == 0)
+                if (options is null)
                     return new OptimizationResult(without.Optimum, BenefitByAge(inputs.SocialSecurity), inputs.Paths);
 
-                var finalists = ScreenPurchases(inputs, candidates,
-                    c => AnnuityPurchase.Apply(template, options, c.Amount, c.Cola, c.Funding), without,
-                    ranked => ByKind(options)
-                        ? ranked.GroupBy(c => (c.Funding, c.Cola)).Select(kind => kind.First()).ToList()
-                        : ranked.Take(PurchaseFinalists).ToList(),
-                    paths, cancellationToken);
-                progress.Done();
-
-                var best = without;
-                AnnuityCandidate? bought = null;
-                foreach (var candidate in finalists)
+                var (best, current, decision) = candidates.Count == 0
+                    ? (without, template, null)
+                    : BuyOnRetireOn(inputs, options, candidates, without, paths, progress, cancellationToken);
+                var bought = new List<AnnuityPurchaseDecision>();
+                foreach (var opportunity in AnnuityPurchase.ArrivalOpportunities(template, options))
                 {
-                    var with = Plan(inputs, AnnuityPurchase.Apply(template, options, candidate.Amount, candidate.Cola, candidate.Funding), paths, progress, cancellationToken);
-                    if (with.Optimum.Recommended.SpendAtMidpoint > best.Optimum.Recommended.SpendAtMidpoint)
-                        (best, bought) = (with, candidate);
+                    var stage = AnnuityPurchase.ArrivalCandidates(opportunity, options);
+                    if (current.Annuities.Count >= AnnuityPurchase.MaxAnnuities)
+                    {
+                        progress.Done(ArrivalSteps(stage, options));
+                        continue;
+                    }
+                    if (BuyWithArrival(inputs, options, opportunity, stage, current, best, paths, progress, cancellationToken) is not { } kept) continue;
+                    (best, current) = (kept.Plan, kept.Template);
+                    bought.Add(kept.Decision);
                 }
-
-                var decision = new AnnuityPurchaseDecision(
-                    bought?.Amount ?? 0,
-                    bought is null ? 0 : AnnuityPurchase.MonthlyPayment(options, bought.Amount, bought.Cola),
-                    options.MonthlyPer100k,
-                    options.RateAsOf,
-                    without.Optimum.Recommended.SpendAtMidpoint,
-                    best.Optimum.Recommended.SpendAtMidpoint,
-                    without.MoneyLeft,
-                    best.MoneyLeft,
-                    candidates.Count,
-                    bought is { Cola: true } ? Annuity.ColaIncrease : 0,
-                    bought is null ? null : AnnuityPurchase.Source(template, bought.Amount, bought.Funding),
-                    PurchaseDate: template.RetirementDate);
-                return new OptimizationResult(best.Optimum with { Purchase = decision }, BenefitByAge(inputs.SocialSecurity), inputs.Paths);
+                return new OptimizationResult(best.Optimum with { Purchase = decision, ArrivalPurchases = bought.Count == 0 ? [] : bought.ToArray() },
+                    BenefitByAge(inputs.SocialSecurity), inputs.Paths);
             }
             catch (AggregateException e) when (cancellationToken.IsCancellationRequested
                 && e.Flatten().InnerExceptions.All(inner => inner is OperationCanceledException))
@@ -114,11 +116,102 @@ namespace MonteCarloSimulation.Optimizer
             }
         }
 
+        // The Retire On stage: the best plan with or without a purchase from today's balances, its template, and the
+        // decision
+        private static (PlanResult Best, SimulationParameters Template, AnnuityPurchaseDecision Decision) BuyOnRetireOn(
+            OptimizationInputs inputs, AnnuityPurchaseOptions options, IReadOnlyList<AnnuityCandidate> candidates, PlanResult without,
+            double[][] paths, Progress progress, CancellationToken cancellationToken)
+        {
+            var template = inputs.Template;
+            var finalists = ScreenPurchases(inputs, candidates,
+                c => AnnuityPurchase.Apply(template, options, c.Amount, c.Cola, c.Funding), without,
+                ranked => ByKind(options)
+                    ? ranked.GroupBy(c => (c.Funding, c.Cola)).Select(kind => kind.First()).ToList()
+                    : ranked.Take(PurchaseFinalists).ToList(),
+                paths, cancellationToken);
+            progress.Done();
+
+            var best = without;
+            var bestTemplate = template;
+            AnnuityCandidate? bought = null;
+            foreach (var candidate in finalists)
+            {
+                var plan = AnnuityPurchase.Apply(template, options, candidate.Amount, candidate.Cola, candidate.Funding);
+                var with = Plan(inputs, plan, paths, progress, cancellationToken);
+                if (with.Optimum.Recommended.SpendAtMidpoint > best.Optimum.Recommended.SpendAtMidpoint)
+                    (best, bought, bestTemplate) = (with, candidate, plan);
+            }
+
+            var decision = new AnnuityPurchaseDecision(
+                bought?.Amount ?? 0,
+                bought is null ? 0 : AnnuityPurchase.MonthlyPayment(options, bought.Amount, bought.Cola),
+                options.MonthlyPer100k,
+                options.RateAsOf,
+                without.Optimum.Recommended.SpendAtMidpoint,
+                best.Optimum.Recommended.SpendAtMidpoint,
+                without.MoneyLeft,
+                best.MoneyLeft,
+                candidates.Count,
+                bought is { Cola: true } ? Annuity.ColaIncrease : 0,
+                bought is null ? null : AnnuityPurchase.Source(template, bought.Amount, bought.Funding),
+                PurchaseDate: template.RetirementDate);
+            return (best, bestTemplate, decision);
+        }
+
+        // A purchase kept with arriving money: the plan with it, its template and the decision
+        private sealed record ArrivalPurchase(PlanResult Plan, SimulationParameters Template, AnnuityPurchaseDecision Decision);
+
+        // One arrival's stage, on top of `current` (whose search is `basePlan`): the purchase that raises the midpoint spend
+        // most, or null when none does
+        private static ArrivalPurchase? BuyWithArrival(
+            OptimizationInputs inputs, AnnuityPurchaseOptions options, ArrivalOpportunity opportunity, IReadOnlyList<AnnuityCandidate> candidates,
+            SimulationParameters current, PlanResult basePlan, double[][] paths, Progress progress, CancellationToken cancellationToken)
+        {
+            if (candidates.Count == 0) return null;
+            var finalists = ScreenPurchases(inputs, candidates,
+                c => AnnuityPurchase.ApplyArrival(current, opportunity, c.Amount, c.Cola), basePlan,
+                ranked => ranked.GroupBy(c => c.Cola).Select(kind => kind.First()).ToList(),
+                paths, cancellationToken);
+            progress.Done();
+
+            ArrivalPurchase? kept = null;
+            double bestSpend = basePlan.Optimum.Recommended.SpendAtMidpoint;
+            foreach (var candidate in finalists)
+            {
+                var plan = AnnuityPurchase.ApplyArrival(current, opportunity, candidate.Amount, candidate.Cola);
+                var with = Plan(inputs, plan, paths, progress, cancellationToken);
+                double spend = with.Optimum.Recommended.SpendAtMidpoint;
+                if (spend <= bestSpend) continue;
+                bestSpend = spend;
+                kept = new ArrivalPurchase(with, plan, new AnnuityPurchaseDecision(
+                    candidate.Amount,
+                    AnnuityPurchase.MonthlyPayment(opportunity.MonthlyPer100k, candidate.Amount, candidate.Cola),
+                    opportunity.MonthlyPer100k,
+                    options.RateAsOf,
+                    basePlan.Optimum.Recommended.SpendAtMidpoint,
+                    spend,
+                    basePlan.MoneyLeft,
+                    with.MoneyLeft,
+                    candidates.Count,
+                    candidate.Cola ? Annuity.ColaIncrease : 0,
+                    new AnnuitySource(opportunity.Funding, 0, 0, 0, 0, 0, 0),
+                    opportunity.Date,
+                    opportunity.ArrivalIndex));
+            }
+            return kept;
+        }
+
         // Counts finished steps for the listener, from any thread
         private sealed class Progress(OptimizationListener? listener, int total)
         {
             private int _completed;
             public void Done() => listener?.StepDone?.Invoke(Interlocked.Increment(ref _completed), total);
+
+            // Several steps at once: a stage that didn't need to run
+            public void Done(int steps)
+            {
+                for (int i = 0; i < steps; i++) Done();
+            }
         }
 
         // One plan searched: its recommendation and the median money left at its recommended spend

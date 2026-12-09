@@ -143,6 +143,7 @@ app.MapPost("/api/optimal", async (
 
     // The Optimizer also weighs buying an annuity (OptimizerPurchases), unless the visitor unticked "Consider buying an annuity"
     var purchase = await OptimizerPurchases.ForAsync(access, request.ConsiderAnnuities, request.AgeAtRetirement,
+        OptimalRequest.ArrivalAges(request.Birthdate, request.RetirementDate, request.MoneyArrivals),
         request.AnnuitantIsFemale, spiaIndex, context.RequestAborted);
     return new OptimalStream(request.ToInputs(purchase), jsonOptions.Value.SerializerOptions, teaser: !access.Can(Features.OptimizerFull));
 });
@@ -171,7 +172,8 @@ app.MapPost("/api/run/optimize", async (
     // The runner asks for a man's rate (its gender choice is hidden), as its suggested SPIA rate does
     var purchase = request.HasAnnuity
         ? null
-        : await OptimizerPurchases.ForAsync(access, considerAnnuities: true, request.AgeAtRetirement, female: false, spiaIndex, context.RequestAborted);
+        : await OptimizerPurchases.ForAsync(access, considerAnnuities: true, request.AgeAtRetirement,
+            OptimalRequest.ArrivalAges(request.Birthdate, request.RetirementDate, request.MoneyArrivals), female: false, spiaIndex, context.RequestAborted);
     return new OptimalStream(request.ToOptimizerInputs(purchase), jsonOptions.Value.SerializerOptions, teaser: !access.Can(Features.OptimizerFull));
 });
 

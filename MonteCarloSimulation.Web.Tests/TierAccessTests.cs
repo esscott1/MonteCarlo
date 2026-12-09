@@ -890,6 +890,38 @@ namespace MonteCarloSimulation.Web.Tests
         }
 
         [Fact]
+        public async Task MoneyArriving_IsWeighedForAPurchase_OnlyWhileConsideringAnnuities_AtAProVisitorsChosenRate()
+        {
+            using var app = App();
+            var client = Client(app);
+            var request = FreeOptimalRequest();
+            request.Paths = 167;
+            request.MoneyArrivals = [new MoneyArrivalRequest { Amount = 600_000, Years = 8 }];
+            var json = app.Services.GetRequiredService<IOptions<JsonOptions>>().Value.SerializerOptions;
+
+            // Unticked: no purchase stage at all, the arrival's included
+            string plus = await UnlockAsync(client, "plus", PlusCode);
+            request.ConsiderAnnuities = false;
+            var plain = await EventsAsync(await PostAsync(app, "/api/optimal", request, plus));
+            Assert.Equal(SpendingOptimizer.ClaimingAges.Count, plain[0].GetProperty("totalSteps").GetInt32());
+            Assert.Equal(0, plain[^2].GetProperty("optimum").GetProperty("arrivalPurchases").GetArrayLength());
+
+            // A Pro visitor's woman's rate prices the arrival's purchase too, and the stream is the Optimizer's own result
+            string pro = await UnlockAsync(client, "pro", ProCode);
+            request.ConsiderAnnuities = true;
+            request.AnnuitySex = "female";
+            var events = await EventsAsync(await PostAsync(app, "/api/optimal", request, pro));
+            var options = await TestSpiaRates.PurchaseFor(app, request, female: true);
+            var inputs = request.ToInputs(options);
+            Assert.Equal(SpendingOptimizer.TotalSteps(inputs), events[0].GetProperty("totalSteps").GetInt32());
+            Assert.Equal(SpendingOptimizer.TotalSteps(request.ToInputs(options! with { ArrivalRates = null })) + 1 + 2 * 9,
+                events[0].GetProperty("totalSteps").GetInt32());
+            Assert.Equal(JsonSerializer.Serialize(SpendingOptimizer.Optimize(inputs).Optimum, json),
+                events[^2].GetProperty("optimum").GetRawText());
+            Assert.True(options!.ArrivalRates![0] < (await TestSpiaRates.PurchaseFor(app, request, female: false))!.ArrivalRates![0]);
+        }
+
+        [Fact]
         public async Task APlusVisitorsOptimizer_SaysWhatItDecidedAboutBuyingAnAnnuity()
         {
             using var app = App();

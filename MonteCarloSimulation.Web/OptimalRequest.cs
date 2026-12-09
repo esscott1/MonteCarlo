@@ -68,18 +68,33 @@ namespace MonteCarloSimulation.Web
         // The age on the Retire On date, when a suggested annuity would be bought (as the SPIA rate takes it)
         public double AgeAtRetirement => (RetirementDate.DayNumber - Birthdate.DayNumber) / 365.25;
 
-        // The annuity purchases to consider, at a woman's rate or a man's, level only or with the app's COLA too, and with
-        // Tax Deferred money only or with after-tax money (Brokerage, then Roth) too: none without figures, or when the
-        // index has no rate for that age
+        // The annuity purchases to consider, at a woman's rate or a man's, level only or with the app's COLA too, with Tax
+        // Deferred money only or with after-tax money (Brokerage, then Roth) too, on the Retire On date and with each
+        // money-arriving row: none without figures, or when the index has no rate for any of those ages
         public AnnuityPurchaseOptions? PurchaseOptions(SpiaFigures? figures, bool female, bool cola = false, bool afterTax = false) =>
-            PurchaseOptionsAt(figures, AgeAtRetirement, female, cola, afterTax);
+            PurchaseOptionsAt(figures, AgeAtRetirement, female, cola, afterTax, ArrivalAges(Birthdate, RetirementDate, MoneyArrivals));
 
-        // The same for any household, by its age on the Retire On date
-        public static AnnuityPurchaseOptions? PurchaseOptionsAt(SpiaFigures? figures, double ageAtRetirement, bool female, bool cola, bool afterTax)
+        // The household's age on the day each money-arriving row could buy an annuity: January 1 after it arrives
+        // (MoneyArrival.PurchaseDate), counted as the Retire On age is
+        public static IReadOnlyList<double> ArrivalAges(DateOnly birthdate, DateOnly retirementDate, IReadOnlyList<MoneyArrivalRequest>? arrivals) =>
+            arrivals is null
+                ? []
+                : arrivals.Select(arrival => (MoneyArrival.PurchaseDate(retirementDate, arrival.Years).DayNumber - birthdate.DayNumber) / 365.25).ToList();
+
+        // The same for any household, by its age on the Retire On date and, for a purchase with money arriving, its age on
+        // that purchase's date (`arrivalAges`, by row; none or null weighs no such purchase). Each is today's rate for that
+        // age: future rates are unknown. An age the index has no rate for (outside 55-80) weighs no purchase then.
+        public static AnnuityPurchaseOptions? PurchaseOptionsAt(
+            SpiaFigures? figures, double ageAtRetirement, bool female, bool cola, bool afterTax, IReadOnlyList<double>? arrivalAges = null)
         {
-            if (figures?.Model.MonthlyPer100k(ageAtRetirement, female ? AnnuitantSex.Female : AnnuitantSex.Male) is not { } rate)
-                return null;
-            return new AnnuityPurchaseOptions(rate.Monthly, figures.AsOf, ConsiderCola: cola, ConsiderAfterTax: afterTax);
+            if (figures is null) return null;
+            var sex = female ? AnnuitantSex.Female : AnnuitantSex.Male;
+            var rate = figures.Model.MonthlyPer100k(ageAtRetirement, sex);
+            IReadOnlyList<double?>? arrivalRates = arrivalAges is { Count: > 0 }
+                ? arrivalAges.Select(age => figures.Model.MonthlyPer100k(age, sex)?.Monthly).ToList()
+                : null;
+            if (rate is null && (arrivalRates is null || arrivalRates.All(r => r is null))) return null;
+            return new AnnuityPurchaseOptions(rate?.Monthly ?? 0, figures.AsOf, ConsiderCola: cola, ConsiderAfterTax: afterTax, ArrivalRates: arrivalRates);
         }
 
         public OptimizationInputs ToInputs(AnnuityPurchaseOptions? purchase = null)

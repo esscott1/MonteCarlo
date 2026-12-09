@@ -876,9 +876,15 @@ body.wide {
     gap: 0.5rem 0.75rem;
 }
 
-.arrival-row + .arrival-row {
+.arrival-row + .arrival-row,
+.arrival-purchase-note + .arrival-row {
     border-top: 1px dotted var(--border);
     padding-top: 0.6rem;
+}
+
+/* The Optimal page's note under a money-arriving row an annuity was bought with */
+.arrival-purchase-note {
+    margin: -0.35rem 0 0;
 }
 
 .link-button {

@@ -129,6 +129,8 @@ namespace MonteCarloSimulation.Web.Tests
             // An annuity bought with after-tax money comes out of Brokerage, then Roth: each says what it paid
             Assert.Contains(@"id=""brokerage-purchase-note"" hidden", Panel("panel-money"));
             Assert.Contains(@"id=""roth-purchase-note"" hidden", Panel("panel-money"));
+            // What it bought with money arriving later: a list on the Annuity tab, hidden until a result buys one
+            Assert.Matches(@"<div id=""bought-arrivals"" class=""span-all"" hidden>\s*<p class=""annuity-status"" data-i18n=""optimal.annuity.arrivalsHeading"">[^<]+</p>\s*<ul class=""bought-arrivals-list""></ul>", annuity);
 
             // The Optimizer finds the spend, so there's no withdrawal to enter; and there are no preset scenarios to pick
             Assert.DoesNotContain(@"name=""withdrawal""", html);

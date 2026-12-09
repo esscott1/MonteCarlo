@@ -86,7 +86,8 @@ namespace MonteCarloSimulation.Web.Tests
 
             // What it ran: the runner's own plan, its claim's curve through every age, a purchase weighed as for Plus
             var figures = await factory.Services.GetRequiredService<SpiaPayoutIndex>().CurrentAsync();
-            var purchase = OptimalRequest.PurchaseOptionsAt(figures, request.AgeAtRetirement, female: false, cola: true, afterTax: true);
+            var purchase = OptimalRequest.PurchaseOptionsAt(figures, request.AgeAtRetirement, female: false, cola: true, afterTax: true,
+                OptimalRequest.ArrivalAges(request.Birthdate, request.RetirementDate, request.MoneyArrivals));
             var inputs = request.ToOptimizerInputs(purchase);
             Assert.NotNull(inputs.Purchase);
             Assert.Equal(SpendingOptimizer.TotalSteps(inputs), events[0].GetProperty("totalSteps").GetInt32());

@@ -72,7 +72,7 @@ description: "Task list for #115: the Optimizer buys annuities with money that a
 
 ### Tests for User Story 1 ⚠️ write first, see them fail
 
-- [ ] T009 [P] [US1] In `MonteCarloSimulation.Optimizer.Tests/OptimizerTests.cs`, add `ArrivalOpportunities` tests. Each arrival:
+- [X] T009 [P] [US1] In `MonteCarloSimulation.Optimizer.Tests/OptimizerTests.cs`, add `ArrivalOpportunities` tests. Each arrival:
   - is dropped when its rate is missing, null or ≤ 0;
   - is dropped when its date is on or after `RetirementDate.AddYears(Years)`;
   - is dropped when less than one `Step` is available;
@@ -81,24 +81,24 @@ description: "Task list for #115: the Optimizer buys annuities with money that a
   - has funding by kind: `TaxDeferred` for a Tax Deferred arrival, else `AfterTax`.
 
   Also test `ArrivalCandidates`: steps up to `Available`, level then COLA only with `ConsiderCola`.
-- [ ] T010 [P] [US1] In `OptimizerTests.cs`, add an `ApplyArrival` test. It appends one `Annuity` with:
+- [X] T010 [P] [US1] In `OptimizerTests.cs`, add an `ApplyArrival` test. It appends one `Annuity` with:
   - `Purchase == new PlannedPurchase(date, PurchaseSource.MoneyArriving, amount, index)`;
   - `FirstPayment == date`;
   - `Basis`: 0 for Tax Deferred money, the amount for after-tax money;
   - the COLA's `AnnualIncrease` and its 90% first payment.
 
   `MoneyArrivals` is unchanged. An engine run through `MonteCarloEngine.Run(parameters, new Random(1))` (internal overload) deposits the arrival less the price in its year.
-- [ ] T011 [P] [US1] In `OptimizerTests.cs`, add these search tests:
+- [X] T011 [P] [US1] In `OptimizerTests.cs`, add these search tests:
   - **No `ArrivalRates`:** `Optimize` equals the result without them (same `Recommended`, `ClaimingAges` and `Purchase`; `ArrivalPurchases` empty).
   - **A large after-tax arrival at a generous rate:** a purchase is kept, with `SpendWith > SpendWithout`, `PurchaseDate`, `ArrivalIndex` 0, a zero-amount `Source` with `AfterTax` funding, and the final `Recommended` equal to a plain search of the applied template.
   - **A rate of 1:** nothing is kept and the result equals the no-rate result.
   - **A Tax Deferred arrival:** the decision's `Source.Funding` is `TaxDeferred`.
-- [ ] T012 [P] [US1] In `OptimizerTests.cs`, add a steps test. `TotalSteps` is 46 + 19 per arrival with candidates on the default kinds (COLA, after-tax), and today's count + 10 per arrival when the COLA isn't offered. The listener's last call is `(TotalSteps, TotalSteps)`, and its count never exceeds the total.
+- [X] T012 [P] [US1] In `OptimizerTests.cs`, add a steps test. `TotalSteps` is 46 + 19 per arrival with candidates on the default kinds (COLA, after-tax), and today's count + 10 per arrival when the COLA isn't offered. The listener's last call is `(TotalSteps, TotalSteps)`, and its count never exceeds the total.
 
 ### Implementation for User Story 1
 
-- [ ] T013 [US1] In `MonteCarloSimulation.Optimizer/AnnuityPurchase.cs`, implement `ArrivalOpportunities(template, options)`, `ArrivalCandidates(opportunity, options)` and `ApplyArrival(template, opportunity, amount, cola)` as `data-model.md` defines them. Use `ParametersCopy.Of` and append to `template.Annuities`, keeping the existing ones.
-- [ ] T014 [US1] In `MonteCarloSimulation.Optimizer/SpendingOptimizer.cs`:
+- [X] T013 [US1] In `MonteCarloSimulation.Optimizer/AnnuityPurchase.cs`, implement `ArrivalOpportunities(template, options)`, `ArrivalCandidates(opportunity, options)` and `ApplyArrival(template, opportunity, amount, cola)` as `data-model.md` defines them. Use `ParametersCopy.Of` and append to `template.Annuities`, keeping the existing ones.
+- [X] T014 [US1] In `MonteCarloSimulation.Optimizer/SpendingOptimizer.cs`:
   - **Restructure `Optimize`.** The plan without a purchase comes first. The Retire On stage runs when it has candidates (unchanged). Then each opportunity, in order, on top of the best plan so far.
   - **Each arrival stage** screens with the generalized `ScreenPurchases` (finalists: the best of each `Cola` value), searches each finalist with `Plan`, and keeps one only if its `SpendAtMidpoint` is strictly higher. It records an `AnnuityPurchaseDecision` with:
     - the rate, `RateAsOf` and `AmountsConsidered` (the stage's candidates);
@@ -109,33 +109,33 @@ description: "Task list for #115: the Optimizer buys annuities with money that a
   - **Skipping a stage.** Skip it while `current.Annuities.Count >= AnnuityPurchase.MaxAnnuities`, reporting its steps done at once.
   - **`TotalSteps`** adds `1 + 9 × (ConsiderCola ? 2 : 1)` per opportunity with candidates.
   - **Comments.** Update the class and method comments.
-- [ ] T015 [US1] In `MonteCarloSimulation.Web/OptimalRequest.cs`, extend `PurchaseOptionsAt` with `DateOnly birthdate, DateOnly retirementDate, IReadOnlyList<MoneyArrivalRequest>? arrivals`. For each arrival:
+- [X] T015 [US1] In `MonteCarloSimulation.Web/OptimalRequest.cs`, extend `PurchaseOptionsAt` with `DateOnly birthdate, DateOnly retirementDate, IReadOnlyList<MoneyArrivalRequest>? arrivals`. For each arrival:
   - the date is `AnnuityRequest.ArrivalPurchaseDate(retirementDate, arrival.Years)`;
   - the age is `(date.DayNumber - birthdate.DayNumber) / 365.25`;
   - `ArrivalRates[i] = figures.Model.MonthlyPer100k(age, sex)?.Monthly`, null outside 55-80.
 
   With no arrivals, `ArrivalRates` stays null. Keep the `PurchaseOptions` instance method calling it with the request's own fields.
-- [ ] T016 [US1] Make the Web pass the arrivals:
+- [X] T016 [US1] Make the Web pass the arrivals:
   - In `MonteCarloSimulation.Web/OptimizerPurchases.cs`, add the birthdate, retirement date and arrivals to `ForAsync`, and pass arrivals on only when `access.Can(Features.Annuity)` (FR-013: the Free teaser gets none). Update its comment.
   - Update both callers in `MonteCarloSimulation.Web/Program.cs` (`/api/optimal`, `/api/run/optimize`) to pass the request's `Birthdate`, `RetirementDate` and `MoneyArrivals`.
-- [ ] T017 [US1] In `MonteCarloSimulation.Web.Tests/OptimalEndpointTests.cs`, add tests as Plus with `TestSpiaRates.Use`:
+- [X] T017 [US1] In `MonteCarloSimulation.Web.Tests/OptimalEndpointTests.cs`, add tests as Plus with `TestSpiaRates.Use`:
   - **The default arrival:** `start.totalSteps` equals `SpendingOptimizer.TotalSteps` of the inputs with the arrival rates, and the `result` matches `SpendingOptimizer.Optimize` byte for byte.
   - **An arrival dated when the household is over 80:** it gets a null rate, so no stage runs.
   - **Free:** the teaser equals the one without arrival rates.
   - **"Consider buying an annuity" unticked** (`considerAnnuities: false`): no purchase stage at all, so `totalSteps` is 9.
   - **A Pro visitor asking for a woman's rate:** each arrival's rate is the model's female rate at the age on its date.
-- [ ] T018 [P] [US1] In `MonteCarloSimulation.Web/wwwroot/optimal.html`, add an `<ul id="bought-arrivals" class="span-all" hidden>` to the Annuity tab, under the bought fields, with a heading line (`data-i18n="optimal.annuity.arrivalsHeading"`: "Bought with money arriving").
-- [ ] T019 [US1] In `MonteCarloSimulation.Web/wwwroot/optimal.js`:
+- [X] T018 [P] [US1] In `MonteCarloSimulation.Web/wwwroot/optimal.html`, add an `<ul id="bought-arrivals" class="span-all" hidden>` to the Annuity tab, under the bought fields, with a heading line (`data-i18n="optimal.annuity.arrivalsHeading"`: "Bought with money arriving").
+- [X] T019 [US1] In `MonteCarloSimulation.Web/wwwroot/optimal.js`:
   - **Card.** `purchaseLine` keeps the Retire On line, and a new `arrivalPurchaseLine(decision)` adds one line per `optimum.arrivalPurchases`. It uses `optimal.purchase.arrival` (after-tax) or `optimal.purchase.arrivalTaxDeferred`, with `{amount}`, `{date}` (formatted), `{n}` (`arrivalIndex + 1`), `{payment}`, `{asOf}`, `{without}` and `{with}`, plus `optimal.purchase.cola` when `annualIncrease > 0`. Each line ends with `optimal.purchase.futureRate` (FR-016): "This uses today's rate for your age then. Buying years from now may get a higher or lower rate."
   - **Annuity tab.** `renderPurchaseNotes` fills `#bought-arrivals` with the same facts, one `<li>` each, and hides it when there are none.
-- [ ] T020 [US1] In `MonteCarloSimulation.Web/wwwroot/optimal.js`, show what each arrival purchase took:
+- [X] T020 [US1] In `MonteCarloSimulation.Web/wwwroot/optimal.js`, show what each arrival purchase took:
   - `bought` keeps the result's `arrivalPurchases`, and `arrivalTaken(i)` sums them by `arrivalIndex`.
   - `applyPurchase` lowers each arrival row's amount field (`arrivalAmount{i}`) by `arrivalTaken(i)`, and puts a note under that row: `optimal.arrivalPurchaseNote`, "{amount} of this buys an annuity on {date}; Find optimal adds it back".
   - `readRequest` adds `arrivalTaken(i)` back to `moneyArrivals[i].amount`.
   - An `arrivals:change` event that changes the row count clears the arrival add-backs and notes.
   - A result without arrival purchases restores the full amounts.
-- [ ] T021 [P] [US1] Add the new keys to `MonteCarloSimulation.Web/wwwroot/i18n/en.json` and `es.json`, with Spanish text: `optimal.purchase.arrival`, `optimal.purchase.arrivalTaxDeferred`, `optimal.purchase.futureRate`, `optimal.annuity.arrivalsHeading`, `optimal.annuity.arrivalItem` (if used) and `optimal.arrivalPurchaseNote`. Run `node tools/i18n/review-sheet.mjs`.
-- [ ] T022 [US1] In `MonteCarloSimulation.Web.Tests/PagesTests.cs`, pin that `optimal.html` has `#bought-arrivals` on the Annuity tab, and run the i18n tests (`node --test tools/i18n/i18n.test.mjs`).
+- [X] T021 [P] [US1] Add the new keys to `MonteCarloSimulation.Web/wwwroot/i18n/en.json` and `es.json`, with Spanish text: `optimal.purchase.arrival`, `optimal.purchase.arrivalTaxDeferred`, `optimal.purchase.futureRate`, `optimal.annuity.arrivalsHeading`, `optimal.annuity.arrivalItem` (if used) and `optimal.arrivalPurchaseNote`. Run `node tools/i18n/review-sheet.mjs`.
+- [X] T022 [US1] In `MonteCarloSimulation.Web.Tests/PagesTests.cs`, pin that `optimal.html` has `#bought-arrivals` on the Annuity tab, and run the i18n tests (`node --test tools/i18n/i18n.test.mjs`).
 
 **Checkpoint**: US1 works on the Optimal page on its own.
 

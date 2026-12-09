@@ -188,8 +188,9 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.NotNull(inputs.Purchase);
             Assert.Equal(paths ?? SpendingOptimizer.DefaultPaths, inputs.Paths);
             int total = SpendingOptimizer.TotalSteps(inputs);
-            // Without a purchase, the screen, then a finalist of each kind: level or COLA, Tax Deferred or after-tax money
-            Assert.Equal(9 + 1 + 4 * 9, total);
+            // Without a purchase, the screen, then a finalist of each kind: level or COLA, Tax Deferred or after-tax money;
+            // then the money arriving in year 10: its screen and a level and a COLA finalist
+            Assert.Equal(9 + 1 + 4 * 9 + 1 + 2 * 9, total);
             var start = events[0];
             Assert.Equal(inputs.Paths, start.GetProperty("paths").GetInt32());
             Assert.Equal(total, start.GetProperty("totalSteps").GetInt32());
@@ -207,6 +208,36 @@ namespace MonteCarloSimulation.Web.Tests
 
             // Enums travel as names, which optimal.js looks up
             Assert.Equal(JsonValueKind.String, streamed.GetProperty("recommended").GetProperty("withdrawalStrategy").ValueKind);
+            // The purchases with money arriving, and every purchase together, are lists (empty when none helped)
+            Assert.Equal(JsonValueKind.Array, streamed.GetProperty("arrivalPurchases").ValueKind);
+            Assert.Equal(JsonValueKind.Array, streamed.GetProperty("purchases").ValueKind);
+        }
+
+        [Fact]
+        public async Task EachArrival_IsPricedAtTodaysRate_ForTheAgeOnItsPurchaseDate()
+        {
+            var figures = await factory.Services.GetRequiredService<SpiaPayoutIndex>().CurrentAsync();
+            var request = DefaultRequest(); // born 1969-07-07, retiring 2027-01-01
+            request.MoneyArrivals =
+            [
+                new MoneyArrivalRequest { Amount = 1_000_000, Years = 10 },                      // buys 2038-01-01, at 68.5
+                new MoneyArrivalRequest { Amount = 500_000, Years = 25, Kind = "taxDeferred" }   // buys 2053-01-01, at 83.5
+            ];
+
+            var options = request.PurchaseOptions(figures, female: false, cola: true, afterTax: true)!;
+
+            double age = (new DateOnly(2038, 1, 1).DayNumber - new DateOnly(1969, 7, 7).DayNumber) / 365.25;
+            Assert.Equal(OptimalRequest.ArrivalAges(request.Birthdate, request.RetirementDate, request.MoneyArrivals)[0], age, 12);
+            Assert.Equal(figures!.Model.MonthlyPer100k(age, AnnuitantSex.Male)!.Value.Monthly, options.ArrivalRates![0]);
+            Assert.Null(options.ArrivalRates[1]); // past 80: the index has no rate, so no purchase then
+            Assert.Equal(figures.Model.MonthlyPer100k(request.AgeAtRetirement, AnnuitantSex.Male)!.Value.Monthly, options.MonthlyPer100k);
+            // A woman's rate for every purchase when asked
+            var female = request.PurchaseOptions(figures, female: true, cola: true, afterTax: true)!;
+            Assert.Equal(figures.Model.MonthlyPer100k(age, AnnuitantSex.Female)!.Value.Monthly, female.ArrivalRates![0]);
+            Assert.True(female.ArrivalRates[0] < options.ArrivalRates[0]);
+            // No money arriving: no arrival rates, exactly as before
+            request.MoneyArrivals = [];
+            Assert.Null(request.PurchaseOptions(figures, female: false)!.ArrivalRates);
         }
 
         [Fact]

@@ -243,6 +243,11 @@
                         <!-- Ticked when the Optimizer bought an annuity with the app's COLA (it weighs each size with and without one) -->
                         <label class="checkbox-label"><input type="checkbox" name="boughtCola" disabled> <span data-i18n="runner.annuity.cola">Yearly increase (COLA)</span> <small class="cola-rate" data-i18n="runner.annuity.colaRateNote">2% a year</small> <span class="paid-badge" data-feature="annuity-cola" hidden></span></label>
                     </fieldset>
+                    <!-- What the Optimizer bought with money arriving later: one line per purchase (optimal.js) -->
+                    <div id="bought-arrivals" class="span-all" hidden>
+                        <p class="annuity-status" data-i18n="optimal.annuity.arrivalsHeading">Bought with money arriving</p>
+                        <ul class="bought-arrivals-list"></ul>
+                    </div>
                     <fieldset class="subgroup">
                         <legend><span data-i18n="runner.annuity.gender">Gender</span> <span class="paid-badge" data-feature="annuity-gender" hidden></span></legend>
                         <label class="checkbox-label"><input type="radio" name="annuitySex" value="male" checked data-requires="annuity-gender"> <span data-i18n="runner.annuity.male">Male</span></label>
