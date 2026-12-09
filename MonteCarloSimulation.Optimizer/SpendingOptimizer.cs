@@ -75,7 +75,12 @@ namespace MonteCarloSimulation.Optimizer
                 if (options is null || candidates.Count == 0)
                     return new OptimizationResult(without.Optimum, BenefitByAge(inputs.SocialSecurity), inputs.Paths);
 
-                var finalists = ScreenPurchases(inputs, options, candidates, without, paths, cancellationToken);
+                var finalists = ScreenPurchases(inputs, candidates,
+                    c => AnnuityPurchase.Apply(template, options, c.Amount, c.Cola, c.Funding), without,
+                    ranked => ByKind(options)
+                        ? ranked.GroupBy(c => (c.Funding, c.Cola)).Select(kind => kind.First()).ToList()
+                        : ranked.Take(PurchaseFinalists).ToList(),
+                    paths, cancellationToken);
                 progress.Done();
 
                 var best = without;
@@ -98,7 +103,8 @@ namespace MonteCarloSimulation.Optimizer
                     best.MoneyLeft,
                     candidates.Count,
                     bought is { Cola: true } ? Annuity.ColaIncrease : 0,
-                    bought is null ? null : AnnuityPurchase.Source(template, bought.Amount, bought.Funding));
+                    bought is null ? null : AnnuityPurchase.Source(template, bought.Amount, bought.Funding),
+                    PurchaseDate: template.RetirementDate);
                 return new OptimizationResult(best.Optimum with { Purchase = decision }, BenefitByAge(inputs.SocialSecurity), inputs.Paths);
             }
             catch (AggregateException e) when (cancellationToken.IsCancellationRequested
@@ -146,16 +152,17 @@ namespace MonteCarloSimulation.Optimizer
             return OptimumFor(inputs, template, byAge, paths);
         }
 
-        // The purchases worth a full search: each one at each claiming age (that age's order and conversion target in the
-        // plan without a purchase), every path run at that plan's recommended spend. Ranked by the most paths surviving at
-        // any one age, then the after-tax money left there; the top PurchaseFinalists, or with COLAs or after-tax money
-        // weighed the best of each kind, in rank order.
+        // The purchases worth a full search: each one (`apply` gives the plan with it) at each claiming age (that age's
+        // order and conversion target in the plan without it, `basePlan`), every path run at that plan's recommended spend.
+        // Ranked by the most paths surviving at any one age, then the after-tax money left there; `pick` takes the
+        // finalists from that ranking, in rank order.
         private static IReadOnlyList<AnnuityCandidate> ScreenPurchases(
-            OptimizationInputs inputs, AnnuityPurchaseOptions options, IReadOnlyList<AnnuityCandidate> candidates, PlanResult without,
+            OptimizationInputs inputs, IReadOnlyList<AnnuityCandidate> candidates, Func<AnnuityCandidate, SimulationParameters> apply,
+            PlanResult basePlan, Func<IReadOnlyList<AnnuityCandidate>, IReadOnlyList<AnnuityCandidate>> pick,
             double[][] paths, CancellationToken cancellationToken)
         {
-            double probe = without.Optimum.Recommended.SpendAtMidpoint;
-            var ages = without.Optimum.ClaimingAges;
+            double probe = basePlan.Optimum.Recommended.SpendAtMidpoint;
+            var ages = basePlan.Optimum.ClaimingAges;
             var scores = new (int Survivors, double AfterTaxLeft)[candidates.Count, ages.Count];
 
             Parallel.For(0, candidates.Count * ages.Count,
@@ -164,7 +171,7 @@ namespace MonteCarloSimulation.Optimizer
                 {
                     int a = k / ages.Count, i = k % ages.Count;
                     var age = ages[i];
-                    var simulator = new PathSimulator(AnnuityPurchase.Apply(inputs.Template, options, candidates[a].Amount, candidates[a].Cola, candidates[a].Funding),
+                    var simulator = new PathSimulator(apply(candidates[a]),
                         age.StartDate, age.MonthlyBenefit, age.WithdrawalStrategy, age.RothConversionTarget, paths);
                     int survivors = 0;
                     double left = 0;
@@ -185,9 +192,7 @@ namespace MonteCarloSimulation.Optimizer
                 .OrderByDescending(x => x.Best.Survivors).ThenByDescending(x => x.Best.AfterTaxLeft)
                 .Select(x => x.Candidate)
                 .ToList();
-            return ByKind(options)
-                ? ranked.GroupBy(c => (c.Funding, c.Cola)).Select(kind => kind.First()).ToList()
-                : ranked.Take(PurchaseFinalists).ToList();
+            return pick(ranked);
         }
 
         // The recommendation from the claiming ages: the highest midpoint spend (ties go to the earlier age),

@@ -29,12 +29,12 @@ description: "Task list for #115: the Optimizer buys annuities with money that a
 
 **Purpose**: capture today's results and timing before any code changes (SC-001, SC-002).
 
-- [ ] T001 Write a throwaway test that isn't committed. It runs `SpendingOptimizer.Optimize` on the Optimal page's default `OptimalRequest` as Plus, priced with `TestSpiaRates`' seed figures through `OptimalRequest.PurchaseOptions(..., cola: true, afterTax: true)`, in two cases:
+- [X] T001 Write a throwaway test that isn't committed. It runs `SpendingOptimizer.Optimize` on the Optimal page's default `OptimalRequest` as Plus, priced with `TestSpiaRates`' seed figures through `OptimalRequest.PurchaseOptions(..., cola: true, afterTax: true)`, in two cases:
   - with `moneyArrivals: []`;
   - with the default $1,000,000 after-tax arrival in year 10.
 
   Do the same for the runner's default `RunRequest.ToOptimizerInputs` with the arrival amount 0. Save each `SpendOptimum` as JSON (the Web's serializer options) to the session scratchpad as `baseline-optimal-*.json`.
-- [ ] T002 [P] Time the Optimal page's default request (Release, 3 runs, 46 steps today) and record the durations in the scratchpad as `baseline-timing.txt`.
+- [X] T002 [P] Time the Optimal page's default request (Release, 3 runs, 46 steps today) and record the durations in the scratchpad as `baseline-timing.txt`.
 
 ---
 
@@ -44,21 +44,21 @@ description: "Task list for #115: the Optimizer buys annuities with money that a
 
 **⚠️ CRITICAL**: no story work starts until T008 passes.
 
-- [ ] T003 [P] Add `public DateOnly PurchaseDate(DateOnly retirementDate) => new(retirementDate.Year + Year + 1, 1, 1);` to `MonteCarloSimulation.Core/MoneyArrival.cs`, with a comment: January 1 after the model year, when arriving money can first buy an annuity. Add a test to `MonteCarloSimulation.Core.Tests/ComponentTests.cs` (or the existing money-arrival test file), checking that a 2027-06-15 retirement with year 10 gives 2038-01-01 and year 0 gives 2028-01-01.
-- [ ] T004 Make `AnnuityRequest.ArrivalPurchaseDate(retirementDate, years)` in `MonteCarloSimulation.Web/AnnuityRequest.cs` return `new MoneyArrival(0, years, MoneyKind.AfterTax).PurchaseDate(retirementDate)`, or call a static overload added in T003. It must give the same date as today.
-- [ ] T005 [P] Extend the types in `MonteCarloSimulation.Optimizer/OptimizationModels.cs`, with comments:
+- [X] T003 [P] Add `public DateOnly PurchaseDate(DateOnly retirementDate) => new(retirementDate.Year + Year + 1, 1, 1);` to `MonteCarloSimulation.Core/MoneyArrival.cs`, with a comment: January 1 after the model year, when arriving money can first buy an annuity. Add a test to `MonteCarloSimulation.Core.Tests/ComponentTests.cs` (or the existing money-arrival test file), checking that a 2027-06-15 retirement with year 10 gives 2038-01-01 and year 0 gives 2028-01-01.
+- [X] T004 Make `AnnuityRequest.ArrivalPurchaseDate(retirementDate, years)` in `MonteCarloSimulation.Web/AnnuityRequest.cs` return `new MoneyArrival(0, years, MoneyKind.AfterTax).PurchaseDate(retirementDate)`, or call a static overload added in T003. It must give the same date as today.
+- [X] T005 [P] Extend the types in `MonteCarloSimulation.Optimizer/OptimizationModels.cs`, with comments:
   - `AnnuityPurchaseOptions` gets `IReadOnlyList<double?>? ArrivalRates = null`, as the last positional parameter. "Indexed like `Template.MoneyArrivals`. A null list, a missing index, a null entry or a value ≤ 0 means no purchase from that arrival."
   - New record `ArrivalOpportunity(int ArrivalIndex, DateOnly Date, double MonthlyPer100k, double Available, AnnuityFunding Funding)`.
   - `AnnuityPurchaseDecision` gets `DateOnly? PurchaseDate = null` and `int? ArrivalIndex = null`.
   - `SpendOptimum` gets `IReadOnlyList<AnnuityPurchaseDecision>? ArrivalPurchases = null`, exposed as never null (an empty list), and a derived get-only `Purchases`: `Purchase` when its `Amount > 0`, then `ArrivalPurchases`.
   - Update the comments of `OptimizationInputs.Purchase` and `OptimizationListener`, which describe the steps.
-- [ ] T006 [P] In `MonteCarloSimulation.Optimizer/AnnuityPurchase.cs`:
+- [X] T006 [P] In `MonteCarloSimulation.Optimizer/AnnuityPurchase.cs`:
   - add `public const int MaxAnnuities = 3;`;
   - add `public static double MonthlyPayment(double monthlyPer100k, double amount, bool cola)`, the same rounding as today. The existing `MonthlyPayment(options, amount, cola)` calls it.
-- [ ] T007 In `MonteCarloSimulation.Optimizer/SpendingOptimizer.cs`, generalize `ScreenPurchases` to take the base template, the candidate list, a `Func<AnnuityCandidate, SimulationParameters>` that applies a candidate, and a finalist rule (the existing level/COLA/funding kinds rule).
+- [X] T007 In `MonteCarloSimulation.Optimizer/SpendingOptimizer.cs`, generalize `ScreenPurchases` to take the base template, the candidate list, a `Func<AnnuityCandidate, SimulationParameters>` that applies a candidate, and a finalist rule (the existing level/COLA/funding kinds rule).
   - Today's Retire On call passes `c => AnnuityPurchase.Apply(template, options, c.Amount, c.Cola, c.Funding)` and today's rule, so the result is unchanged.
   - In the Retire On decision, set `PurchaseDate = template.RetirementDate` (`ArrivalIndex` stays null).
-- [ ] T008 Run `dotnet test MonteCarlo.sln -c Release`. Rerun T001's no-arrival cases, and compare each with its baseline: identical apart from the new `purchaseDate`, `arrivalIndex`, `arrivalPurchases` (`[]`) and `purchases` fields.
+- [X] T008 Run `dotnet test MonteCarlo.sln -c Release`. Rerun T001's no-arrival cases, and compare each with its baseline: identical apart from the new `purchaseDate`, `arrivalIndex`, `arrivalPurchases` (`[]`) and `purchases` fields.
 
 **Checkpoint**: the types are in place and nothing has changed.
 

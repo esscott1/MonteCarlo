@@ -23,6 +23,12 @@ namespace MonteCarloSimulation.Core
             return end.Year - retirementDate.Year - (end.Month == 1 && end.Day == 1 ? 1 : 0);
         }
 
+        // The day this money can first buy an annuity: January 1 after its model year, since it arrives at that year's end
+        // (a PlannedPurchase paid with it is dated then)
+        public DateOnly PurchaseDate(DateOnly retirementDate) => PurchaseDate(retirementDate, Year);
+
+        public static DateOnly PurchaseDate(DateOnly retirementDate, int year) => new(retirementDate.Year + year + 1, 1, 1);
+
         // Every arrival's amount (negatives as 0), in list order: the searches' upper bound on what a plan can spend
         public static double Total(IReadOnlyList<MoneyArrival> arrivals)
         {

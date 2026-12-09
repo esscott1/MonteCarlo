@@ -42,6 +42,18 @@ namespace MonteCarloSimulation.Core.Tests
         }
 
         [Fact]
+        public void PurchaseDate_IsJanuaryFirstAfterTheArrivalsModelYear()
+        {
+            var retirement = new DateOnly(2027, 6, 15);
+
+            Assert.Equal(new DateOnly(2038, 1, 1), new MoneyArrival(1_000_000, 10).PurchaseDate(retirement));
+            Assert.Equal(new DateOnly(2028, 1, 1), new MoneyArrival(1_000_000, 0, MoneyKind.TaxDeferred).PurchaseDate(retirement));
+            // The model year's first day is the timeline's own: the day after that year ends
+            var parameters = Flat(new DateOnly(1965, 1, 1), retirement, 0);
+            Assert.Equal(RetirementTimeline.Build(parameters)[10].End, new MoneyArrival(1, 10).PurchaseDate(retirement));
+        }
+
+        [Fact]
         public void ATaxDeferredArrival_LandsInTaxDeferred_AtItsYearsEnd_WithNoBasis()
         {
             var birthdate = new DateOnly(1962, 1, 1);

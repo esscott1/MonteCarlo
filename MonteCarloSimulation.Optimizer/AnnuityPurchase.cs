@@ -19,6 +19,9 @@ namespace MonteCarloSimulation.Optimizer
     {
         public const double DefaultStep = 100_000;
 
+        // The most annuities a plan holds, owned, planned and bought together: the Scenario runner's limit
+        public const int MaxAnnuities = 3;
+
         // The Tax Deferred sizes to try: every Step up to the whole Tax Deferred balance; none when the template already
         // has an annuity, the rate isn't positive or the step is
         public static IReadOnlyList<double> Amounts(SimulationParameters template, AnnuityPurchaseOptions options) =>
@@ -58,7 +61,11 @@ namespace MonteCarloSimulation.Optimizer
 
         // The first payment, to the cent
         public static double MonthlyPayment(AnnuityPurchaseOptions options, double amount, bool cola = false) =>
-            Math.Round(options.MonthlyPer100k * (cola ? Annuity.ColaFirstYearFactor : 1) * amount / 100_000, 2);
+            MonthlyPayment(options.MonthlyPer100k, amount, cola);
+
+        // The first payment at a rate per $100,000, to the cent
+        public static double MonthlyPayment(double monthlyPer100k, double amount, bool cola) =>
+            Math.Round(monthlyPer100k * (cola ? Annuity.ColaFirstYearFactor : 1) * amount / 100_000, 2);
 
         // What a purchase of `amount` takes from each account (see the class comment)
         public static AnnuitySource Source(SimulationParameters template, double amount, AnnuityFunding funding)
