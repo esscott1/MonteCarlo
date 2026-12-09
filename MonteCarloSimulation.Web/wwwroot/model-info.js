@@ -222,11 +222,12 @@ function funding(s) {
 function contributions(s) {
     const c = s.contributions;
     const threshold = share(c.lossThreshold, 1);
+    // The share lowered is what the bar judges: highlighted when it passes
     return `
         <p class="info-lede">${t('info.contributions.lede', { households: c.scenariosCompared.toLocaleString('en-US') })}</p>
         <div class="stat-grid">
-            <div class="stat-tile key"><b>${pct(c.meanSpendDiff, 2)}</b><span>${t('info.contributions.mean', { from: pct(c.meanCi[0], 2), to: pct(c.meanCi[1], 2) })}</span></div>
-            <div class="stat-tile"><b>${share(c.shareLowered, 1)}</b><span>${t('info.contributions.lowered', { threshold })}</span></div>
+            <div class="stat-tile"><b>${pct(c.meanSpendDiff, 2)}</b><span>${t('info.contributions.mean', { from: pct(c.meanCi[0], 2), to: pct(c.meanCi[1], 2) })}</span></div>
+            <div class="stat-tile${c.passesBar ? ' key' : ''}"><b>${share(c.shareLowered, 1)}</b><span>${t('info.contributions.lowered', { threshold })}</span></div>
             <div class="stat-tile"><b>${share(c.shareRaised, 1)}</b><span>${t('info.contributions.raised', { threshold })}</span></div>
         </div>
         <p>${t('info.contributions.bar', { limit: share(c.lossShareLimit), threshold })}</p>

@@ -1919,6 +1919,11 @@ input[type="checkbox"].locked[data-locked-tier="pro"] {
     gap: 0.8rem;
 }
 
+/* Text after a row of tiles keeps its distance */
+.stat-grid + p {
+    margin-top: 1rem;
+}
+
 .stat-tile {
     border: 1px solid var(--border);
     background: var(--surface);

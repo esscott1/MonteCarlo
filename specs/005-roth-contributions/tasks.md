@@ -170,6 +170,8 @@ description: "Task list for #120: Roth IRA contributions from a job's pay in wor
 
 ## Phase 6: Conditional - per-household choice (only if T030's bar fails)
 
+**Not needed (2026-12-08)**: T030's bar passed (1.1% of households lowered by more than 0.5%, against 5%), so T033 and T034 were skipped.
+
 **Purpose**: FR-006's fallback. ⚠️ **Stop first**: report the lab's numbers to the owner and wait for their go-ahead. Building it changes the app's speed and its search (research R7).
 
 - [ ] T033 Report to the owner: the comparison, the households lowered, and what the fallback would cost (twice the candidates for households with a job, in `AutomaticStrategy` and `SpendingOptimizer.BestCandidate`, with a timing estimate). Wait.
@@ -182,17 +184,17 @@ description: "Task list for #120: Roth IRA contributions from a job's pay in wor
 
 ## Phase 7: Polish & cross-cutting
 
-- [ ] T035 [P] Update `CLAUDE.md`:
+- [X] T035 [P] Update `CLAUDE.md`:
   - the simulation model: a Roth contributions bullet (the rule, the limits, the surplus then Brokerage, the MAGI used, skipped in failing years, the switch);
   - the year step order;
   - the lab's `contributions` set and its publish;
   - Model Info's new section;
   - `RunYearDetail`'s new fields;
   - the year table's net.
-- [ ] T036 [P] Add a sentence to `README.md`'s Employment paragraph: working years contribute to a Roth IRA, up to the yearly limit.
-- [ ] T037 Run `node tools/i18n/review-sheet.mjs`, `dotnet test MonteCarlo.sln -c Release`, and, from Git Bash, `node --test .github/scripts/*.test.mjs tools/*/*.test.mjs`. Everything passes.
-- [ ] T038 Do the [quickstart.md](quickstart.md) browser check with headless Chrome: the runner as Plus and Free, a job with and without a surplus, married, Spanish, Model Info. Fix what it finds.
-- [ ] T039 Mark the tasks done, commit by phase (`#120 <what changed>`, staging by path, never `Baseline120.cs`), and push.
+- [X] T036 [P] Add a sentence to `README.md`'s Employment paragraph: working years contribute to a Roth IRA, up to the yearly limit.
+- [X] T037 Run `node tools/i18n/review-sheet.mjs`, `dotnet test MonteCarlo.sln -c Release`, and, from Git Bash, `node --test .github/scripts/*.test.mjs tools/*/*.test.mjs`. Everything passes.
+- [X] T038 Do the [quickstart.md](quickstart.md) browser check with headless Chrome: the runner as Plus and Free, a job with and without a surplus, married, Spanish, Model Info. Fix what it finds.
+- [X] T039 Mark the tasks done, commit by phase (`#120 <what changed>`, staging by path, never `Baseline120.cs`), and push.
 
 ---
 
