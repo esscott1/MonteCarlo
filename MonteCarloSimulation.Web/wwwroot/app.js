@@ -1616,9 +1616,10 @@ function renderHandoffNote() {
 }
 
 // Optimize (beside the Monthly Withdrawal): the Optimizer on these inputs (POST /api/run/optimize: 167 simulated markets,
-// every claiming age through the entered Social Security claim, and an annuity purchase unless one is owned). Its answer
-// goes into the form - the 82.5% spend, the best Social Security start and its amount, and any annuity bought, with the
-// balances it was paid from lowered - and then runs, with a note. Free gets the teaser: the low end of its $500 range,
+// every claiming age through the entered Social Security claim, and annuity purchases while the plan holds fewer than
+// three annuities). Its answer goes into the form - the 82.5% spend, the best Social Security start and its amount, and
+// each annuity bought, added after the rows already there: one bought at retirement with the balances it was paid from
+// lowered, one bought with money arriving as a planned purchase paid with that row - and then runs, with a note. Free gets the teaser: the low end of its $500 range,
 // and a note that the rest is Plus. Run and Optimize wait while it works; its progress shows beside Run (`optimizing`).
 
 function setOptimizing(state) {

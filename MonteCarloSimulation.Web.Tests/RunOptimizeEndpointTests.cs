@@ -92,7 +92,7 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.NotNull(inputs.Purchase);
             Assert.Equal(SpendingOptimizer.TotalSteps(inputs), events[0].GetProperty("totalSteps").GetInt32());
             // The runner's money arriving ($1,000,000 after-tax in year 10) is weighed for a purchase too: its own stage
-            Assert.Equal(1, AnnuityPurchase.ArrivalOpportunities(inputs.Template, inputs.Purchase!).Count);
+            Assert.Single(AnnuityPurchase.ArrivalOpportunities(inputs.Template, inputs.Purchase!));
             Assert.Equal(SpendingOptimizer.TotalSteps(request.ToOptimizerInputs(purchase! with { ArrivalRates = null })) + 1 + 2 * 9,
                 events[0].GetProperty("totalSteps").GetInt32());
             Assert.Equal(2_750, inputs.SocialSecurity.MonthlyBenefitAtAge(62), 6); // the runner's own claim, at 62
@@ -101,9 +101,39 @@ namespace MonteCarloSimulation.Web.Tests
         }
 
         [Fact]
-        public async Task AScenarioThatOwnsAnAnnuity_WeighsNoPurchase()
+        public async Task AScenarioThatOwnsAnAnnuity_StillWeighsBuyingMore_AddedBesideIt()
         {
-            // Two owned annuities, a pre-tax SPIA and an after-tax DIA
+            // An owned pre-tax SPIA and a planned purchase with Brokerage: two of the three annuities a plan may hold
+            var request = DefaultRequest();
+            request.Annuities =
+            [
+                new AnnuityRequest { MonthlyAmount = 2_600, Investment = 400_000, Type = "spia", TaxDeferred = true },
+                new AnnuityRequest { MonthlyAmount = 1_500, Investment = 300_000, Type = "spia", PaidWith = "brokerage", PurchaseDate = new DateOnly(2032, 1, 1) }
+            ];
+
+            using var response = await PostAsync("/api/run/optimize", request);
+
+            var events = Events(await response.Content.ReadAsStringAsync());
+            Assert.True(events[0].GetProperty("totalSteps").GetInt32() > SpendingOptimizer.ClaimingAges.Count);
+            var optimum = events[^2].GetProperty("optimum");
+            Assert.Equal(JsonValueKind.Object, optimum.GetProperty("purchase").ValueKind);
+            // Both are simulated as they are, and the result is the Optimizer's with purchases weighed on that plan
+            var figures = await factory.Services.GetRequiredService<SpiaPayoutIndex>().CurrentAsync();
+            var purchase = OptimalRequest.PurchaseOptionsAt(figures, request.AgeAtRetirement, female: false, cola: true, afterTax: true,
+                OptimalRequest.ArrivalAges(request.Birthdate, request.RetirementDate, request.MoneyArrivals));
+            var inputs = request.ToOptimizerInputs(purchase);
+            Assert.Equal(2, inputs.Template.Annuities.Count);
+            Assert.Equal(SpendingOptimizer.TotalSteps(inputs), events[0].GetProperty("totalSteps").GetInt32());
+            Assert.Equal(JsonSerializer.Serialize(SpendingOptimizer.Optimize(inputs).Optimum, AppJsonOptions), optimum.GetRawText());
+            // At most one more: the plan holds three annuities at most
+            int bought = (optimum.GetProperty("purchase").GetProperty("amount").GetDouble() > 0 ? 1 : 0)
+                + optimum.GetProperty("arrivalPurchases").GetArrayLength();
+            Assert.True(bought <= 1);
+        }
+
+        [Fact]
+        public async Task AScenarioWithThreeAnnuities_WeighsNoPurchase()
+        {
             var request = DefaultRequest();
             request.Annuities =
             [
@@ -112,28 +142,7 @@ namespace MonteCarloSimulation.Web.Tests
                 {
                     MonthlyAmount = 1_500, Investment = 250_000, Type = "dia",
                     StartDate = DateOnly.FromDateTime(DateTime.Today).AddYears(3)
-                }
-            ];
-
-            using var response = await PostAsync("/api/run/optimize", request);
-
-            var events = Events(await response.Content.ReadAsStringAsync());
-            Assert.Equal(SpendingOptimizer.ClaimingAges.Count, events[0].GetProperty("totalSteps").GetInt32());
-            var optimum = events[^2].GetProperty("optimum");
-            Assert.Equal(JsonValueKind.Null, optimum.GetProperty("purchase").ValueKind);
-            // The owned annuity is simulated as income: the result is the Optimizer's on that plan
-            var expected = SpendingOptimizer.Optimize(request.ToOptimizerInputs(purchase: null));
-            Assert.Equal(2, request.ToOptimizerInputs(null).Template.Annuities.Count);
-            Assert.Equal(JsonSerializer.Serialize(expected.Optimum, AppJsonOptions), optimum.GetRawText());
-        }
-
-        // A planned purchase is part of the scenario: simulated as planned, and then the Optimizer buys nothing more
-        [Fact]
-        public async Task AScenarioThatPlansAPurchase_WeighsNoPurchase()
-        {
-            var request = DefaultRequest();
-            request.Annuities =
-            [
+                },
                 new AnnuityRequest { MonthlyAmount = 1_500, Investment = 300_000, Type = "spia", PaidWith = "brokerage", PurchaseDate = new DateOnly(2032, 1, 1) }
             ];
 
@@ -143,8 +152,9 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Equal(SpendingOptimizer.ClaimingAges.Count, events[0].GetProperty("totalSteps").GetInt32());
             var optimum = events[^2].GetProperty("optimum");
             Assert.Equal(JsonValueKind.Null, optimum.GetProperty("purchase").ValueKind);
+            Assert.Equal(0, optimum.GetProperty("arrivalPurchases").GetArrayLength());
             var inputs = request.ToOptimizerInputs(purchase: null);
-            Assert.NotNull(Assert.Single(inputs.Template.Annuities).Purchase);
+            Assert.Equal(3, inputs.Template.Annuities.Count);
             Assert.Equal(JsonSerializer.Serialize(SpendingOptimizer.Optimize(inputs).Optimum, AppJsonOptions), optimum.GetRawText());
         }
 

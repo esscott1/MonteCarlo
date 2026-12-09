@@ -186,25 +186,25 @@ description: "Task list for #115: the Optimizer buys annuities with money that a
 
 ### Tests for User Story 3
 
-- [ ] T029 [P] [US3] In `MonteCarloSimulation.Optimizer.Tests/OptimizerTests.cs`, replace `NoSizesToTry_WithAnOwnedAnnuity_ARateOfZero_OrNoTaxDeferred` with these tests:
+- [X] T029 [P] [US3] In `MonteCarloSimulation.Optimizer.Tests/OptimizerTests.cs`, replace `NoSizesToTry_WithAnOwnedAnnuity_ARateOfZero_OrNoTaxDeferred` with these tests:
   - **One owned annuity:** `Amounts` is the full list, and `Apply` keeps the owned annuity and appends the new one.
   - **Three annuities:** `Amounts`, `AfterTaxAmounts` and `ArrivalOpportunities` are empty, and `TotalSteps` is 9.
   - **The cap during the run:** use two owned annuities, two arrivals at generous rates, and no Tax Deferred, Brokerage or Roth money, so there is no Retire On purchase. Only the earlier arrival's purchase is kept, and the listener still ends at `TotalSteps`.
   - **A rate of 0 or no Tax Deferred:** still no sizes.
-- [ ] T030 [P] [US3] In `MonteCarloSimulation.Web.Tests/RunOptimizeEndpointTests.cs`, replace `AScenarioThatPlansAPurchase_WeighsNoPurchase` with two tests:
+- [X] T030 [P] [US3] In `MonteCarloSimulation.Web.Tests/RunOptimizeEndpointTests.cs`, replace `AScenarioThatPlansAPurchase_WeighsNoPurchase` with two tests:
   - **One owned annuity:** the stream's `totalSteps` is more than 9 and its `result.purchase` is not null.
   - **Three annuities:** `totalSteps` is 9.
 
 ### Implementation for User Story 3
 
-- [ ] T031 [US3] In `MonteCarloSimulation.Optimizer/AnnuityPurchase.cs`:
+- [X] T031 [US3] In `MonteCarloSimulation.Optimizer/AnnuityPurchase.cs`:
   - `Steps` and `AfterTaxAmounts` return none only when `template.Annuities.Count >= MaxAnnuities` (was: `> 0`).
   - `Apply` sets `bought.Annuities = [.. template.Annuities, newAnnuity]`.
   - Update the comments. Also update `OptimizationInputs.Purchase`'s comment ("Ignored when the template already has an annuity").
-- [ ] T032 [US3] Let a scenario with annuities be optimized with purchases:
+- [X] T032 [US3] Let a scenario with annuities be optimized with purchases:
   - In `MonteCarloSimulation.Web/RunRequest.cs`, `ToOptimizerInputs` sets `Purchase = purchase` (no `HasAnnuity` test), and its comment says owned and planned annuities count towards the Optimizer's cap of three.
   - In `MonteCarloSimulation.Web/Program.cs` `/api/run/optimize`, always call `OptimizerPurchases.ForAsync`.
-- [ ] T033 [US3] In `MonteCarloSimulation.Web/wwwroot/app.js` `applyOptimized`, stop clearing the visitor's rows. Append the Retire On purchase (an owned SPIA, balances lowered as today) and the arrival purchases after the existing rows. Do this with an `appendHandoffAnnuities(list)` helper shared with T026, whose clearing version is used only by the Optimal page's hand-off.
+- [X] T033 [US3] In `MonteCarloSimulation.Web/wwwroot/app.js` `applyOptimized`, stop clearing the visitor's rows. Append the Retire On purchase (an owned SPIA, balances lowered as today) and the arrival purchases after the existing rows. Do this with an `appendHandoffAnnuities(list)` helper shared with T026, whose clearing version is used only by the Optimal page's hand-off.
 
 **Checkpoint**: all three stories work.
 

@@ -336,17 +336,78 @@ namespace MonteCarloSimulation.Optimizer.Tests
         }
 
         [Fact]
-        public void NoSizesToTry_WithAnOwnedAnnuity_ARateOfZero_OrNoTaxDeferred()
+        public void NoSizesToTry_WithARateOfZero_OrNoTaxDeferred()
         {
             var options = new AnnuityPurchaseOptions(612, "2026-10-01");
-            var owned = Mixed();
-            owned.Annuities = [new Annuity { MonthlyPayment = 1_000, FirstPayment = owned.RetirementDate }];
             var empty = Mixed();
             empty.InitialTaxableBalance = 99_000;
 
-            Assert.Empty(AnnuityPurchase.Amounts(owned, options));
             Assert.Empty(AnnuityPurchase.Amounts(Mixed(), options with { MonthlyPer100k = 0 }));
             Assert.Empty(AnnuityPurchase.Amounts(empty, options));
+        }
+
+        [Fact]
+        public void AnOwnedAnnuity_DoesntStopAPurchase_WhichIsAddedBesideIt()
+        {
+            var options = new AnnuityPurchaseOptions(612, "2026-10-01");
+            var owned = Mixed();
+            var annuity = new Annuity { MonthlyPayment = 1_000, FirstPayment = owned.RetirementDate, Basis = 50_000 };
+            owned.Annuities = [annuity];
+
+            Assert.Equal(AnnuityPurchase.Amounts(Mixed(), options), AnnuityPurchase.Amounts(owned, options));
+            var bought = AnnuityPurchase.Apply(owned, options, 400_000);
+            Assert.Equal(2, bought.Annuities.Count);
+            Assert.Same(annuity, bought.Annuities[0]);
+            Assert.Equal(2_448, bought.Annuities[1].MonthlyPayment);
+            Assert.Single(owned.Annuities); // the template itself is untouched
+        }
+
+        [Fact]
+        public void ThreeAnnuities_LeaveNoPurchaseToWeigh()
+        {
+            var full = Mixed();
+            full.MoneyArrivals = [new MoneyArrival(1_000_000, 5, MoneyKind.AfterTax)];
+            full.Annuities = Enumerable.Range(0, AnnuityPurchase.MaxAnnuities)
+                .Select(_ => new Annuity { MonthlyPayment = 500, FirstPayment = full.RetirementDate }).ToList();
+            var options = new AnnuityPurchaseOptions(612, "2026-10-01", ConsiderCola: true, ConsiderAfterTax: true, ArrivalRates: [700]);
+
+            Assert.Empty(AnnuityPurchase.Amounts(full, options));
+            Assert.Empty(AnnuityPurchase.AfterTaxAmounts(full, options));
+            Assert.Empty(AnnuityPurchase.ArrivalOpportunities(full, options));
+            Assert.Equal(SpendingOptimizer.ClaimingAges.Count,
+                SpendingOptimizer.TotalSteps(new OptimizationInputs { Template = full, SocialSecurity = Defaults, Paths = 60, Purchase = options }));
+        }
+
+        [Fact]
+        public void TheCap_StopsTheLaterArrivalsStage_OnceAPurchaseFillsThePlan()
+        {
+            // Two annuities owned, no rate on the Retire On date (so nothing bought then), and two arrivals at a generous
+            // rate: the earlier arrival's purchase makes three, so the later one's stage is skipped, its steps reported
+            // at once
+            var template = Mixed();
+            template.Annuities =
+            [
+                new Annuity { MonthlyPayment = 500, FirstPayment = template.RetirementDate },
+                new Annuity { MonthlyPayment = 400, FirstPayment = template.RetirementDate, Basis = 60_000 },
+            ];
+            template.MoneyArrivals = [new MoneyArrival(800_000, 2, MoneyKind.AfterTax), new MoneyArrival(800_000, 6, MoneyKind.AfterTax)];
+            var inputs = new OptimizationInputs
+            {
+                Template = template,
+                SocialSecurity = Defaults,
+                Paths = 60,
+                Purchase = new AnnuityPurchaseOptions(0, "2026-10-01", ConsiderAfterTax: true, ArrivalRates: [2_000, 2_000])
+            };
+            int completed = 0;
+            var gate = new object();
+            var listener = new OptimizationListener { StepDone = (done, _) => { lock (gate) completed = Math.Max(completed, done); } };
+
+            var optimum = SpendingOptimizer.Optimize(inputs, listener, CancellationToken.None).Optimum;
+
+            Assert.Null(optimum.Purchase); // nothing weighed on the Retire On date
+            var kept = Assert.Single(optimum.ArrivalPurchases);
+            Assert.Equal(0, kept.ArrivalIndex);
+            Assert.Equal(SpendingOptimizer.TotalSteps(inputs), completed);
         }
 
         [Fact]

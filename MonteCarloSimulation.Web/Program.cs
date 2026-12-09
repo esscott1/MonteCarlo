@@ -149,7 +149,7 @@ app.MapPost("/api/optimal", async (
 });
 
 // The Scenario runner's Optimize: the Optimizer on the runner's own inputs (RunRequest.ToOptimizerInputs: 167 markets,
-// every claiming age through the runner's Social Security claim, no purchase when it already owns an annuity), streamed
+// every claiming age through the runner's Social Security claim, purchases while it holds fewer than three annuities), streamed
 // like /api/optimal - the full result for optimizer-full, else the teaser. Checked like /api/run first.
 app.MapPost("/api/run/optimize", async (
     RunRequest request,
@@ -169,11 +169,10 @@ app.MapPost("/api/run/optimize", async (
     if (locked.Count > 0) return FreeTier.Refused(locked);
     FreeTier.SplitAccounts(request, access, freeDefaults.CurrentValue);
 
-    // The runner asks for a man's rate (its gender choice is hidden), as its suggested SPIA rate does
-    var purchase = request.HasAnnuity
-        ? null
-        : await OptimizerPurchases.ForAsync(access, considerAnnuities: true, request.AgeAtRetirement,
-            OptimalRequest.ArrivalAges(request.Birthdate, request.RetirementDate, request.MoneyArrivals), female: false, spiaIndex, context.RequestAborted);
+    // The runner asks for a man's rate (its gender choice is hidden), as its suggested SPIA rate does. Annuities the
+    // scenario already owns or plans don't stop a purchase: they count towards the Optimizer's limit of three.
+    var purchase = await OptimizerPurchases.ForAsync(access, considerAnnuities: true, request.AgeAtRetirement,
+        OptimalRequest.ArrivalAges(request.Birthdate, request.RetirementDate, request.MoneyArrivals), female: false, spiaIndex, context.RequestAborted);
     return new OptimalStream(request.ToOptimizerInputs(purchase), jsonOptions.Value.SerializerOptions, teaser: !access.Can(Features.OptimizerFull));
 });
 

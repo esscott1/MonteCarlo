@@ -23,14 +23,14 @@ namespace MonteCarloSimulation.Optimizer
         public const int MaxAnnuities = 3;
 
         // The Tax Deferred sizes to try: every Step up to the whole Tax Deferred balance; none when the template already
-        // has an annuity, the rate isn't positive or the step is
+        // holds MaxAnnuities annuities (owned or planned), the rate isn't positive or the step is
         public static IReadOnlyList<double> Amounts(SimulationParameters template, AnnuityPurchaseOptions options) =>
             Steps(template, options, template.InitialTaxableBalance);
 
         // The after-tax sizes: every Step up to what Brokerage nets after its sale's estimated tax, plus the Roth reachable
         public static IReadOnlyList<double> AfterTaxAmounts(SimulationParameters template, AnnuityPurchaseOptions options)
         {
-            if (template.Annuities.Count > 0) return [];
+            if (template.Annuities.Count >= MaxAnnuities) return [];
             var year = RetirementTimeline.Build(template)[0];
             double capacity = year.TaxYear.BrokerageNetCapacity(Brokerage(template), GainFraction(template), 0, 0)
                 + Math.Max(0, template.InitialRothBasis) + (year.AgeEligible ? Math.Max(0, template.InitialRothUnrealizedGain) : 0);
@@ -39,7 +39,7 @@ namespace MonteCarloSimulation.Optimizer
 
         private static IReadOnlyList<double> Steps(SimulationParameters template, AnnuityPurchaseOptions options, double limit)
         {
-            if (template.Annuities.Count > 0 || !(options.MonthlyPer100k > 0)) return [];
+            if (template.Annuities.Count >= MaxAnnuities || !(options.MonthlyPer100k > 0)) return [];
             return StepsUpTo(limit, options.Step);
         }
 
@@ -181,7 +181,8 @@ namespace MonteCarloSimulation.Optimizer
                     ? Math.Max(0, template.InitialRothUnrealizedGain - source.FromRothGain)
                     : template.InitialRothUnrealizedGain;
             }
-            bought.Annuities = [new Annuity
+            // Added after the annuities the plan already owns or plans, which stay as they are
+            bought.Annuities = [.. template.Annuities, new Annuity
             {
                 MonthlyPayment = MonthlyPayment(options, amount, cola),
                 FirstPayment = template.RetirementDate,

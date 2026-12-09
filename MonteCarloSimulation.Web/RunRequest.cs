@@ -64,13 +64,14 @@ namespace MonteCarloSimulation.Web
         // The Scenario runner's Optimize (/api/run/optimize): the Optimizer on these inputs, with the fewest simulated
         // markets (SpendingOptimizer.PathChoices' last, 167). Its withdrawal and run count are solved for or unused, and
         // the one Social Security claim becomes the curve through it (SocialSecurityCurve.FromClaim), so every claiming
-        // age 62-70 is tried. Owned annuities are simulated as income, and then none is bought (AnnuityPurchase).
+        // age 62-70 is tried. Owned and planned annuities are simulated as they are, and count towards the Optimizer's
+        // limit of three annuities in all (AnnuityPurchase.MaxAnnuities): with fewer, it still weighs buying more.
         public OptimizationInputs ToOptimizerInputs(AnnuityPurchaseOptions? purchase) => new()
         {
             Template = ToParameters(),
             SocialSecurity = SocialSecurityCurve.FromClaim(Birthdate, SocialSecurityStartDate, SocialSecurityMonthlyAmount),
             Paths = SpendingOptimizer.PathChoices[^1],
-            Purchase = HasAnnuity ? null : purchase
+            Purchase = purchase
         };
 
         public Dictionary<string, string> Validate()
