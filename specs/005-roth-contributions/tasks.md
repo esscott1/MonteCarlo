@@ -30,10 +30,10 @@ description: "Task list for #120: Roth IRA contributions from a job's pay in wor
 
 **Purpose**: capture today's results and timing before any code changes (SC-001, SC-005).
 
-- [ ] T001 Write a throwaway test, `MonteCarloSimulation.Core.Tests/Baseline120.cs`, which is never committed. It saves to the session scratchpad as JSON, using the Web's serializer options:
+- [X] T001 Write a throwaway test, `MonteCarloSimulation.Core.Tests/Baseline120.cs`, which is never committed. It saves to the session scratchpad as JSON, using the Web's serializer options:
   - seeded engine outputs (`MonteCarloEngine.Run(parameters, new Random(seed))`, every `RunYearDetail`) for the runner's default `RunRequest`, the `LeanRunTests` households, and the same households with #118's job;
   - the Optimal page's default `SpendOptimum`, with and without a job.
-- [ ] T002 [P] Time the Optimal page's default request with and without a $12,000/month job lasting 4 years (Release, 3 runs each). Record the durations in the scratchpad as `baseline120-timing.txt`.
+- [X] T002 [P] Time the Optimal page's default request with and without a $12,000/month job lasting 4 years (Release, 3 runs each). Record the durations in the scratchpad as `baseline120-timing.txt`.
 
 ---
 
@@ -41,23 +41,23 @@ description: "Task list for #120: Roth IRA contributions from a job's pay in wor
 
 **Purpose**: the rule's switch, the 2026 figures and the per-year limits. Nothing reads them yet.
 
-- [ ] T003 [P] Create `MonteCarloSimulation.Core/RothContributionRule.cs`: the public enum `RothContributionRule { MostAllowed, None }`, with a comment that it isn't a user input (the Strategy Lab's comparison sets `None`).
-- [ ] T004 [P] Create `MonteCarloSimulation.Core/RothIraLimits.cs` with the 2026 figures from IRS Notice 2025-67 (research R1):
+- [X] T003 [P] Create `MonteCarloSimulation.Core/RothContributionRule.cs`: the public enum `RothContributionRule { MostAllowed, None }`, with a comment that it isn't a user input (the Strategy Lab's comparison sets `None`).
+- [X] T004 [P] Create `MonteCarloSimulation.Core/RothIraLimits.cs` with the 2026 figures from IRS Notice 2025-67 (research R1):
   - limit 7,500 and catch-up 1,100 a person;
   - phase-out 153,000-168,000 single and 242,000-252,000 married filing jointly;
   - a `PhaseOut(FilingStatus)` accessor and `People(FilingStatus)` (1 or 2).
-- [ ] T005 Add `public RothContributionRule RothContributions { get; set; } = RothContributionRule.MostAllowed;` to `MonteCarloSimulation.Core/SimulationParameters.cs`, with a comment like `ConversionTaxFunding`'s: not a user input, and never set by `/api/run` or `/api/optimal`.
-- [ ] T006 [P] Copy `RothContributions` in `MonteCarloSimulation.Optimizer/ParametersCopy.cs` and in `Scenario.Copy` (`MonteCarloSimulation.StrategyLab/Scenario.cs`). Give the copier tests in `MonteCarloSimulation.Optimizer.Tests/OptimizerTests.cs` and `MonteCarloSimulation.StrategyLab.Tests/StrategyLabTests.cs` a case for the new enum type.
-- [ ] T007 Add `Accounts.ContributeToRoth(double amount)` to `MonteCarloSimulation.Core/Accounts.cs` (Roth and RothBasis both rise by it), with a comment that contributions are basis, reachable at any age.
-- [ ] T008 Add `RothContributionLimit`, `RothPhaseOutLow` and `RothPhaseOutHigh` (default 0) to `RetirementYear` in `MonteCarloSimulation.Core/RetirementTimeline.cs`. `Build` sets them only for years with `WageIncome > 0`:
+- [X] T005 Add `public RothContributionRule RothContributions { get; set; } = RothContributionRule.MostAllowed;` to `MonteCarloSimulation.Core/SimulationParameters.cs`, with a comment like `ConversionTaxFunding`'s: not a user input, and never set by `/api/run` or `/api/optimal`.
+- [X] T006 [P] Copy `RothContributions` in `MonteCarloSimulation.Optimizer/ParametersCopy.cs` and in `Scenario.Copy` (`MonteCarloSimulation.StrategyLab/Scenario.cs`). Give the copier tests in `MonteCarloSimulation.Optimizer.Tests/OptimizerTests.cs` and `MonteCarloSimulation.StrategyLab.Tests/StrategyLabTests.cs` a case for the new enum type.
+- [X] T007 Add `Accounts.ContributeToRoth(double amount)` to `MonteCarloSimulation.Core/Accounts.cs` (Roth and RothBasis both rise by it), with a comment that contributions are basis, reachable at any age.
+- [X] T008 Add `RothContributionLimit`, `RothPhaseOutLow` and `RothPhaseOutHigh` (default 0) to `RetirementYear` in `MonteCarloSimulation.Core/RetirementTimeline.cs`. `Build` sets them only for years with `WageIncome > 0`:
   - `limit = People × (7,500 + (CalendarYear − Birthdate.Year ≥ 50 ? 1,100 : 0)) × InflationFactor`;
   - the phase-out ends × `InflationFactor`.
-- [ ] T009 [P] Add to `MonteCarloSimulation.Core.Tests/RetirementTimelineTests.cs`:
+- [X] T009 [P] Add to `MonteCarloSimulation.Core.Tests/RetirementTimelineTests.cs`:
   - the limit for single and married;
   - 49 against 50 by the calendar year;
   - inflation in a later year;
   - 0 in years without wages, and with no job at all.
-- [ ] T010 Add `RothContribution` and `RothContributionFromBrokerage` (doubles) to `MonteCarloSimulation.Core/RunYearDetail.cs`, with comments from [contracts/run-year.md](contracts/run-year.md). Nothing sets them yet. Run the Core tests: everything passes and results are unchanged.
+- [X] T010 Add `RothContribution` and `RothContributionFromBrokerage` (doubles) to `MonteCarloSimulation.Core/RunYearDetail.cs`, with comments from [contracts/run-year.md](contracts/run-year.md). Nothing sets them yet. Run the Core tests: everything passes and results are unchanged.
 
 **Checkpoint**: the types and limits exist, and every result is unchanged.
 

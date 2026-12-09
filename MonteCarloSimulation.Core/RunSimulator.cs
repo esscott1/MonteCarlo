@@ -341,7 +341,9 @@ namespace MonteCarloSimulation.Core
                 WageMonths = year.WageMonths,
                 WageTax = wage.Tax,
                 PayrollTax = wage.PayrollTax,
-                IncomeSurplusToBrokerage = ss.Surplus + annuity.Surplus + wage.Surplus
+                IncomeSurplusToBrokerage = ss.Surplus + annuity.Surplus + wage.Surplus,
+                RothContribution = 0,
+                RothContributionFromBrokerage = 0
             };
         }
 

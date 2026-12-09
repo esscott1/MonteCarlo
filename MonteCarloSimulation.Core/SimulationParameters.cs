@@ -43,6 +43,9 @@ namespace MonteCarloSimulation.Core
         public RothConversionTarget RothConversionTarget { get; set; } = RothConversionTarget.Automatic;
         // Where a conversion's tax comes from. Not a user input: the app's choice, measured with the Strategy Lab.
         public ConversionTaxFunding ConversionTaxFunding { get; set; } = ConversionTaxFunding.FromConversion;
+        // Whether a year with wages contributes to a Roth IRA (RothContributionYear). Not a user input: the app always
+        // contributes the most allowed; the Strategy Lab sets None to measure it.
+        public RothContributionRule RothContributions { get; set; } = RothContributionRule.MostAllowed;
         // Which accounts fund each year's spending. Not a user input: the app's choice, measured with the Strategy Lab.
         public WithdrawalStrategy WithdrawalStrategy { get; set; } = WithdrawalStrategy.Automatic;
         public required string ScenarioDescription { get; set; }

@@ -30,6 +30,7 @@ namespace MonteCarloSimulation.Optimizer
             AnnualStandardDeduction = p.AnnualStandardDeduction,
             EnableRothConversions = p.EnableRothConversions,
             ConversionTaxFunding = p.ConversionTaxFunding,
+            RothContributions = p.RothContributions,
             RothConversionTarget = p.RothConversionTarget,
             WithdrawalStrategy = p.WithdrawalStrategy,
             ScenarioDescription = p.ScenarioDescription

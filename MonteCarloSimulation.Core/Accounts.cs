@@ -77,6 +77,14 @@ namespace MonteCarloSimulation.Core
             BrokerageBasis += amount;
         }
 
+        // A Roth IRA contribution (RothContributionYear): after-tax money, all of it basis, so it's reachable at any age
+        // under the 59.5 gate; only its growth waits.
+        public void ContributeToRoth(double amount)
+        {
+            Roth += amount;
+            RothBasis += amount;
+        }
+
         // Gain harvesting: gains realized by selling and immediately rebuying become basis. The balance is unchanged.
         public void StepUpBrokerageBasis(double gains) => BrokerageBasis += gains;
 
