@@ -116,10 +116,10 @@ description: "Task list for #120: Roth IRA contributions from a job's pay in wor
 
 **Independent Test**: the Optimal page with a job finds a spend that reflects contributions, within 10% of T002's time.
 
-- [ ] T021 [P] [US2] In `MonteCarloSimulation.Optimizer.Tests/OptimizerTests.cs`:
+- [X] T021 [P] [US2] In `MonteCarloSimulation.Optimizer.Tests/OptimizerTests.cs`:
   - with a job, the optimum under `MostAllowed` differs from the same inputs under `None` (the engine's contributions reach the search);
   - without a job, the result equals the T001 baseline.
-- [ ] T022 [US2] Time the Optimal page's default request with the same job as T002 (Release, 3 runs). Record it beside T002's in the scratchpad. It must be within 10% (SC-005).
+- [X] T022 [US2] Time the Optimal page's default request with the same job as T002 (Release, 3 runs). Record it beside T002's in the scratchpad. It must be within 10% (SC-005).
 
 **Checkpoint**: the Optimizer reflects contributions at the same speed.
 
