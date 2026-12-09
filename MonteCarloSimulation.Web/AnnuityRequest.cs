@@ -46,7 +46,7 @@ namespace MonteCarloSimulation.Web
         public static DateOnly EarliestDiaStart(DateOnly today) => today.AddYears(2).AddDays(-1);
 
         // The day money arriving `years` after retiring can buy an annuity: January 1 after that model year
-        public static DateOnly ArrivalPurchaseDate(DateOnly retirementDate, int years) => new(retirementDate.Year + years + 1, 1, 1);
+        public static DateOnly ArrivalPurchaseDate(DateOnly retirementDate, int years) => MoneyArrival.PurchaseDate(retirementDate, years);
 
         // The engine's annuity. Call on a validated request.
         public Annuity ToAnnuity(DateOnly retirementDate, IReadOnlyList<MoneyArrivalRequest> arrivals)

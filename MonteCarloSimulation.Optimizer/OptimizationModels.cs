@@ -10,8 +10,9 @@ namespace MonteCarloSimulation.Optimizer
         public required SimulationParameters Template { get; init; }
         public required SocialSecurityCurve SocialSecurity { get; init; }
         public int Paths { get; init; } = SpendingOptimizer.DefaultPaths;
-        // Annuity purchases to consider (AnnuityPurchase), or null for none. Ignored when the template already has an
-        // annuity: the search buys at most one.
+        // Annuity purchases to consider (AnnuityPurchase), or null for none: on the Retire On date with today's balances,
+        // and with each money-arriving row its ArrivalRates price. Annuities the template already owns or plans count
+        // towards the plan's limit (AnnuityPurchase.MaxAnnuities) but don't stop a purchase.
         public AnnuityPurchaseOptions? Purchase { get; init; }
     }
 
@@ -20,8 +21,19 @@ namespace MonteCarloSimulation.Optimizer
     // payout per $100,000 for the household's age then, as of RateAsOf. ConsiderCola also weighs each size with the app's
     // COLA (2% a year, starting 10% lower); ConsiderAfterTax also weighs a non-qualified one bought with Brokerage and
     // then Roth money (AnnuityPurchase).
+    //
+    // ArrivalRates prices a SPIA bought with money arriving (Template.MoneyArrivals, by index), on January 1 after it
+    // arrives: today's payout per $100,000 at the household's age on that date. A null list, a missing index, a null
+    // entry or a rate of 0 or less means no purchase with that money. Purchases with it are weighed level and, with
+    // ConsiderCola, with the COLA; Tax Deferred money buys a qualified annuity, after-tax money a non-qualified one.
     public sealed record AnnuityPurchaseOptions(
-        double MonthlyPer100k, string RateAsOf, double Step = AnnuityPurchase.DefaultStep, bool ConsiderCola = false, bool ConsiderAfterTax = false);
+        double MonthlyPer100k, string RateAsOf, double Step = AnnuityPurchase.DefaultStep, bool ConsiderCola = false, bool ConsiderAfterTax = false,
+        IReadOnlyList<double?>? ArrivalRates = null);
+
+    // A chance to buy with money arriving: Template.MoneyArrivals[ArrivalIndex], on Date (January 1 after it arrives), at
+    // MonthlyPer100k, with up to Available of it (what the template's own planned purchases leave), Funding saying how
+    // the annuity is taxed (Tax Deferred money: qualified; after-tax money: its price is its basis)
+    public sealed record ArrivalOpportunity(int ArrivalIndex, DateOnly Date, double MonthlyPer100k, double Available, AnnuityFunding Funding);
 
     // Where a purchase's money comes from: Tax Deferred (a qualified annuity) or after-tax money, Brokerage then Roth
     // (a non-qualified one)
@@ -47,7 +59,10 @@ namespace MonteCarloSimulation.Optimizer
     // each at its own recommended spend (a failed path counts as 0). AmountsConsidered is how many purchases were tried
     // (each size once, or twice when COLAs were weighed too, for each way of paying). MonthlyPayment is the first payment;
     // AnnualIncrease the bought annuity's COLA (Annuity.ColaIncrease), 0 for a level one. Source says what the purchase
-    // took from each balance (null with none), so a page can show it and add it back.
+    // took from each balance (null with none), so a page can show it and add it back. PurchaseDate is the day it's bought
+    // (the Retire On date for a purchase with today's balances); ArrivalIndex the money-arriving row that paid, null for
+    // the Retire On purchase. A purchase with arriving money takes nothing from the balances: its Source amounts are 0,
+    // its Funding saying how it's taxed. Its spends and money left are the plan's before and after it.
     public sealed record AnnuityPurchaseDecision(
         double Amount,
         double MonthlyPayment,
@@ -59,7 +74,9 @@ namespace MonteCarloSimulation.Optimizer
         double MoneyLeftWith,
         int AmountsConsidered,
         double AnnualIncrease = 0,
-        AnnuitySource? Source = null);
+        AnnuitySource? Source = null,
+        DateOnly? PurchaseDate = null,
+        int? ArrivalIndex = null);
 
     // One Social Security claiming age: the most annual spending (today's dollars) that survives 85%, 82.5% and 80%
     // of the simulated market paths. TotalSocialSecurity is every benefit payment received from the start date to
@@ -78,19 +95,28 @@ namespace MonteCarloSimulation.Optimizer
 
     // The recommendation: the claiming age with the highest midpoint (82.5%) spend, the share of paths that actually
     // survive at that spend, and every claiming age for comparison. When purchases were considered, Purchase says what
-    // was decided, and the rest describes the plan with that purchase (or without one, when none helped).
+    // was decided on the Retire On date (Amount 0 when none helped), ArrivalPurchases each purchase kept with money
+    // arriving (in date order), and the rest describes the plan with every kept purchase. Purchases lists them all.
     public sealed record SpendOptimum(
         ClaimingAgeResult Recommended,
         double VerifiedSurvivalRate,
         IReadOnlyList<ClaimingAgeResult> ClaimingAges,
-        AnnuityPurchaseDecision? Purchase = null);
+        AnnuityPurchaseDecision? Purchase = null,
+        IReadOnlyList<AnnuityPurchaseDecision>? ArrivalPurchases = null)
+    {
+        public IReadOnlyList<AnnuityPurchaseDecision> ArrivalPurchases { get; init; } = ArrivalPurchases ?? [];
+
+        // Every annuity bought, in date order: the Retire On purchase (when one helped), then those with money arriving
+        public IReadOnlyList<AnnuityPurchaseDecision> Purchases =>
+            Purchase is { Amount: > 0 } bought ? [bought, .. ArrivalPurchases] : ArrivalPurchases;
+    }
 
     public sealed record BenefitAtAge(int Age, double MonthlyBenefit);
 
     // What SpendingOptimizer.Optimize reports while it runs. Called from worker threads, possibly at the same time,
     // so it must be thread-safe: StepDone gets the steps finished so far and the total. A step is one claiming age's
-    // search (9 per plan searched: the plan without a purchase, then each finalist purchase), or screening the purchase
-    // sizes (one step).
+    // search (9 per plan searched: the plan without a purchase, then each finalist purchase), or screening one
+    // opportunity's purchase sizes (one step).
     public sealed class OptimizationListener
     {
         public Action<int, int>? StepDone { get; init; }

@@ -43,13 +43,18 @@ function escapeHtml(value) {
     return String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-// The annuity the last result bought, shown in the inputs: each balance it was paid from lowered by what it took, the
-// Annuity tab filled in. { decision, full } (full: the request's balances before the purchase), or null before a result
-// that weighed a purchase.
+// The annuities the last result bought, shown in the inputs: each balance and money-arriving row they were paid from
+// lowered by what they took, the Annuity tab filled in. { decision, full, arrivals } (decision: the Retire On purchase's;
+// full: the request, with the balances and arrivals before any purchase; arrivals: the purchases with money arriving),
+// or null before a result that weighed a purchase.
 let bought = null;
 
 // What a decision's purchase took from one balance field (Inputs.purchaseTaken): by default the last result's
 const taken = (field, decision = bought?.decision) => Inputs.purchaseTaken(decision, field);
+
+// What the last result's purchases took from money-arriving row i
+const arrivalTaken = (i, arrivals = bought?.arrivals ?? []) =>
+    arrivals.filter((a) => a.arrivalIndex === i).reduce((sum, a) => sum + a.amount, 0);
 
 const cents = (value) => Math.round(value * 100) / 100;
 
@@ -65,7 +70,8 @@ function readRequest() {
         initialRothUnrealizedGain: cents(parseNumber(data.get('initialRothUnrealizedGain')) + taken('initialRothUnrealizedGain')),
         initialBrokerageBasis: cents(parseNumber(data.get('initialBrokerageBasis')) + taken('initialBrokerageBasis')),
         initialBrokerageUnrealizedGain: cents(parseNumber(data.get('initialBrokerageUnrealizedGain')) + taken('initialBrokerageUnrealizedGain')),
-        moneyArrivals: Inputs.readMoneyArrivals(optimalForm),
+        // Each row holds what's left after the last result's purchases with it, so what they took is added back too
+        moneyArrivals: Inputs.readMoneyArrivals(optimalForm).map((a, i) => ({ ...a, amount: cents(a.amount + arrivalTaken(i)) })),
         socialSecurityAt62: parseNumber(data.get('socialSecurityAt62')),
         socialSecurityAt67: parseNumber(data.get('socialSecurityAt67')),
         socialSecurityAt70: parseNumber(data.get('socialSecurityAt70')),
@@ -82,16 +88,26 @@ function readRequest() {
     };
 }
 
-// A result's annuity decision, put into the inputs. With a purchase: each balance it was paid from shows what's left,
-// with a note, and the Annuity tab shows what was bought. Without one (none helped, or none was weighed): the full
-// balances and an empty tab. `request`: the request the result came from, with the balances before any purchase.
-function applyPurchase(decision, request) {
+// A result's annuity decisions, put into the inputs. With a purchase: each balance or money-arriving row it was paid from
+// shows what's left, with a note, and the Annuity tab shows what was bought. Without one (none helped, or none was
+// weighed): the full balances and rows and an empty tab. `request`: the request the result came from, with the balances
+// and arrivals before any purchase; `arrivals`: the result's purchases with money arriving.
+function applyPurchase(decision, request, arrivals = []) {
     const el = optimalForm.elements;
-    bought = decision ? { decision, full: request } : null;
+    // rows: the money-arriving rows as they were, so adding or removing one can tell the purchases no longer line up
+    bought = decision || arrivals.length
+        ? { decision, full: request, arrivals, rows: [...optimalForm.querySelectorAll('.arrival-row')] }
+        : null;
     const amount = decision?.amount > 0 ? decision.amount : 0;
     Object.keys(Inputs.PURCHASE_FIELDS).forEach((field) => {
         el[field].value = formatWithCommas(String(cents(request[field] - taken(field))));
         el[field].dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    // Each money-arriving row shows what's left of it (a Free visitor's locked row keeps its Free value)
+    (request.moneyArrivals ?? []).forEach((arrival, i) => {
+        const input = el[`arrivalAmount${i}`];
+        if (!input || input.classList.contains('locked')) return;
+        input.value = formatWithCommas(String(cents(arrival.amount - arrivalTaken(i))));
     });
     // A Free visitor's account totals follow the fields (inputs.js)
     Inputs.refreshAccountTotals(optimalForm);
@@ -115,22 +131,44 @@ function afterTaxFrom(source) {
 
 const isAfterTax = (decision) => decision?.amount > 0 && decision.source?.funding === 'AfterTax';
 
+// One purchase with money arriving, in words: the card's line and the Annuity tab's list item. It always says the
+// payment uses today's rate for the household's age then, which may differ by the time it's bought.
+function arrivalPurchaseText(purchase) {
+    const values = {
+        amount: formatCurrency(purchase.amount),
+        date: formatAsOf(purchase.purchaseDate),
+        n: purchase.arrivalIndex + 1,
+        payment: formatCurrency(purchase.monthlyPayment),
+        asOf: formatAsOf(purchase.rateAsOf),
+        without: perMonth(purchase.spendWithout),
+        with: perMonth(purchase.spendWith),
+    };
+    return t(purchase.source?.funding === 'TaxDeferred' ? 'optimal.purchase.arrivalTaxDeferred' : 'optimal.purchase.arrival', values)
+        + (purchase.annualIncrease > 0 ? ` ${t('optimal.purchase.cola')}` : '')
+        + ` ${t('optimal.purchase.futureRate')}`;
+}
+
 // The Annuity tab's status line and the notes under the balances a purchase was paid from, in the page's language
 function renderPurchaseNotes() {
     const status = document.getElementById('annuity-status');
     const decision = bought?.decision;
+    const arrivals = bought?.arrivals ?? [];
     const result = !!view?.optimum || !!view?.teaser;
     const off = !optimalForm.elements['considerAnnuities'].checked;
     document.getElementById('annuity-not-yet').hidden = result || off;
     document.getElementById('annuity-off').hidden = result || !off;
     status.hidden = !result;
     renderBalanceNotes();
+    const list = document.getElementById('bought-arrivals');
+    list.hidden = arrivals.length === 0;
+    list.querySelector('ul').innerHTML = arrivals.map((a) => `<li>${arrivalPurchaseText(a)}</li>`).join('');
     if (view?.teaser) {
         status.innerHTML = annuityTeaserLine(view.teaser);
         Paywall.decorate(status);
         return;
     }
     if (!decision) {
+        status.hidden = !result || arrivals.length > 0;
         status.innerHTML = t('optimal.annuity.notConsidered');
         return;
     }
@@ -147,7 +185,9 @@ function renderPurchaseNotes() {
             : t('optimal.annuity.statusBought', values))
             + (decision.annualIncrease > 0 ? ` ${t('optimal.annuity.statusCola')}` : '');
     } else {
-        status.innerHTML = t('optimal.annuity.statusNone', { count: decision.amountsConsidered, asOf });
+        // With a purchase from money arriving below, this says only that none at retirement helped
+        status.innerHTML = t(arrivals.length ? 'optimal.annuity.statusNoneAtRetirement' : 'optimal.annuity.statusNone',
+            { count: decision.amountsConsidered, asOf });
     }
 }
 
@@ -175,6 +215,38 @@ function renderBalanceNotes() {
     note('roth-purchase-note', roth > 0.5
         ? t('optimal.rothPurchaseNote', { amount: formatCurrency(roth), full: formatCurrency(full.initialRothBasis + full.initialRothUnrealizedGain) })
         : null);
+    renderArrivalNotes();
+}
+
+// Under each money-arriving row a purchase was paid with: what it took, when, and that Find optimal adds it back
+function renderArrivalNotes() {
+    optimalForm.querySelectorAll('.arrival-purchase-note').forEach((note) => note.remove());
+    const arrivals = bought?.arrivals ?? [];
+    if (!arrivals.length) return;
+    optimalForm.querySelectorAll('.arrival-row').forEach((row, i) => {
+        const amount = arrivalTaken(i);
+        const purchase = arrivals.find((a) => a.arrivalIndex === i);
+        const full = bought.full.moneyArrivals?.[i];
+        if (!(amount > 0.5) || !purchase || !full) return;
+        const note = document.createElement('p');
+        note.className = 'subgroup-hint arrival-purchase-note';
+        note.textContent = t('optimal.arrivalPurchaseNote', {
+            amount: formatCurrency(amount),
+            full: formatCurrency(full.amount),
+            date: formatAsOf(purchase.purchaseDate),
+        });
+        row.after(note);
+    });
+}
+
+// Adding or removing a money-arriving row: what the last result bought with the rows no longer lines up with them, so
+// the rows keep what they show and nothing is added back
+function arrivalRowsChanged() {
+    if (!bought?.arrivals?.length) return;
+    const rows = [...optimalForm.querySelectorAll('.arrival-row')];
+    if (rows.length === bought.rows.length && rows.every((row, i) => row === bought.rows[i])) return;
+    bought.arrivals = [];
+    renderPurchaseNotes();
 }
 
 function renderErrors(errors) {
@@ -242,7 +314,8 @@ function renderCard(optimum) {
     return `
         <div class="summary-box ${inBand ? 'ok' : 'warn'}">
             <p>${t('optimal.spendAbout', { amount: perMonth(r.spendAtMidpoint), at85: perMonth(r.spendAt85), at80: perMonth(r.spendAt80) })}</p>
-            ${purchaseLine(optimum.purchase)}
+            ${purchaseLine(optimum.purchase, optimum.arrivalPurchases?.length > 0)}
+            ${(optimum.arrivalPurchases ?? []).map((a) => `<p>${arrivalPurchaseText(a)}</p>`).join('')}
             <p>${t('optimal.startSs', { age: r.age, date: formatMonthYear(r.startDate), benefit: formatCurrency(r.monthlyBenefit), total: formatCurrency(r.totalSocialSecurity) })}</p>
             <p>${t('optimal.accounts', { order: t(`order.${r.withdrawalStrategy}`), conversions: t(`target.phrase.${r.rothConversionTarget}`) })} (<a href="model-info.html" class="summary-link">${t('common.why')}</a>)</p>
             ${bandNote}
@@ -253,11 +326,14 @@ function renderCard(optimum) {
         </div>`;
 }
 
-// What the Optimizer decided about buying an annuity (Plus), with Tax Deferred or after-tax money, when it weighed one
-function purchaseLine(purchase) {
+// What the Optimizer decided about buying an annuity at retirement (Plus), with Tax Deferred or after-tax money, when it
+// weighed one. `laterPurchases`: it bought one with money arriving, so "none" is said of retirement only.
+function purchaseLine(purchase, laterPurchases = false) {
     if (!purchase) return '';
     const asOf = formatAsOf(purchase.rateAsOf);
-    if (!(purchase.amount > 0)) return `<p>${t('optimal.purchaseNone', { count: purchase.amountsConsidered, asOf })}</p>`;
+    if (!(purchase.amount > 0)) {
+        return `<p>${t(laterPurchases ? 'optimal.purchaseNoneAtRetirement' : 'optimal.purchaseNone', { count: purchase.amountsConsidered, asOf })}</p>`;
+    }
     const values = {
         amount: formatCurrency(purchase.amount),
         payment: formatCurrency(purchase.monthlyPayment),
@@ -362,7 +438,7 @@ optimalForm.addEventListener('submit', async (e) => {
                     break;
                 case 'result':
                     view.optimum = event.optimum;
-                    applyPurchase(event.optimum.purchase ?? null, request);
+                    applyPurchase(event.optimum.purchase ?? null, request, event.optimum.arrivalPurchases ?? []);
                     render();
                     break;
                 case 'teaser':
@@ -411,16 +487,29 @@ function simulatorHandoff(optimum) {
         annualStandardDeduction: q.annualStandardDeduction,
         filingStatus: q.filingStatus,
         enableRothConversions: q.enableRothConversions,
-        // cola: bought with the app's COLA (its monthlyPayment is the first year's); missing in older hand-offs, meaning
-        // none. taxDeferred: false when bought with after-tax money (missing means true), and saleTax the estimated tax
-        // on the Brokerage sold for it, already out of the Brokerage balance.
-        annuities: bought ? [{
-            investment: bought.amount,
-            monthlyPayment: bought.monthlyPayment,
-            cola: bought.annualIncrease > 0,
-            taxDeferred: !isAfterTax(bought),
-            saleTax: bought.source?.brokerageSaleTax ?? 0,
-        }] : [],
+        // The Retire On purchase first: cola, bought with the app's COLA (its monthlyPayment is the first year's); missing
+        // in older hand-offs, meaning none. taxDeferred: false when bought with after-tax money (missing means true), and
+        // saleTax the estimated tax on the Brokerage sold for it, already out of the Brokerage balance. Then each one
+        // bought with money arriving, a planned purchase paid with that row (paidWith arrivalN) on purchaseDate: the
+        // rows above keep their full amounts, since the runner takes the price as the money arrives.
+        annuities: [
+            ...(bought ? [{
+                investment: bought.amount,
+                monthlyPayment: bought.monthlyPayment,
+                cola: bought.annualIncrease > 0,
+                taxDeferred: !isAfterTax(bought),
+                saleTax: bought.source?.brokerageSaleTax ?? 0,
+            }] : []),
+            ...(optimum.arrivalPurchases ?? []).map((purchase) => ({
+                investment: purchase.amount,
+                monthlyPayment: purchase.monthlyPayment,
+                cola: purchase.annualIncrease > 0,
+                taxDeferred: purchase.source?.funding !== 'AfterTax',
+                type: 'spia',
+                paidWith: `arrival${purchase.arrivalIndex + 1}`,
+                purchaseDate: purchase.purchaseDate,
+            })),
+        ],
         assetMix: {
             stockAllocation: q.stockAllocation,
             bondAllocation: q.bondAllocation,
@@ -472,4 +561,5 @@ Inputs.sizeInputs(optimalForm);
 Inputs.initCollapsibleInputs(optimalForm);
 Inputs.initFormFootnotes(optimalForm);
 optimalForm.elements['considerAnnuities'].addEventListener('change', renderPurchaseNotes);
+optimalForm.addEventListener('arrivals:change', arrivalRowsChanged);
 initRunInSimulator();

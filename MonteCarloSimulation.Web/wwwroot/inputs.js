@@ -423,7 +423,8 @@ window.Inputs = (() => {
 
     // Fits each text and number field on the input tabs to its default value plus two more digits: 110% of that text's
     // width in the field's own font, plus its padding and borders (and the arrows, on a number field). A field the page
-    // fills in itself (data-size-as="1,000,000") is sized for that text instead. Longer values still fit; they scroll
+    // fills in itself, or one whose default is only a starting 0 (a money-arriving amount, whose added rows start at 0),
+    // has data-size-as="1,000,000" and is sized for that text instead. Longer values still fit; they scroll
     // inside the field. The Asset Classes table's fields share the widest, so its columns line
     // up. Date fields keep their own width.
     const NUMBER_ARROWS = 20; // px
