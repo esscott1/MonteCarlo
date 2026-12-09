@@ -147,7 +147,7 @@ namespace MonteCarloSimulation.Web
                 }
                 else if (date is not DateOnly purchase || (end is DateOnly last && (purchase < retirementDate || purchase >= last)))
                 {
-                    errors[$"annuities[{i}].purchaseDate"] = "The purchase date must be on or after the Retire On date and before the plan ends.";
+                    errors[$"annuities[{i}].purchaseDate"] = "The purchase date must be on or after the plan start date and before the plan ends.";
                     continue;
                 }
 

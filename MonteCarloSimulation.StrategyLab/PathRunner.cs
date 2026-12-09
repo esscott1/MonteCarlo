@@ -36,7 +36,9 @@ namespace MonteCarloSimulation.StrategyLab
 
             double assets = _parameters.InitialTaxableBalance + _parameters.InitialRothBasis + _parameters.InitialRothUnrealizedGain
                 + _parameters.InitialBrokerageBasis + _parameters.InitialBrokerageUnrealizedGain + MoneyArrival.Total(_parameters.MoneyArrivals);
-            _initialUpperBound = Math.Max(1_000, assets + 12 * _parameters.SocialSecurityMonthlyAmount * _parameters.Years);
+            double wages = 0;
+            foreach (var year in _timeline) wages += year.WageIncome;
+            _initialUpperBound = Math.Max(1_000, assets + 12 * _parameters.SocialSecurityMonthlyAmount * _parameters.Years + wages);
         }
 
         public bool Survives(double annualWithdrawal, int path) => !Run(annualWithdrawal, path, out _).Failed;

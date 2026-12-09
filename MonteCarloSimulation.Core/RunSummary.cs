@@ -11,7 +11,8 @@ namespace MonteCarloSimulation.Core
         public double EndingBalance => Years[^1].Balance;
         public double AverageAnnualReturn => Years.Average(y => y.RateOfReturn);
         public double AverageTaxRate => Years.Average(y => y.TaxRate);
-        public double LifetimeTaxesPaid => Years.Sum(y => y.OrdinaryTaxAmount) + Years.Sum(y => y.CapitalGainsTaxAmount);
+        // Income tax and capital gains tax, plus payroll tax on any wages
+        public double LifetimeTaxesPaid => Years.Sum(y => y.OrdinaryTaxAmount) + Years.Sum(y => y.CapitalGainsTaxAmount) + Years.Sum(y => y.PayrollTax);
         public double LifetimeIrmaaSurcharges => Years.Sum(y => y.IrmaaSurcharge);
 
         // Ties resolve to the earliest year.

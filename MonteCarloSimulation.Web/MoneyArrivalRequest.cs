@@ -43,7 +43,7 @@ namespace MonteCarloSimulation.Web
                 if (row is null) { errors[$"moneyArrivals[{i}]"] = "Must be non-negative."; continue; }
                 if (row.Amount < 0) errors[$"moneyArrivals[{i}].amount"] = "Must be non-negative.";
                 if (row.Years < 0 || (row.Amount > 0 && last is int max && row.Years > max))
-                    errors[$"moneyArrivals[{i}].years"] = $"Must be between 0 and {last ?? 0} years after retiring.";
+                    errors[$"moneyArrivals[{i}].years"] = $"Must be between 0 and {last ?? 0} years after the plan starts.";
                 if (row.ParsedKind is null) errors[$"moneyArrivals[{i}].kind"] = "Must be After-tax or Tax Deferred.";
             }
         }

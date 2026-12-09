@@ -640,6 +640,26 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.True(errors.TryGetProperty("enableRothConversions", out _));
         }
 
+        // Employment is every tier's: a Free visitor's job runs, its wage tax hidden after the teaser years like the other
+        // tax detail and its payroll tax kept, so the year's tax totals still add up
+        [Fact]
+        public async Task AFreeVisitorsJob_Runs_WithThePayrollTaxShown()
+        {
+            using var app = App();
+            var request = FreeRunRequest();
+            request.Employment = new EmploymentRequest { MonthlyGross = 9_000, StartDate = new DateOnly(2027, 1, 1), EndDate = new DateOnly(2033, 6, 30) };
+
+            using var response = await PostAsync(app, "/api/run", request);
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var years = body.RootElement.GetProperty("output").GetProperty("result").GetProperty("runs")[0].GetProperty("years").EnumerateArray().ToList();
+            Assert.True(years[0].TryGetProperty("wageTax", out _));
+            Assert.False(years[4].TryGetProperty("wageTax", out _));
+            Assert.True(years[4].GetProperty("payrollTax").GetDouble() > 0);
+            Assert.True(years[4].GetProperty("wageIncome").GetDouble() > 0);
+        }
+
         // --- The Free Scenario runner ---
 
         [Fact]
@@ -769,6 +789,22 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             return (await response.Content.ReadAsStringAsync()).Split('\n', StringSplitOptions.RemoveEmptyEntries)
                 .Select(line => JsonDocument.Parse(line).RootElement.Clone()).ToList();
+        }
+
+        [Fact]
+        public async Task AFreeVisitorsOptimizer_WithAJob_StillStreamsATeaser_WeighingFewerAges()
+        {
+            using var app = App();
+            var request = FreeOptimalRequest();
+            request.Employment = new EmploymentRequest { MonthlyGross = 9_000, StartDate = new DateOnly(2027, 1, 1), EndDate = new DateOnly(2033, 7, 7) };
+
+            var events = await EventsAsync(await PostAsync(app, "/api/optimal", request));
+
+            var types = events.Select(e => e.GetProperty("type").GetString()).ToList();
+            Assert.Equal(new[] { "teaser", "done" }, types.TakeLast(2));
+            Assert.DoesNotContain("result", types);
+            var withoutJob = await EventsAsync(await PostAsync(app, "/api/optimal", FreeOptimalRequest()));
+            Assert.True(events[0].GetProperty("totalSteps").GetInt32() < withoutJob[0].GetProperty("totalSteps").GetInt32());
         }
 
         [Fact]

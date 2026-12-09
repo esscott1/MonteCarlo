@@ -26,6 +26,25 @@ namespace MonteCarloSimulation.Optimizer
         public static IReadOnlyList<int> ClaimingAges { get; } =
             Enumerable.Range(SocialSecurityCurve.EarliestAge, SocialSecurityCurve.LatestAge - SocialSecurityCurve.EarliestAge + 1).ToList();
 
+        // The claiming ages weighed for this household: every one, but while a job pays (Employment) only those whose
+        // birthday is on or after the job's last day worked, or at full retirement age (67) or later. Social Security's
+        // earnings test, which holds back benefits claimed early while working, isn't modeled, so claiming early while still
+        // working isn't offered.
+        public static IReadOnlyList<int> AgesWeighed(SimulationParameters template) =>
+            template.Employment is { } job
+                ? ClaimingAges.Where(age => age >= SocialSecurityCurve.FullRetirementAge || template.Birthdate.AddYears(age) >= job.End).ToList()
+                : ClaimingAges;
+
+        // The claiming ages left out (AgesWeighed), each with its start date and benefit, for the Optimal page's table
+        public static IReadOnlyList<NotWeighedAge> NotWeighed(SimulationParameters template, SocialSecurityCurve curve)
+        {
+            if (template.Employment is null) return [];
+            var weighed = AgesWeighed(template);
+            return ClaimingAges.Where(age => !weighed.Contains(age))
+                .Select(age => new NotWeighedAge(age, template.Birthdate.AddYears(age), curve.MonthlyBenefitAtAge(age)))
+                .ToList();
+        }
+
         // The monthly benefit at each claiming age, from the user's 62/67/70 amounts.
         public static IReadOnlyList<BenefitAtAge> BenefitByAge(SocialSecurityCurve curve) =>
             ClaimingAges.Select(age => new BenefitAtAge(age, curve.MonthlyBenefitAtAge(age))).ToList();
@@ -42,23 +61,24 @@ namespace MonteCarloSimulation.Optimizer
         private static int FinalistCount(IReadOnlyList<AnnuityCandidate> candidates, AnnuityPurchaseOptions options) =>
             ByKind(options) ? candidates.Select(c => (c.Funding, c.Cola)).Distinct().Count() : Math.Min(PurchaseFinalists, candidates.Count);
 
-        // How many steps Optimize reports: 9 claiming ages for the plan without a purchase, and with purchases to try on
+        // How many steps Optimize reports: 9 claiming ages (fewer while working: AgesWeighed) for the plan without a purchase, and with purchases to try on
         // the Retire On date, one for screening them and 9 for each finalist; then for each chance to buy with money
         // arriving, one for screening and 9 for each of its finalists (the best level purchase and, with COLAs weighed,
         // the best COLA one). Known before the run: a stage the plan's annuity limit cuts reports its steps at once.
         public static int TotalSteps(OptimizationInputs inputs)
         {
-            if (inputs.Purchase is not { } options) return ClaimingAges.Count;
+            int ages = AgesWeighed(inputs.Template).Count;
+            if (inputs.Purchase is not { } options) return ages;
             var candidates = AnnuityPurchase.Candidates(inputs.Template, options);
-            int steps = ClaimingAges.Count * (1 + FinalistCount(candidates, options)) + (candidates.Count > 0 ? 1 : 0);
+            int steps = ages * (1 + FinalistCount(candidates, options)) + (candidates.Count > 0 ? 1 : 0);
             foreach (var opportunity in AnnuityPurchase.ArrivalOpportunities(inputs.Template, options))
-                steps += ArrivalSteps(AnnuityPurchase.ArrivalCandidates(opportunity, options), options);
+                steps += ArrivalSteps(AnnuityPurchase.ArrivalCandidates(opportunity, options), options, ages);
             return steps;
         }
 
         // One arrival's stage: its screen, then a full search of each finalist
-        private static int ArrivalSteps(IReadOnlyList<AnnuityCandidate> candidates, AnnuityPurchaseOptions options) =>
-            candidates.Count == 0 ? 0 : 1 + ClaimingAges.Count * (options.ConsiderCola ? 2 : 1);
+        private static int ArrivalSteps(IReadOnlyList<AnnuityCandidate> candidates, AnnuityPurchaseOptions options, int ages) =>
+            candidates.Count == 0 ? 0 : 1 + ages * (options.ConsiderCola ? 2 : 1);
 
         // The same result, reporting as it goes: `listener` hears each finished step (from worker threads), and
         // cancelling the token stops the work, throwing OperationCanceledException.
@@ -99,7 +119,7 @@ namespace MonteCarloSimulation.Optimizer
                     var stage = AnnuityPurchase.ArrivalCandidates(opportunity, options);
                     if (current.Annuities.Count >= AnnuityPurchase.MaxAnnuities)
                     {
-                        progress.Done(ArrivalSteps(stage, options));
+                        progress.Done(ArrivalSteps(stage, options, AgesWeighed(template).Count));
                         continue;
                     }
                     if (BuyWithArrival(inputs, options, opportunity, stage, current, best, paths, progress, cancellationToken) is not { } kept) continue;
@@ -222,7 +242,7 @@ namespace MonteCarloSimulation.Optimizer
             OptimizationInputs inputs, SimulationParameters template, double[][] paths, Progress progress, CancellationToken cancellationToken)
         {
             var curve = inputs.SocialSecurity;
-            var ages = ClaimingAges;
+            var ages = AgesWeighed(template);
             var byAge = new ClaimingAgeResult[ages.Count];
             // The app's Automatic choices expand to every (order, conversion target) pair, up to 8.
             var candidates = AutomaticStrategy.Candidates(template);
@@ -312,7 +332,10 @@ namespace MonteCarloSimulation.Optimizer
             int n = inputs.Paths;
             double median = n % 2 == 1 ? left[n / 2] : (left[n / 2 - 1] + left[n / 2]) / 2;
 
-            return new PlanResult(new SpendOptimum(recommended, (double)survivors / n, claimingAges), median);
+            return new PlanResult(new SpendOptimum(recommended, (double)survivors / n, claimingAges)
+            {
+                NotWeighed = NotWeighed(template, inputs.SocialSecurity)
+            }, median);
         }
 
         // How many screened candidates get a full break-even search besides the first.

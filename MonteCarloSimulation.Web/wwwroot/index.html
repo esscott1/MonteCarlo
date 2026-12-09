@@ -79,12 +79,13 @@
                     <button type="button" role="tab" id="tab-assets" aria-controls="panel-assets" aria-selected="false" tabindex="-1" data-i18n="runner.tab.assets">Asset Classes</button>
                     <button type="button" role="tab" id="tab-money" aria-controls="panel-money" aria-selected="false" tabindex="-1" data-i18n="runner.tab.money">Your Money</button>
                     <button type="button" role="tab" id="tab-income" aria-controls="panel-income" aria-selected="false" tabindex="-1" data-i18n="runner.tab.income">Other Income</button>
+                    <button type="button" role="tab" id="tab-employment" aria-controls="panel-employment" aria-selected="false" tabindex="-1" data-i18n="runner.tab.employment">Employment</button>
                     <button type="button" role="tab" id="tab-annuity" aria-controls="panel-annuity" aria-selected="false" tabindex="-1"><span data-i18n="runner.tab.annuity">Annuity</span> <span class="paid-badge tab-badge" data-feature="annuity" data-display-only hidden></span></button>
                 </div>
 
                 <div class="tab-panel field-grid" role="tabpanel" id="panel-demographics" aria-labelledby="tab-demographics">
-                    <label><span data-i18n="form.retireOn">Retire On Date</span>
-                        <input type="date" name="retirementDate" value="2027-01-01" data-i18n-title="runner.retireOnTitle" title="Withdrawals begin on this date. Enter account balances as you expect them on this date; dollar amounts are in today's dollars." required>
+                    <label><span data-i18n="form.retireOn">Plan start date</span>
+                        <input type="date" name="retirementDate" value="2027-01-01" data-i18n-title="runner.retireOnTitle" title="The plan starts on this date: spending (and any job's pay) begins here. Enter account balances as you expect them on this date; dollar amounts are in today's dollars." required>
                     </label>
                     <label><span data-i18n="form.birthdate">Birthdate</span>
                         <input type="date" name="birthdate" value="1969-07-07" required>
@@ -96,7 +97,7 @@
                         <p class="subgroup-hint" data-filing-hint hidden data-i18n="form.marriedHint">Joint brackets, deduction and Medicare tiers, for two people the same age. Enter your household's combined Social Security.</p>
                     </fieldset>
                     <label><span data-i18n="runner.horizon">Horizon (years)</span>
-                        <input type="number" name="years" min="1" max="999" step="1" value="40" data-i18n-title="runner.yearsTitle" title="How many years the money must last, counted from the Retire On Date." required>
+                        <input type="number" name="years" min="1" max="999" step="1" value="40" data-i18n-title="runner.yearsTitle" title="How many years the money must last, counted from the plan start date." required>
                     </label>
                     <label><span data-i18n="runner.iterations">Iterations / Runs (99 max)</span>
                         <input type="number" name="iterations" min="1" max="99" step="1" value="20" required>
@@ -217,7 +218,7 @@
                                 <label><span data-i18n="form.arrivalAmount">Amount</span>
                                     <input type="text" inputmode="decimal" class="money-input" name="arrivalAmount0" pattern="[0-9,]*\.?[0-9]*" value="1,000,000" data-size-as="1,000,000" required data-requires="inheritance" data-free-value="0">
                                 </label>
-                                <label><span data-i18n="form.arrivalYears">Years after retiring</span>
+                                <label><span data-i18n="form.arrivalYears">Years after the plan starts</span>
                                     <input type="number" name="arrivalYears0" min="0" step="1" value="10" required data-requires="inheritance">
                                 </label>
                                 <label><span data-i18n="form.arrivalKind">Kind</span>
@@ -237,6 +238,23 @@
                         <label><span class="label-row"><span data-i18n="form.standardDeduction">Standard Ded. (Annual)</span> <span class="paid-badge" data-feature="standard-deduction" hidden></span></span>
                             <input type="text" inputmode="decimal" class="money-input" name="annualStandardDeduction" pattern="[0-9,]*\.?[0-9]*" value="16,000" data-married-value="32,000" required data-requires="standard-deduction">
                         </label>
+                    </fieldset>
+                </div>
+
+                <div class="tab-panel field-grid one-column" role="tabpanel" id="panel-employment" aria-labelledby="tab-employment" hidden>
+                    <fieldset class="subgroup">
+                        <legend data-i18n="form.employment.legend">A W-2 job</legend>
+                        <label><span data-i18n="form.employment.monthlyGross">Gross monthly pay</span>
+                            <input type="text" inputmode="decimal" class="money-input" name="employmentMonthlyGross" pattern="[0-9,]*\.?[0-9]*" value="0" data-size-as="10,000" data-i18n-title="form.employment.monthlyGrossTitle" title="Pay before taxes each month, in today's dollars. 0 means no job." required>
+                        </label>
+                        <label><span data-i18n="form.employment.startDate">Start date</span>
+                            <input type="date" name="employmentStartDate" value="2027-01-01" data-i18n-title="form.employment.startDateTitle" title="Your first paycheck in the plan; paychecks come monthly on this day. It follows the plan start date until you change it.">
+                        </label>
+                        <label><span data-i18n="form.employment.endDate">End date</span>
+                            <input type="date" name="employmentEndDate" data-i18n-title="form.employment.endDateTitle" title="Your last day worked: a paycheck on this day counts.">
+                        </label>
+                        <p class="subgroup-hint" data-i18n="form.employment.hint">Pay is taxed (federal income tax, Social Security and Medicare). What's left after your monthly spending is saved to Brokerage.</p>
+                        <p class="subgroup-hint" id="employment-ss-note" data-i18n="form.employment.earningsTest" hidden>Social Security starts while you're still working and before 67. The model doesn't hold back benefits for earnings (Social Security's earnings test), so check the start date with SSA.</p>
                     </fieldset>
                 </div>
 
@@ -273,7 +291,7 @@
                                 </select>
                             </label>
                             <label class="annuity-purchase" hidden><span data-i18n="runner.annuity.purchaseDate">Purchase date</span>
-                                <input type="date" name="annuityPurchaseDate" data-i18n-title="runner.annuity.purchaseDateTitle" title="The day it's bought: on or after your Retire On Date, before the plan ends." required disabled data-requires="annuity">
+                                <input type="date" name="annuityPurchaseDate" data-i18n-title="runner.annuity.purchaseDateTitle" title="The day it's bought: on or after your plan start date, before the plan ends." required disabled data-requires="annuity">
                             </label>
                             <p class="annuity-arrival-date subgroup-hint" hidden></p>
                             <div class="annuity-rate span-all" aria-live="polite" hidden>
@@ -283,7 +301,7 @@
                             </div>
                             <fieldset class="subgroup">
                                 <legend data-i18n="runner.annuity.type">Type</legend>
-                                <label class="checkbox-label"><input type="radio" name="annuityType" value="spia" checked data-requires="annuity"> <span>SPIA</span><sup class="footnote"><a href="#" class="footnote-ref" aria-label="Note 1: SPIA" data-i18n-aria-label="runner.annuity.noteSpiaAria">1</a><span class="footnote-tip" role="tooltip" data-i18n="runner.annuity.noteSpia">Single Premium Immediate Annuity: payments start on your Retire On Date, or on the purchase date for one you plan to buy.</span></sup></label>
+                                <label class="checkbox-label"><input type="radio" name="annuityType" value="spia" checked data-requires="annuity"> <span>SPIA</span><sup class="footnote"><a href="#" class="footnote-ref" aria-label="Note 1: SPIA" data-i18n-aria-label="runner.annuity.noteSpiaAria">1</a><span class="footnote-tip" role="tooltip" data-i18n="runner.annuity.noteSpia">Single Premium Immediate Annuity: payments start on your plan start date, or on the purchase date for one you plan to buy.</span></sup></label>
                                 <label class="checkbox-label"><input type="radio" name="annuityType" value="dia" data-requires="annuity"> <span>DIA</span><sup class="footnote"><a href="#" class="footnote-ref" aria-label="Note 2: DIA" data-i18n-aria-label="runner.annuity.noteDiaAria">2</a><span class="footnote-tip" role="tooltip" data-i18n="runner.annuity.noteDia">Deferred Income Annuity: payments start on the date you enter: at least 2 years from today for one you already own, or after the purchase date and within 2 years of it for one you plan to buy.</span></sup></label>
                                 <label class="annuity-start" hidden><span data-i18n="runner.annuity.start">Payments start</span>
                                     <input type="date" name="annuityStartDate" data-i18n-title="runner.annuity.startTitle" title="The date of the first payment: at least 2 years from today for an annuity you own, within 2 years after the purchase date for one you plan to buy." required disabled data-requires="annuity">

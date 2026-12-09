@@ -8,7 +8,8 @@ namespace MonteCarloSimulation.Web
     // The Scenario runner's results for a visitor without the tax-detail feature: the same response with the tax detail
     // removed from every year after each run's first few (FreeDefaults:TaxDetailTeaserYears, kept as a preview of Plus) -
     // brackets and the room to the next, harvested and 0% gains, Medicare IRMAA and MAGI, Roth conversions and who paid
-    // the ordinary tax. Each year's tax totals and effective rate, the spending, which account paid and the balances stay.
+    // the ordinary tax (the wages' part included). Each year's tax totals, payroll tax and effective rate, the spending,
+    // which account paid and the balances stay.
     // "taxDetail": false and "taxDetailYears" tell the page.
     //
     // The detail is left out as the response is written, in one pass: a type-info modifier skips those properties. (It
@@ -33,6 +34,7 @@ namespace MonteCarloSimulation.Web
             nameof(RunYearDetail.RothConversionOrdinaryTaxFromBrokerage),
             nameof(RunYearDetail.RothConversionOrdinaryTaxFromConversion),
             nameof(RunYearDetail.AnnuityPurchaseTax),
+            nameof(RunYearDetail.WageTax),
         }.Select(JsonNamingPolicy.CamelCase.ConvertName).ToArray();
 
         private static readonly string LifetimeIrmaa = JsonNamingPolicy.CamelCase.ConvertName(nameof(RunSummary.LifetimeIrmaaSurcharges));

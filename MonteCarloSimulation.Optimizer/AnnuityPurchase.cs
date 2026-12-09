@@ -10,7 +10,8 @@ namespace MonteCarloSimulation.Optimizer
     //     payment is ordinary income (no basis).
     //   - After-tax money: a non-qualified annuity, its price the basis that comes back tax-free over its first 312
     //     payments. Brokerage pays first: enough is sold to net its part after an estimate of the tax on the gains the
-    //     sale realizes (as if the sale were the first year's only income, so it can share that year's 0% band), and
+    //     sale realizes (stacked on the first year's wages, if a job pays then, and otherwise as that year's only
+    //     income, so it can share what's left of that year's 0% band), and
     //     the sale takes basis and gain in proportion, as Accounts.SellBrokerage does. Roth pays the rest, tax-free:
     //     its basis (contributions) first, then its gains, which are reachable only at 59.5 or older on the Retire On
     //     date (Accounts.EligibleRoth).
@@ -32,7 +33,8 @@ namespace MonteCarloSimulation.Optimizer
         {
             if (template.Annuities.Count >= MaxAnnuities) return [];
             var year = RetirementTimeline.Build(template)[0];
-            double capacity = year.TaxYear.BrokerageNetCapacity(Brokerage(template), GainFraction(template), 0, 0)
+            // A working first year's wages are already in the brackets when the sale's gains are taxed
+            double capacity = year.TaxYear.BrokerageNetCapacity(Brokerage(template), GainFraction(template), year.WageIncome, 0)
                 + Math.Max(0, template.InitialRothBasis) + (year.AgeEligible ? Math.Max(0, template.InitialRothUnrealizedGain) : 0);
             return Steps(template, options, capacity);
         }
@@ -144,8 +146,9 @@ namespace MonteCarloSimulation.Optimizer
             var year = RetirementTimeline.Build(template)[0];
             double brokerage = Brokerage(template);
             double gainFraction = GainFraction(template);
-            double fromBrokerage = Math.Min(amount, year.TaxYear.BrokerageNetCapacity(brokerage, gainFraction, 0, 0));
-            double sale = fromBrokerage > 0 ? Math.Min(brokerage, year.TaxYear.GrossUpBrokerageSale(fromBrokerage, gainFraction, 0, 0)) : 0;
+            // On top of a working first year's wages, if any
+            double fromBrokerage = Math.Min(amount, year.TaxYear.BrokerageNetCapacity(brokerage, gainFraction, year.WageIncome, 0));
+            double sale = fromBrokerage > 0 ? Math.Min(brokerage, year.TaxYear.GrossUpBrokerageSale(fromBrokerage, gainFraction, year.WageIncome, 0)) : 0;
             double rest = amount - fromBrokerage;
             double rothBasis = Math.Min(Math.Max(0, rest), Math.Max(0, template.InitialRothBasis));
             double rothGain = year.AgeEligible ? Math.Min(Math.Max(0, rest - rothBasis), Math.Max(0, template.InitialRothUnrealizedGain)) : 0;

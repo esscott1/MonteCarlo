@@ -83,7 +83,7 @@ window.Inputs = (() => {
         document.querySelectorAll('.money-input').forEach(initMoneyInput);
     }
 
-    // --- Money arriving (Other Income, both pages): up to 3 rows of an amount, the years after retiring it arrives
+    // --- Money arriving (Other Income, both pages): up to 3 rows of an amount, the years after the plan starts it arrives
     // and its kind, After-tax (into Brokerage) or Tax Deferred (into Tax Deferred). The first row is always there (0 for
     // none); rows after it come from Add and have their own Remove, and are hidden while the inheritance feature is
     // locked, so a Free visitor sees the one locked row. Inputs are named by row: arrivalAmount0, arrivalYears0, ... ---
@@ -96,7 +96,7 @@ window.Inputs = (() => {
     const arrivalInput = (row, field) => row.querySelector(`[name^="arrival${field}"]`);
 
     // The last model year money can arrive in, as MoneyArrival.LastYear: the horizon's last calendar year, one less when
-    // the window ends on January 1 (a January 1 Retire On date). Null until both are filled in.
+    // the window ends on January 1 (a January 1 plan start date). Null until both are filled in.
     function lastArrivalYear(form) {
         const years = Number(form.elements['years']?.value);
         const retire = form.elements['retirementDate']?.value ?? '';
@@ -217,6 +217,79 @@ window.Inputs = (() => {
         });
         renumberArrivals(form);
     }
+
+    // --- Employment (both pages, every tier): one W-2 job's gross pay a month (0 for none), its start date, which follows
+    // the plan start date until it's edited, and its last day worked, required while there's pay ---
+
+    const employmentInput = (form, field) => form.elements[`employment${field}`];
+
+    // The checks the server makes on the dates, in the page's language, while there's pay
+    function checkEmployment(form) {
+        const start = employmentInput(form, 'StartDate');
+        const end = employmentInput(form, 'EndDate');
+        if (!start || !end) return;
+        const pay = parseNumber(employmentInput(form, 'MonthlyGross').value) || 0;
+        const planStart = form.elements['retirementDate']?.value ?? '';
+        start.setCustomValidity(pay > 0 && !start.value ? t('inputs.employmentStartRequired') : '');
+        end.setCustomValidity(pay <= 0 ? ''
+            : !end.value ? t('inputs.employmentEndRequired')
+            : start.value && end.value <= start.value ? t('inputs.employmentEndAfterStart')
+            : planStart && end.value <= planStart ? t('inputs.employmentEndAfterPlanStart')
+            : '');
+    }
+
+    function initEmployment(form) {
+        const start = employmentInput(form, 'StartDate');
+        if (!start) return;
+        const planStart = form.elements['retirementDate'];
+        const follow = () => {
+            if (start.dataset.chosen !== 'true' && planStart.value) start.value = planStart.value;
+            checkEmployment(form);
+        };
+        start.addEventListener('input', () => { start.dataset.chosen = 'true'; });
+        for (const type of ['input', 'change']) {
+            planStart.addEventListener(type, follow);
+            for (const field of ['MonthlyGross', 'StartDate', 'EndDate']) employmentInput(form, field).addEventListener(type, () => checkEmployment(form));
+        }
+        // The messages are in the page's language
+        document.addEventListener('i18n:change', () => checkEmployment(form));
+        follow();
+    }
+
+    // The job as /api/run and /api/optimal take it, or null for none (0 pay)
+    function readEmployment(form) {
+        const pay = employmentInput(form, 'MonthlyGross');
+        const monthlyGross = pay ? parseNumber(pay.value) || 0 : 0;
+        if (!(monthlyGross > 0)) return null;
+        return {
+            monthlyGross,
+            startDate: employmentInput(form, 'StartDate').value || null,
+            endDate: employmentInput(form, 'EndDate').value || null,
+        };
+    }
+
+    // Fills the tab from a hand-off, a shared link or Gordon (after the plan start date): null or 0 pay is no job, which
+    // puts the start back on the plan start date
+    function setEmployment(form, job) {
+        const pay = employmentInput(form, 'MonthlyGross');
+        if (!pay) return;
+        const start = employmentInput(form, 'StartDate');
+        const end = employmentInput(form, 'EndDate');
+        const planStart = form.elements['retirementDate']?.value ?? '';
+        if (job && job.monthlyGross > 0) {
+            pay.value = formatWithCommas(String(job.monthlyGross));
+            start.value = job.startDate || planStart;
+            start.dataset.chosen = String(start.value !== planStart);
+            end.value = job.endDate || '';
+        } else {
+            pay.value = '0';
+            start.value = planStart;
+            delete start.dataset.chosen;
+            end.value = '';
+        }
+        checkEmployment(form);
+    }
+
 
     // --- The tabs: click or arrow keys to switch, the choice remembered (per page) for the next visit ---
 
@@ -564,6 +637,9 @@ window.Inputs = (() => {
         initMoneyArrivals,
         readMoneyArrivals,
         setMoneyArrivals,
+        initEmployment,
+        readEmployment,
+        setEmployment,
         sizeInputs,
         formatAsOf,
         initFormFootnotes,

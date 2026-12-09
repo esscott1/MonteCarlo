@@ -25,6 +25,7 @@ namespace MonteCarloSimulation.Optimizer
             SocialSecurityStartDate = p.SocialSecurityStartDate,
             SocialSecurityMonthlyAmount = p.SocialSecurityMonthlyAmount,
             Annuities = p.Annuities,
+            Employment = p.Employment,
             FilingStatus = p.FilingStatus,
             AnnualStandardDeduction = p.AnnualStandardDeduction,
             EnableRothConversions = p.EnableRothConversions,

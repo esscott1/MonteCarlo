@@ -492,7 +492,9 @@ namespace MonteCarloSimulation.Core.Tests
         [InlineData(ConversionTaxFunding.BridgeAware, false)]
         [InlineData(ConversionTaxFunding.FromConversion, true)]
         [InlineData(ConversionTaxFunding.Brokerage, true)]
-        public void EveryYear_OrdinaryTaxSources_SumToOrdinaryTax(ConversionTaxFunding rule, bool annuity)
+        [InlineData(ConversionTaxFunding.FromConversion, true, true)]
+        [InlineData(ConversionTaxFunding.Brokerage, false, true)]
+        public void EveryYear_OrdinaryTaxSources_SumToOrdinaryTax(ConversionTaxFunding rule, bool annuity, bool job = false)
         {
             // What the main page's "who paid" footnote shows must add up to the ordinary tax line, every year.
             var parameters = new SimulationParameters
@@ -517,7 +519,9 @@ namespace MonteCarloSimulation.Core.Tests
                             Purchase = new PlannedPurchase(new DateOnly(2031, 5, 1), PurchaseSource.Brokerage, 120_000)
                         }
                     ]
-                    : []
+                    : [],
+                // A job until mid-2036, overlapping Social Security and the annuities
+                Employment = job ? new Employment(9_000, new DateOnly(2027, 3, 1), new DateOnly(2036, 6, 30)) : null
             };
             var timeline = RetirementTimeline.Build(parameters);
             var strategy = WithdrawalStrategies.For(parameters.WithdrawalStrategy);
@@ -525,7 +529,7 @@ namespace MonteCarloSimulation.Core.Tests
             for (int seed = 0; seed < 20; seed++)
                 foreach (var y in RunSimulator.Simulate(parameters, timeline, strategy, new Random(seed)).Years)
                     Assert.Equal(y.OrdinaryTaxAmount,
-                        y.SocialSecurityTax + y.AnnuityTax + y.TaxDeferredWithdrawalTax
+                        y.WageTax + y.SocialSecurityTax + y.AnnuityTax + y.TaxDeferredWithdrawalTax
                         + y.RothConversionOrdinaryTaxFromBrokerage + y.RothConversionOrdinaryTaxFromConversion, 6);
         }
 

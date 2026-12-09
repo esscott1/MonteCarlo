@@ -79,6 +79,9 @@ window.Gordon = (() => {
                 // The first money-arriving row (Inputs.initMoneyArrivals), which Gordon fills as an after-tax inheritance
                 inheritance: num('arrivalAmount0'),
                 inheritanceYears: Number(el['arrivalYears0'].value),
+                // The Employment tab's job: its gross monthly pay (0 for none) and last day worked
+                jobPay: num('employmentMonthlyGross'),
+                jobEnd: el['employmentEndDate'].value,
                 socialSecurityMonthly: num('socialSecurityMonthlyAmount'),
                 socialSecurityStart: el['socialSecurityStartDate'].value,
                 mix: { stocks: Number(el['stockAllocation'].value), bonds: Number(el['bondAllocation'].value), cash: Number(el['cashAllocation'].value) },
@@ -105,6 +108,11 @@ window.Gordon = (() => {
                     setValue('arrivalKind0', 'afterTax');
                     setValue('arrivalYears0', value.years);
                     return setMoney('arrivalAmount0', value.amount);
+                // The job's pay, starting on the plan start date (0: no job); its end date follows
+                case 'setJobPay':
+                    Inputs.setEmployment(form, value > 0 ? { monthlyGross: value, startDate: el['retirementDate'].value, endDate: el['employmentEndDate'].value } : null);
+                    return el['employmentMonthlyGross'];
+                case 'setJobEnd': return setValue('employmentEndDate', value);
                 case 'setSocialSecurityAmount': return setMoney('socialSecurityMonthlyAmount', value);
                 // Its input event marks the date as chosen, so it no longer follows the birthdate
                 case 'setSocialSecurityStart': return setValue('socialSecurityStartDate', value);

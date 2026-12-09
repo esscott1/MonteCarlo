@@ -30,6 +30,9 @@ namespace MonteCarloSimulation.Core
         // Income annuities the household already owns (the Scenario runner's Annuity tab), each paid and taxed on its own
         // terms. Empty: none.
         public IReadOnlyList<Annuity> Annuities { get; set; } = [];
+        // One W-2 job (Employment): its pay is income in the years it's paid, taxed first, and anything above the year's
+        // spending is saved to Brokerage. Null: no job.
+        public Employment? Employment { get; set; }
         // Picks the bracket tables and Medicare IRMAA tiers (FederalTaxBrackets.For).
         public FilingStatus FilingStatus { get; set; } = FilingStatus.Single;
         // Annual standard deduction, in today's (2026) dollars.

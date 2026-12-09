@@ -25,6 +25,8 @@ namespace MonteCarloSimulation.Web
         public bool EnableRothConversions { get; set; }
         // The Annuity tab (Plus, its COLA too): the annuities already owned, 0-3 rows (AnnuityRequest). None is no annuity.
         public List<AnnuityRequest> Annuities { get; set; } = [];
+        // The Employment tab (every tier): one W-2 job, or null/0 pay for none (EmploymentRequest)
+        public EmploymentRequest? Employment { get; set; }
 
         public bool HasAnnuity => Annuities is { Count: > 0 };
 
@@ -52,6 +54,7 @@ namespace MonteCarloSimulation.Web
                 SocialSecurityStartDate = SocialSecurityStartDate,
                 SocialSecurityMonthlyAmount = SocialSecurityMonthlyAmount,
                 Annuities = AnnuityRequest.ToAnnuities(Annuities, RetirementDate, MoneyArrivals),
+                Employment = EmploymentRequest.ToEmployment(Employment),
                 AnnualStandardDeduction = AnnualStandardDeduction,
                 EnableRothConversions = EnableRothConversions,
                 ScenarioDescription = MixDescription()
@@ -86,7 +89,7 @@ namespace MonteCarloSimulation.Web
             else
             {
                 if (RetirementDate < new DateOnly(FederalTaxBrackets.Year, 1, 1) || RetirementDate <= Birthdate || RetirementDate > Birthdate.AddYears(100))
-                    errors["retirementDate"] = $"Retire On Date must be after your birthdate, no earlier than {FederalTaxBrackets.Year}, and before age 100.";
+                    errors["retirementDate"] = $"Plan start date must be after your birthdate, no earlier than {FederalTaxBrackets.Year}, and before age 100.";
                 else retirementValid = true;
                 if (SocialSecurityStartDate < Birthdate.AddYears(62) || SocialSecurityStartDate > Birthdate.AddYears(70))
                     errors["socialSecurityStartDate"] = "Social Security can start between ages 62 and 70.";
@@ -100,6 +103,7 @@ namespace MonteCarloSimulation.Web
             if (SocialSecurityMonthlyAmount < 0) errors["socialSecurityMonthlyAmount"] = "Must be non-negative.";
             if (AnnualStandardDeduction < 0) errors["annualStandardDeduction"] = "Must be non-negative.";
             AnnuityRequest.Validate(Annuities, RetirementDate, Years, retirementValid, MoneyArrivals, errors);
+            EmploymentRequest.Validate(Employment, RetirementDate, Years, retirementValid, errors);
             FilingStatusInput.Validate(this, errors);
             ValidateAssetMix(errors);
             return errors;

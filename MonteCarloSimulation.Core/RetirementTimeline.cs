@@ -8,7 +8,9 @@ namespace MonteCarloSimulation.Core
     // AnnuityPayments is the most payments any one of them makes, and AnnuityIncomeEach each one's income, in the
     // parameters' order (for the year table). So is the money arriving at the end of the year, summed by account
     // (MoneyArrival). The engine reads these fields; it never walks the lists itself. Planned is null unless an annuity is
-    // bought during the plan (PlannedPurchase): then it holds what the run needs for those purchases this year.
+    // bought during the plan (PlannedPurchase): then it holds what the run needs for those purchases this year. A job's
+    // pay (Employment) is laid out here too: WageMonths paychecks, WageIncome their gross and PayrollTax the employee's
+    // Social Security and Medicare tax on it (all 0 without a job).
     internal sealed record RetirementYear(
         int Index,
         int CalendarYear,
@@ -28,7 +30,10 @@ namespace MonteCarloSimulation.Core
         AmountList AnnuityIncomeEach,
         double ArrivalAfterTax,
         double ArrivalTaxDeferred,
-        PlannedYear? Planned)
+        PlannedYear? Planned,
+        int WageMonths = 0,
+        double WageIncome = 0,
+        double PayrollTax = 0)
     {
         // The 59.5 early-withdrawal gate, judged at the start of the year: turning 59.5 mid-year unlocks
         // Tax Deferred and Roth gains from the following year.
@@ -122,6 +127,16 @@ namespace MonteCarloSimulation.Core
                 int medicareMonths = MedicareMonths(parameters.Birthdate, start, stop);
                 double? rmdDivisor = RequiredMinimumDistributions.DivisorFor(parameters.Birthdate, calendarYear);
                 var taxYear = TaxYear.For(tables, parameters.AnnualStandardDeduction * inflationFactor, inflationFactor);
+                int wageMonths = 0;
+                double wageIncome = 0, payrollTax = 0;
+                if (parameters.Employment is { } job)
+                {
+                    // Paychecks from the job's start through its last day worked, inside this model year
+                    var lastDay = job.End.AddDays(1);
+                    wageMonths = SocialSecurityPayments(job.Start, start, stop < lastDay ? stop : lastDay);
+                    wageIncome = job.MonthlyGross * inflationFactor * wageMonths;
+                    payrollTax = Core.PayrollTax.For(wageIncome, inflationFactor, parameters.FilingStatus);
+                }
 
                 years.Add(new RetirementYear(years.Count, calendarYear, start, stop, fraction, inflationFactor, ageAtStart, payments,
                     annuityPayments, annuityIncome, annuityTaxable, medicareMonths, tables.MedicarePeople, rmdDivisor, taxYear,
@@ -129,7 +144,8 @@ namespace MonteCarloSimulation.Core
                     anyPlanned
                         ? new PlannedYear(plannedIncome, ScheduledIn(annuities, start, stop, nextYearStart.DayNumber - yearStart.DayNumber),
                             new AmountList(arrivalPurchasedEach))
-                        : null));
+                        : null,
+                    wageMonths, wageIncome, payrollTax));
             }
 
             return years;

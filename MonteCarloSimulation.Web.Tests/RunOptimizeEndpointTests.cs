@@ -174,6 +174,39 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         }
 
+        [Fact]
+        public async Task AJob_IsPartOfThePlanOptimizeRuns_AndItsSocialSecurityAges()
+        {
+            var request = DefaultRequest();
+            request.SocialSecurityStartDate = new DateOnly(2036, 7, 7); // 67
+            request.SocialSecurityMonthlyAmount = 3_900;
+            // Born 1969-07-07: the job's last day is the 65th birthday
+            request.Employment = new EmploymentRequest { MonthlyGross = 12_000, StartDate = new DateOnly(2027, 1, 1), EndDate = new DateOnly(2034, 7, 7) };
+
+            using var response = await PostAsync("/api/run/optimize", request);
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var events = Events(await response.Content.ReadAsStringAsync());
+            var figures = await factory.Services.GetRequiredService<SpiaPayoutIndex>().CurrentAsync();
+            var purchase = OptimalRequest.PurchaseOptionsAt(figures, request.AgeAtRetirement, female: false, cola: true, afterTax: true,
+                OptimalRequest.ArrivalAges(request.Birthdate, request.RetirementDate, request.MoneyArrivals));
+            var inputs = request.ToOptimizerInputs(purchase);
+            Assert.NotNull(inputs.Template.Employment);
+            Assert.Equal(SpendingOptimizer.TotalSteps(inputs), events[0].GetProperty("totalSteps").GetInt32());
+            var optimum = events[^2].GetProperty("optimum");
+            Assert.Equal(new[] { 62, 63, 64 }, optimum.GetProperty("notWeighed").EnumerateArray().Select(a => a.GetProperty("age").GetInt32()));
+            Assert.Equal(JsonSerializer.Serialize(SpendingOptimizer.Optimize(inputs).Optimum, AppJsonOptions), optimum.GetRawText());
+
+            // Optimize Social Security weighs the same ages
+            var ss = SocialSecurityRequestFor(request);
+            ss.Employment = request.Employment;
+            using var ssResponse = await PostSocialSecurityAsync(ss);
+            Assert.Equal(HttpStatusCode.OK, ssResponse.StatusCode);
+            using var choice = JsonDocument.Parse(await ssResponse.Content.ReadAsStringAsync());
+            Assert.Equal(Enumerable.Range(65, 6), choice.RootElement.GetProperty("byAge").EnumerateArray().Select(a => a.GetProperty("age").GetInt32()));
+            Assert.InRange(choice.RootElement.GetProperty("best").GetProperty("age").GetInt32(), 65, 70);
+        }
+
         // --- Optimize Social Security: the best birthday 62-70 at the runner's own spend ---
 
         private static SocialSecurityRequest SocialSecurityRequestFor(RunRequest run) => new()
