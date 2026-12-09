@@ -239,9 +239,9 @@ description: "Task list for #118: an Employment tab, a W-2 job's pay as income"
 
 ## Phase 6: Polish & cross-cutting
 
-- [ ] T043 Run `node tools/i18n/review-sheet.mjs`. Then run `dotnet test MonteCarlo.sln -c Release` and, from Git Bash, `node --test .github/scripts/*.test.mjs tools/*/*.test.mjs`. Everything must pass.
+- [X] T043 Run `node tools/i18n/review-sheet.mjs`. Then run `dotnet test MonteCarlo.sln -c Release` and, from Git Bash, `node --test .github/scripts/*.test.mjs tools/*/*.test.mjs`. Everything must pass.
 - [X] T044 [P] Time the Optimal page's default request with and without a job (Release, 3 runs each), against T002. Record it for the PR (SC-005).
-- [ ] T045 [P] Optional: run the Strategy Lab with `--quick` and confirm the summary's numbers equal the last published ones.
+- [ ] T045 [P] Optional (skipped: the Strategy Lab's households have no job, and the no-job baseline compare was identical): run the Strategy Lab with `--quick` and confirm the summary's numbers equal the last published ones.
 - [X] T046 Update `CLAUDE.md`:
   - "What this is";
   - the timeline (the plan start date, wages in year 0, replacing "no wages in the retirement year");
@@ -250,8 +250,8 @@ description: "Task list for #118: an Employment tab, a W-2 job's pay as income"
   - both pages' tab lists, the Optimizer's start-age rule and `notWeighed`;
   - the hand-off, shared links v3 and Gordon.
   Update `README.md`'s inputs list.
-- [ ] T047 Do the quickstart.md browser check with headless Chrome or the browser tools: Free and Plus, both pages, links, Gordon, Spanish. Fix what it finds.
-- [ ] T048 Mark the tasks done, commit by phase (`#118 <what changed>`, staging by path), and push.
+- [X] T047 Do the quickstart.md browser check with headless Chrome or the browser tools: Free and Plus, both pages, links, Gordon, Spanish. Fix what it finds.
+- [X] T048 Mark the tasks done, commit by phase (`#118 <what changed>`, staging by path), and push.
 
 ---
 
