@@ -363,6 +363,46 @@ namespace MonteCarloSimulation.StrategyLab
             return sorted[lower] + (sorted[upper] - sorted[lower]) * (position - lower);
         }
 
+        // Roth contributions in working years (the contributions set): per household, the best 82.5% spend of the app's
+        // eight (order, line) pairs under a contribution rule against the best of the same eight under another (by
+        // default the app's rule, R3, against none, R0), as the app would pick each. A rule passes when no more than
+        // LossShareLimit of households are lowered by more than LossThreshold.
+        public const double ContributionLossThreshold = 0.005;
+        public const double ContributionLossShareLimit = 0.05;
+
+        public static ContributionComparison CompareContributions(IReadOnlyList<ResultRow> rows, int seed, string? rule = null, string? against = null)
+        {
+            rule ??= Candidates.ZeroRateSale.Code;
+            against ??= Candidates.NoContributions.Code;
+            string with = "+" + rule, without = "+" + against;
+            var diffs = rows.GroupBy(r => r.ScenarioId)
+                .Select(g =>
+                {
+                    double bestWith = g.Where(r => r.Combination.EndsWith(with)).Select(r => r.Spend825).DefaultIfEmpty(0).Max();
+                    double bestWithout = g.Where(r => r.Combination.EndsWith(without)).Select(r => r.Spend825).DefaultIfEmpty(0).Max();
+                    return (BestWith: bestWith, BestWithout: bestWithout);
+                })
+                .Where(b => b.BestWithout >= MinimumBaselineSpend)
+                .Select(b => b.BestWith / b.BestWithout - 1)
+                .ToArray();
+            double shareLowered = Share(diffs, d => d < -ContributionLossThreshold);
+            return new ContributionComparison(
+                rule, against, diffs.Length, Mean(diffs), Bootstrap(diffs, Mean, new Random(seed)),
+                shareLowered, Share(diffs, d => d > ContributionLossThreshold),
+                ContributionLossThreshold, ContributionLossShareLimit,
+                PassesBar: shareLowered <= ContributionLossShareLimit);
+        }
+
+        // What Model Info shows: the app's rule against none, with every other rule measured against none beside it.
+        public static ContributionComparison ContributionsSummary(IReadOnlyList<ResultRow> rows, int seed) =>
+            CompareContributions(rows, seed) with
+            {
+                Alternatives = Candidates.ContributionRules
+                    .Where(r => r != Candidates.NoContributions && r != Candidates.ZeroRateSale)
+                    .Select(r => CompareContributions(rows, seed, r.Code))
+                    .ToList()
+            };
+
         // 95% bootstrap interval (percentile method), resampling scenarios.
         internal static double[] Bootstrap(double[] values, Func<double[], double> statistic, Random rng)
         {
@@ -445,7 +485,16 @@ namespace MonteCarloSimulation.StrategyLab
         List<OrderChoice>? OrderChoice,
         OptimalDefaultsComparison? OptimalDefaults,
         ConversionChoice? ConversionChoice,
-        ScheduleStudyResult? ScheduleStudy = null);
+        ScheduleStudyResult? ScheduleStudy = null,
+        ContributionComparison? Contributions = null);
+
+    // Roth contributions while working (the lab's contributions set), carried in the published summary for the Model
+    // Info page: Rule against Against (contribution rule codes). Differences are fractions of the 82.5% spend;
+    // ShareLowered and ShareRaised count households whose change is beyond LossThreshold either way. Alternatives: the
+    // other rules measured, each against the same Against.
+    internal sealed record ContributionComparison(
+        string Rule, string Against, int ScenariosCompared, double MeanSpendDiff, double[] MeanCi, double ShareLowered, double ShareRaised,
+        double LossThreshold, double LossShareLimit, bool PassesBar, List<ContributionComparison>? Alternatives = null);
 
     // The app's pick of order and conversion line, against the best of every combination per household (Rows use
     // OrderChoice's shape, with "best" meaning best of all). TargetShares: how often each target wins the ideal

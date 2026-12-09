@@ -217,6 +217,39 @@ function funding(s) {
         ${app ? `<p>${t('info.funding.appUses', { code: code(app.code), definition: labDefinition(app) })}</p>` : ''}`;
 }
 
+// Roth contributions while working: on the lab's households each given a job, the app's pick of order and
+// conversion line under its contribution rule (the most allowed, selling Brokerage only at 0%), against the same
+// pick without contributions, with the other rules measured beside it.
+function contributions(s) {
+    const c = s.contributions;
+    const threshold = share(c.lossThreshold, 1);
+    const ruleNames = {
+        R1: t('info.contributions.rule.anySale'),
+        R2: t('info.contributions.rule.surplusOnly'),
+        R3: t('info.contributions.rule.zeroRateSale')
+    };
+    const ruleRow = (r, app) => `<tr class="${app ? 'recommended-row' : ''}">
+            <td>${code(r.rule)} ${ruleNames[r.rule] ?? ''}${app ? ` <span class="info-meta">${t('info.contributions.appsRule')}</span>` : ''}</td>
+            <td class="num ${tone(r.meanSpendDiff)}">${pct(r.meanSpendDiff, 2)}</td>
+            <td class="num">${t('info.range', { from: pct(r.meanCi[0], 2), to: pct(r.meanCi[1], 2) })}</td>
+            <td class="num">${share(r.shareLowered, 1)}</td>
+            <td class="num">${share(r.shareRaised, 1)}</td></tr>`;
+    const rows = [ruleRow(c, true), ...(c.alternatives ?? []).map((r) => ruleRow(r, false))];
+    // The share lowered is what the bar judges: highlighted when it passes
+    return `
+        <p class="info-lede">${t('info.contributions.lede', { households: c.scenariosCompared.toLocaleString('en-US') })}</p>
+        <div class="stat-grid">
+            <div class="stat-tile"><b>${pct(c.meanSpendDiff, 2)}</b><span>${t('info.contributions.mean', { from: pct(c.meanCi[0], 2), to: pct(c.meanCi[1], 2) })}</span></div>
+            <div class="stat-tile${c.passesBar ? ' key' : ''}"><b>${share(c.shareLowered, 1)}</b><span>${t('info.contributions.lowered', { threshold })}</span></div>
+            <div class="stat-tile"><b>${share(c.shareRaised, 1)}</b><span>${t('info.contributions.raised', { threshold })}</span></div>
+        </div>
+        <p>${t('info.contributions.bar', { limit: share(c.lossShareLimit), threshold })}</p>
+        <p>${t(c.passesBar ? 'info.contributions.verdict' : 'info.contributions.verdictFails')}</p>
+        ${c.alternatives?.length ? `<h3>${t('info.contributions.rules')}</h3>
+        ${table([t('info.col.rule'), t('info.col.average'), t('info.col.interval'), t('info.contributions.col.lowered', { threshold }), t('info.contributions.col.raised', { threshold })], rows)}
+        <p>${t('info.contributions.rulesNote')}</p>` : ''}`;
+}
+
 // How the app picks the withdrawal order: each order under the 12% fill against the best order
 // for the same household.
 function orderChoice(s) {
@@ -522,6 +555,7 @@ function render() {
         section('tested', t('info.section.tested'), whatWasTested(s)),
         section('definitions', t('info.section.definitions'), definitions(s)),
         s.funding ? section('funding', t('info.section.funding'), funding(s)) : '',
+        s.contributions ? section('contributions', t('info.section.contributions'), contributions(s)) : '',
         section('choosing', t('info.section.choosing'),
             (s.orderChoice ? orderChoice(s) : '') + (s.conversionChoice ? conversionChoice(s) : '') + `<h3>${t('info.direct.heading')}</h3>` + directQuestion(s)),
         s.scheduleStudy ? section('early-conversion', t('info.section.earlyConversion'), earlyConversion(s)) : '',

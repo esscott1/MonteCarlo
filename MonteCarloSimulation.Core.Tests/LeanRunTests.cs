@@ -111,6 +111,19 @@ namespace MonteCarloSimulation.Core.Tests
             return parameters;
         }
 
+        private static SimulationParameters Contributing(SimulationParameters parameters, RothContributionRule rule)
+        {
+            parameters.RothContributions = rule;
+            return parameters;
+        }
+
+        private static SimulationParameters Married(SimulationParameters parameters)
+        {
+            parameters.FilingStatus = FilingStatus.MarriedJoint;
+            parameters.AnnualStandardDeduction = 32_000;
+            return parameters;
+        }
+
         public static TheoryData<WithdrawalStrategy, RothConversionTarget, ConversionTaxFunding> Combinations()
         {
             var data = new TheoryData<WithdrawalStrategy, RothConversionTarget, ConversionTaxFunding>();
@@ -143,8 +156,13 @@ namespace MonteCarloSimulation.Core.Tests
                 // Annuities bought during the plan, from each balance and from money arriving
                 WithPlannedPurchases(Parameters(new DateOnly(1975, 9, 30), new DateOnly(2027, 1, 1), 95_000)),
                 WithArrivalPurchase(Parameters(new DateOnly(1961, 5, 2), new DateOnly(2027, 7, 1), 130_000)),
-                // A job paying into the early years, overlapping Social Security and an annuity
-                WithJob(Parameters(new DateOnly(1966, 9, 30), new DateOnly(2027, 1, 1), 150_000))
+                // A job paying into the early years, overlapping Social Security and an annuity: paid less than the spending,
+                // so its Roth contributions are Brokerage sales, tax-free (the app's rule) or whatever their tax (the lab's)
+                WithJob(Parameters(new DateOnly(1966, 9, 30), new DateOnly(2027, 1, 1), 150_000)),
+                Contributing(WithJob(Parameters(new DateOnly(1966, 9, 30), new DateOnly(2027, 1, 1), 150_000)), RothContributionRule.AnySale),
+                Contributing(WithJob(Parameters(new DateOnly(1966, 9, 30), new DateOnly(2027, 1, 1), 150_000)), RothContributionRule.SurplusOnly),
+                // A married couple paid more than they spend: the contributions come out of the pay's surplus
+                Married(WithJob(Parameters(new DateOnly(1966, 9, 30), new DateOnly(2027, 1, 1), 70_000)))
             };
             var strategy = WithdrawalStrategies.For(order);
             var ceiling = ConversionTargets.CeilingFor(target);

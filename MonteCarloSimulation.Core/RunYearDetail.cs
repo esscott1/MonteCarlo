@@ -87,8 +87,14 @@ namespace MonteCarloSimulation.Core
         public required double RequiredMinimumDistribution { get; init; }
         public required double? RmdDivisor { get; init; }
         public required double RmdSurplusToBrokerage { get; init; }
-        // After-tax pay, Social Security and annuity income beyond the year's spending, saved to Brokerage.
+        // After-tax pay, Social Security and annuity income beyond the year's spending, saved to Brokerage. In a year that
+        // contributes to Roth, what was saved after the part that went to Roth (RmdSurplusToBrokerage likewise).
         public required double IncomeSurplusToBrokerage { get; init; }
+        // The year's Roth IRA contribution (RothContributionYear; only in years with wages, 0 otherwise): what went into Roth
+        // balance and basis, and the gross Brokerage sale that funded the part the year's surplus couldn't (inside
+        // BrokerageWithdrawal, its gains inside RealizedGains and their tax inside CapitalGainsTaxAmount).
+        public required double RothContribution { get; init; }
+        public required double RothContributionFromBrokerage { get; init; }
         // The job's pay this year (Employment): gross wages, the paychecks, the federal income tax on them (stacked first,
         // part of OrdinaryTaxAmount) and the employee's payroll tax (Social Security and Medicare; not income tax, so not in
         // OrdinaryTaxAmount). All 0 without a job.

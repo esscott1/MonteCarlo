@@ -17,16 +17,22 @@ namespace MonteCarloSimulation.StrategyLab
     // A rule for where a conversion's tax comes from (Core's ConversionTaxFunding).
     internal sealed record FundingRule(string Code, string Name, string Definition, ConversionTaxFunding Value);
 
-    // One (order, policy[, funding]) combination evaluated on every scenario. A null Funding uses the app's
-    // current default; the code names the funding rule only when it's set explicitly.
-    internal sealed record Combination(WithdrawalOrder Order, ConversionPolicy Policy, FundingRule? Funding = null)
+    // A rule for a working year's Roth IRA contributions (Core's RothContributionRule).
+    internal sealed record ContributionRule(string Code, string Name, string Definition, RothContributionRule Value);
+
+    // One (order, policy[, funding][, contribution]) combination evaluated on every scenario. A null Funding or
+    // Contribution uses the app's current default; the code names a rule only when it's set explicitly.
+    internal sealed record Combination(WithdrawalOrder Order, ConversionPolicy Policy, FundingRule? Funding = null, ContributionRule? Contribution = null)
     {
-        public string Code => Funding is null ? $"{Order.Code}+{Policy.Code}" : $"{Order.Code}+{Policy.Code}+{Funding.Code}";
+        public string Code => $"{Order.Code}+{Policy.Code}"
+            + (Funding is null ? "" : $"+{Funding.Code}")
+            + (Contribution is null ? "" : $"+{Contribution.Code}");
     }
 
     // A set of combinations run together. The baseline comes first: every other combination is compared with it.
     // ProRataCode is the Pro-rata combination the report's case study and subsets compare against the baseline.
-    internal sealed record CandidateSet(string Name, IReadOnlyList<Combination> All, string ProRataCode)
+    // WithJobs: the set's households each get a job (ScenarioGenerator.WithJob).
+    internal sealed record CandidateSet(string Name, IReadOnlyList<Combination> All, string ProRataCode, bool WithJobs = false)
     {
         public Combination Baseline => All[0];
     }
@@ -70,6 +76,25 @@ namespace MonteCarloSimulation.StrategyLab
             ConversionTaxFunding.BridgeAware);
 
         public static readonly IReadOnlyList<FundingRule> Fundings = [FundingBrokerage, FundingFromConversion, FundingBrokerageThenConversion, FundingBridgeAware];
+
+        public static readonly ContributionRule NoContributions = new("R0", "No Roth contributions",
+            "Pay beyond spending is saved to Brokerage, as before working years could contribute.",
+            RothContributionRule.None);
+        public static readonly ContributionRule AnySale = new("R1", "The most allowed, selling Brokerage as needed",
+            "Each year with wages puts the most it may into Roth IRAs (the limit, reduced across the income phase-out, never more than the wages): " +
+            "from pay beyond spending first, then from a Brokerage sale, its gains tax included.",
+            RothContributionRule.AnySale);
+
+        public static readonly ContributionRule SurplusOnly = new("R2", "The most allowed, from the surplus only",
+            "Like R1, but only out of pay (and other income) beyond spending: never a Brokerage sale to make the contribution.",
+            RothContributionRule.SurplusOnly);
+
+        // The app's rule
+        public static readonly ContributionRule ZeroRateSale = new("R3", "The most allowed, selling Brokerage only at 0%",
+            "Like R1, but a Brokerage sale makes up the rest only while its gains are taxed at 0%, so it pays no tax.",
+            RothContributionRule.ZeroRateSale);
+
+        public static readonly IReadOnlyList<ContributionRule> ContributionRules = [NoContributions, AnySale, SurplusOnly, ZeroRateSale];
 
         public static readonly ConversionPolicy NoConversions = new("C0", "No conversions",
             "No Roth conversions.", null);
@@ -149,9 +174,21 @@ namespace MonteCarloSimulation.StrategyLab
                 .ToList(),
             "W1+C1");
 
+        // Roth contributions in working years: the app's eight (order, line) pairs under each contribution rule (none, the
+        // app's 0% sale and the two others measured), on the main set's households each given a job, against W2+C1
+        // without them.
+        public static readonly CandidateSet Contributions = new("contributions",
+            new[] { new Combination(TaxOptimized, AppDefault, null, NoContributions) }
+                .Concat(new[] { ProRata, TaxOptimized }.SelectMany(o => AppPolicies
+                    .SelectMany(p => ContributionRules.Select(r => new Combination(o, p, null, r)))))
+                .Where((c, i) => i == 0 || c.Code != "W2+C1+R0")
+                .ToList(),
+            "W1+C1+R0",
+            WithJobs: true);
+
         public static CandidateSet SetNamed(string name) =>
-            new[] { Main, Funding, Schedules }.SingleOrDefault(s => s.Name == name)
-                ?? throw new ArgumentException($"Unknown set '{name}' (main, funding, schedules)");
+            new[] { Main, Funding, Schedules, Contributions }.SingleOrDefault(s => s.Name == name)
+                ?? throw new ArgumentException($"Unknown set '{name}' (main, funding, schedules, contributions)");
 
         // The definitions tables. Conversion lines are evaluated for a 2026 single filer with the lab's $16,000
         // deduction and nothing else counted yet; C1's alternative line applies once gains have been realized.

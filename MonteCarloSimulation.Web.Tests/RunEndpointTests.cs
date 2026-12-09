@@ -596,6 +596,8 @@ namespace MonteCarloSimulation.Web.Tests
         public async Task AJob_IsEchoed_AndPaidInItsYears()
         {
             var request = DefaultRequest();
+            // Paid more than the spending, so the pay's surplus makes the Roth contribution
+            request.Withdrawal = 60_000;
             request.Employment = new EmploymentRequest
             {
                 MonthlyGross = 10_000, StartDate = new DateOnly(2027, 1, 1), EndDate = new DateOnly(2030, 12, 31)
@@ -615,6 +617,10 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.True(years[0].GetProperty("wageTax").GetDouble() > 0);
             Assert.True(years[0].GetProperty("payrollTax").GetDouble() > 0);
             Assert.Equal(0, years[4].GetProperty("wageIncome").GetDouble());
+            // A working year puts money in Roth; the years after don't
+            Assert.True(years[0].GetProperty("rothContribution").GetDouble() > 0);
+            Assert.Equal(0, years[0].GetProperty("rothContributionFromBrokerage").GetDouble());
+            Assert.Equal(0, years[4].GetProperty("rothContribution").GetDouble());
         }
     }
 }

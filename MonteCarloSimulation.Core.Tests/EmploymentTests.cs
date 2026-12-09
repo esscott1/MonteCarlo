@@ -166,5 +166,82 @@ namespace MonteCarloSimulation.Core.Tests
             Assert.Equal(taxYear.OrdinaryTax(year.WageIncome), year.WageTax, 6);
             Assert.Equal(taxYear.IncrementalOrdinaryTax(year.WageIncome, ssTaxable), year.SocialSecurityTax, 6);
         }
+
+        // --- Roth IRA contributions from the pay (RothContributionRule.ZeroRateSale, the default) ---
+
+        [Fact]
+        public void AJobWithASurplus_ContributesTheLimitEveryWorkingYear_FromThePay_AndNoneAfter()
+        {
+            // 98,400 of pay in 2027 against 61,500 of spending: the surplus covers the limit. Born 1970, so 57: the catch-up too.
+            var parameters = Household(new Employment(8_000, new DateOnly(2027, 1, 1), new DateOnly(2030, 12, 31)));
+            parameters.WithdrawalStrategy = WithdrawalStrategy.ProRata;
+            var timeline = RetirementTimeline.Build(parameters);
+            var years = Run(parameters);
+
+            for (int i = 0; i < 4; i++)
+            {
+                Assert.Equal(8_600 * timeline[i].InflationFactor, timeline[i].RothContributionLimit, 6);
+                Assert.Equal(timeline[i].RothContributionLimit, years[i].RothContribution, 6);
+                Assert.Equal(0, years[i].RothContributionFromBrokerage);
+            }
+            Assert.All(years.Skip(4), y => Assert.Equal(0, y.RothContribution));
+
+            // The first year's surplus is saved less what went to Roth, and Roth and its basis rose by it
+            var first = years[0];
+            double surplus = first.WageIncome - first.WageTax - first.PayrollTax - first.Withdrawal;
+            Assert.Equal(surplus - first.RothContribution, first.IncomeSurplusToBrokerage, 6);
+            Assert.Equal(400_000 * 1.05 + surplus - first.RothContribution, first.BrokerageBalance, 6);
+            Assert.Equal(150_000 * 1.05 + first.RothContribution, first.RothBalance, 6);
+        }
+
+        [Fact]
+        public void ContributionsOff_SaveTheWholeSurplusToBrokerage()
+        {
+            var parameters = Household(new Employment(8_000, new DateOnly(2027, 1, 1), new DateOnly(2030, 12, 31)));
+            parameters.WithdrawalStrategy = WithdrawalStrategy.ProRata;
+            parameters.RothContributions = RothContributionRule.None;
+            var years = Run(parameters);
+
+            Assert.All(years, y => Assert.Equal(0, y.RothContribution));
+            var first = years[0];
+            double surplus = first.WageIncome - first.WageTax - first.PayrollTax - first.Withdrawal;
+            Assert.Equal(surplus, first.IncomeSurplusToBrokerage, 6);
+            Assert.Equal(400_000 * 1.05 + surplus, first.BrokerageBalance, 6);
+            Assert.Equal(150_000 * 1.05, first.RothBalance, 6);
+        }
+
+        [Fact]
+        public void PayBelowTheSpending_ContributesFromATaxFreeBrokerageSale_InTheBrokerageWithdrawal()
+        {
+            // 36,900 of pay against 61,500 of spending: no surplus, so the contribution is sold from Brokerage, its gains
+            // inside the 0% band: the sale is exactly the contribution and adds no tax
+            var on = Household(new Employment(3_000, new DateOnly(2027, 1, 1), new DateOnly(2030, 12, 31)));
+            var off = Household(new Employment(3_000, new DateOnly(2027, 1, 1), new DateOnly(2030, 12, 31)));
+            on.WithdrawalStrategy = off.WithdrawalStrategy = WithdrawalStrategy.ProRata;
+            off.RothContributions = RothContributionRule.None;
+            var a = Run(on)[0];
+            var b = Run(off)[0];
+
+            Assert.Equal(8_600 * 1.025, a.RothContribution, 6);
+            Assert.Equal(a.RothContribution, a.RothContributionFromBrokerage, 6);
+            Assert.Equal(b.CapitalGainsTaxAmount, a.CapitalGainsTaxAmount, 6);
+            Assert.Equal(b.BrokerageWithdrawal + a.RothContributionFromBrokerage, a.BrokerageWithdrawal, 6);
+            Assert.Equal(0, a.IncomeSurplusToBrokerage);
+            Assert.Equal(b.RothBalance + a.RothContribution, a.RothBalance, 6);
+        }
+
+        [Fact]
+        public void AYearThatFails_ContributesNothing()
+        {
+            // Spending far beyond the balances: the first year falls short
+            var parameters = Household(new Employment(3_000, new DateOnly(2027, 1, 1), new DateOnly(2030, 12, 31)));
+            parameters.WithdrawalStrategy = WithdrawalStrategy.ProRata;
+            parameters.Withdrawal = 2_000_000;
+            var run = RunSimulator.Simulate(parameters, RetirementTimeline.Build(parameters), WithdrawalStrategies.For(WithdrawalStrategy.ProRata), new Random(0));
+
+            Assert.Equal(0, run.FailureYear);
+            Assert.Equal(0, run.Years[0].RothContribution);
+            Assert.Equal(0, run.Years[0].RothContributionFromBrokerage);
+        }
     }
 }

@@ -545,17 +545,27 @@ const yearTaxes = (yd) => yd.ordinaryTaxAmount + yd.capitalGainsTaxAmount + (yd.
 
 // The Withdrawal column: the year's net after taxes on top, then the total withdrawals it came from and each one.
 // Total withdrawals less the Taxes column's total taxes is the net, to the dollar as shown. The net is the year's
-// spending, plus any Medicare surcharge and any income beyond spending saved to Brokerage, which it then names.
+// spending, plus any Medicare surcharge, any income beyond spending saved to Brokerage and any Roth IRA contribution
+// (a working year's), which it then names.
 function withdrawalBreakdown(yd) {
     const net = Math.round(yearWithdrawals(yd)) - Math.round(yearTaxes(yd));
     const irmaa = yd.irmaaSurcharge ?? 0; // not sent without the tax detail
     const saved = yd.incomeSurplusToBrokerage + yd.rmdSurplusToBrokerage;
-    const uses = irmaa > 0.5 || saved > 0.5
+    const toRoth = yd.rothContribution ?? 0;
+    const uses = irmaa > 0.5 || saved > 0.5 || toRoth > 0.5
         ? ` (${[
             t('runner.money.netSpending', { amount: formatCurrency(yd.withdrawal) }),
             ...(irmaa > 0.5 ? [t('runner.money.netIrmaa', { amount: formatCurrency(irmaa) })] : []),
             ...(saved > 0.5 ? [t('runner.money.netSaved', { amount: formatCurrency(saved) })] : []),
+            ...(toRoth > 0.5 ? [t('runner.money.netRoth', { amount: formatCurrency(toRoth) })] : []),
         ].join(', ')})`
+        : '';
+    // Notes in this column are numbered in the order they appear
+    let nextNote = 1;
+    // Part of the year's Brokerage sales paid for the Roth contribution, when the pay left nothing beyond spending
+    const contributionSale = yd.rothContributionFromBrokerage ?? 0;
+    const brokerageNote = contributionSale > 0.5
+        ? footnote(t('runner.note.rothContribution', { sale: formatCurrency(contributionSale), amount: formatCurrency(toRoth) }), nextNote++)
         : '';
 
     const pct = ` ${t('runner.money.ofBalance', { pct: formatPercent(yd.taxableWithdrawalPercentOfBalance) })}`;
@@ -565,7 +575,7 @@ function withdrawalBreakdown(yd) {
         : '';
     const parts = [
         t('runner.money.taxable', { amount: formatCurrency(yd.taxableWithdrawal) }) + pct + rmdFootnote(yd),
-        t('runner.money.brokerage', { amount: formatCurrency(yd.brokerageWithdrawal) }) + brokerageSplit,
+        t('runner.money.brokerage', { amount: formatCurrency(yd.brokerageWithdrawal) }) + brokerageSplit + brokerageNote,
         t('runner.money.roth', { amount: formatCurrency(yd.rothWithdrawal) }),
     ];
     if (yd.wageIncome > 0) {
@@ -595,7 +605,7 @@ function withdrawalBreakdown(yd) {
                 : [])))
             : '';
         parts.push(t(several ? 'runner.money.annuities' : 'runner.money.annuity', { amount: formatCurrency(yd.annuityIncome), detail })
-            + annuityFootnote(yd) + each);
+            + annuityFootnote(yd, nextNote++) + each);
     }
     if (yd.rothConversionTaxWithheld > 0.5) {
         parts.push(t('runner.money.conversionWithheld', { amount: formatCurrency(yd.rothConversionTaxWithheld) }));
@@ -680,7 +690,7 @@ function rmdFootnote(yd) {
 // How the year's annuity payments were taxed: part a tax-free return of basis (the first 26 years of a non-qualified
 // annuity), or all ordinary income (in a tax-deferred account, or once the basis has come back). For several
 // annuities, the year's total: the engine reports each one's payments, not its taxable part.
-function annuityFootnote(yd) {
+function annuityFootnote(yd, marker) {
     const returned = yd.annuityIncome - yd.annuityTaxableIncome;
     let text;
     if ((view.parameters.annuities?.length ?? 0) > 1) {
@@ -694,7 +704,7 @@ function annuityFootnote(yd) {
     } else {
         text = t('runner.note.annuity.taxDeferred');
     }
-    return footnote(text, 1);
+    return footnote(text, marker);
 }
 
 function zeroRateBandNote(yd, conversionsEnabled) {

@@ -8,18 +8,26 @@ namespace MonteCarloSimulation.StrategyLab
         private const string ResultsHeader =
             "scenario_id,combination,spend_825,spend_50,common_spend,survival_at_common,median_taxes_at_common,median_after_tax_wealth_at_common";
 
-        public static void WriteScenarios(string path, IReadOnlyList<Scenario> scenarios)
+        // With jobs (the contributions set), two more columns: the job's gross monthly pay and its whole years.
+        public static void WriteScenarios(string path, IReadOnlyList<Scenario> scenarios, bool withJobs = false)
         {
             using var w = new StreamWriter(path);
             w.WriteLine("scenario_id,retirement_date,retirement_age,birthdate,years,total_assets,tax_deferred_share,roth_share,brokerage_gain_fraction," +
-                        "tax_deferred,roth_basis,roth_gain,brokerage_basis,brokerage_gain,ss_monthly,ss_start_age,new_money,year_new_money,investment_scenario");
+                        "tax_deferred,roth_basis,roth_gain,brokerage_basis,brokerage_gain,ss_monthly,ss_start_age,new_money,year_new_money,investment_scenario" +
+                        (withJobs ? ",job_monthly,job_years" : ""));
             foreach (var s in scenarios)
             {
                 var p = s.Parameters;
-                w.WriteLine(Join(s.Id, p.RetirementDate.ToString("yyyy-MM-dd"), s.RetirementAge, p.Birthdate.ToString("yyyy-MM-dd"), p.Years, s.TotalAssets,
+                string line = Join(s.Id, p.RetirementDate.ToString("yyyy-MM-dd"), s.RetirementAge, p.Birthdate.ToString("yyyy-MM-dd"), p.Years, s.TotalAssets,
                     s.TaxDeferredShare, s.RothShare, s.BrokerageGainFraction, p.InitialTaxableBalance, p.InitialRothBasis, p.InitialRothUnrealizedGain,
                     p.InitialBrokerageBasis, p.InitialBrokerageUnrealizedGain, p.SocialSecurityMonthlyAmount, s.SocialSecurityStartAge,
-                    s.Inheritance.Amount, s.Inheritance.Year, s.InvestmentScenarioId));
+                    s.Inheritance.Amount, s.Inheritance.Year, s.InvestmentScenarioId);
+                if (withJobs)
+                {
+                    var job = p.Employment;
+                    line += "," + Join(job?.MonthlyGross ?? 0, job is null ? 0 : job.End.AddDays(1).Year - job.Start.Year);
+                }
+                w.WriteLine(line);
             }
         }
 

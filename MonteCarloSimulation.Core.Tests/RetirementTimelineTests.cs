@@ -119,5 +119,54 @@ namespace MonteCarloSimulation.Core.Tests
             Assert.Equal(2_500 * factor2030 * 1.025 * 5, years[1].SocialSecurityIncome, 6);
             Assert.Equal(12, years[2].SocialSecurityMonths);
         }
+
+        // Roth IRA contributions need earned income, so only years with wages have a limit (RothIraLimits, 2026 figures):
+        // one IRA single, two married, each with the catch-up from the calendar year the household turns 50, all inflated.
+        [Theory]
+        [InlineData(FilingStatus.Single, 1977, 7_500, 153_000, 168_000)]      // 49 in 2026
+        [InlineData(FilingStatus.Single, 1976, 8_600, 153_000, 168_000)]      // 50 in 2026
+        [InlineData(FilingStatus.MarriedJoint, 1977, 15_000, 242_000, 252_000)]
+        [InlineData(FilingStatus.MarriedJoint, 1960, 17_200, 242_000, 252_000)]
+        public void AYearWithWages_HasTheRothLimit_AndItsPhaseOut(FilingStatus status, int birthYear, double limit, double low, double high)
+        {
+            var parameters = Parameters(new DateOnly(2026, 1, 1), 5, new DateOnly(birthYear, 6, 15));
+            parameters.FilingStatus = status;
+            parameters.Employment = new Employment(10_000, new DateOnly(2026, 1, 1), new DateOnly(2027, 12, 31));
+            var timeline = RetirementTimeline.Build(parameters);
+
+            Assert.Equal(limit, timeline[0].RothContributionLimit, 6);
+            Assert.Equal(low, timeline[0].RothPhaseOutLow, 6);
+            Assert.Equal(high, timeline[0].RothPhaseOutHigh, 6);
+            // Inflated in a later year, like the brackets
+            double factor = RetirementTimeline.InflationFactor(2027, 2026);
+            Assert.True(factor > 1);
+            Assert.Equal(high * factor, timeline[1].RothPhaseOutHigh, 6);
+            // No wages after the job: no limit
+            Assert.Equal(0, timeline[2].RothContributionLimit);
+            Assert.Equal(0, timeline[2].RothPhaseOutHigh);
+        }
+
+        [Fact]
+        public void TheCatchUp_StartsInTheCalendarYearTheHouseholdTurns50()
+        {
+            var parameters = Parameters(new DateOnly(2026, 1, 1), 3, new DateOnly(1977, 12, 31));
+            parameters.Employment = new Employment(10_000, new DateOnly(2026, 1, 1), new DateOnly(2028, 12, 31));
+            var timeline = RetirementTimeline.Build(parameters);
+
+            Assert.Equal(7_500, timeline[0].RothContributionLimit, 6);  // 49 in 2026
+            Assert.Equal(8_600 * RetirementTimeline.InflationFactor(2027, 2026), timeline[1].RothContributionLimit, 6); // turns 50 on Dec 31, 2027
+        }
+
+        [Fact]
+        public void WithoutAJob_NoYearHasARothLimit()
+        {
+            var timeline = RetirementTimeline.Build(Parameters(new DateOnly(2026, 1, 1), 5, new DateOnly(1960, 1, 1)));
+            Assert.All(timeline, year =>
+            {
+                Assert.Equal(0, year.RothContributionLimit);
+                Assert.Equal(0, year.RothPhaseOutLow);
+                Assert.Equal(0, year.RothPhaseOutHigh);
+            });
+        }
     }
 }

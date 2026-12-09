@@ -52,8 +52,8 @@ namespace MonteCarloSimulation.Core.Tests
                     double withdrawals = y.WageIncome + y.SocialSecurityIncome + y.AnnuityIncome + y.TaxableWithdrawal + y.BrokerageWithdrawal
                         + y.RothWithdrawal + y.RothConversionTaxWithheld;
                     double taxes = y.OrdinaryTaxAmount + y.CapitalGainsTaxAmount + y.PayrollTax;
-                    double used = y.Withdrawal + y.IrmaaSurcharge + y.IncomeSurplusToBrokerage + y.RmdSurplusToBrokerage;
-                    Assert.Equal(used, withdrawals - taxes, 4);
+                    double used = y.Withdrawal + y.IrmaaSurcharge + y.IncomeSurplusToBrokerage + y.RmdSurplusToBrokerage + y.RothContribution;
+                    Assert.Equal(used, withdrawals - taxes, tolerance: 1e-6);
                     years++;
                 }
             }
@@ -110,7 +110,7 @@ namespace MonteCarloSimulation.Core.Tests
                     double withdrawals = y.WageIncome + y.SocialSecurityIncome + y.AnnuityIncome + y.TaxableWithdrawal + y.BrokerageWithdrawal
                         + y.RothWithdrawal + y.RothConversionTaxWithheld;
                     double taxes = y.OrdinaryTaxAmount + y.CapitalGainsTaxAmount + y.PayrollTax;
-                    double used = y.Withdrawal + y.IrmaaSurcharge + y.IncomeSurplusToBrokerage + y.RmdSurplusToBrokerage;
+                    double used = y.Withdrawal + y.IrmaaSurcharge + y.IncomeSurplusToBrokerage + y.RmdSurplusToBrokerage + y.RothContribution;
                     Assert.Equal(used, withdrawals - taxes, tolerance: 1e-6);
                     if (y.AnnuityPurchasedEach[0] > 0) purchaseYears++;
                 }
@@ -118,22 +118,28 @@ namespace MonteCarloSimulation.Core.Tests
             Assert.True(purchaseYears > 0);
         }
 
-        public static TheoryData<WithdrawalStrategy, double, bool> Jobs()
+        public static TheoryData<WithdrawalStrategy, double, bool, ConversionTaxFunding, RothContributionRule> Jobs()
         {
-            var data = new TheoryData<WithdrawalStrategy, double, bool>();
+            var data = new TheoryData<WithdrawalStrategy, double, bool, ConversionTaxFunding, RothContributionRule>();
             foreach (var order in new[] { WithdrawalStrategy.TaxOptimized, WithdrawalStrategy.ProRata })
                 foreach (var pay in new[] { 15_000.0, 3_000.0 })
                     foreach (var married in new[] { false, true })
-                        data.Add(order, pay, married);
+                        foreach (var funding in Enum.GetValues<ConversionTaxFunding>())
+                            foreach (var rule in new[] { RothContributionRule.ZeroRateSale, RothContributionRule.AnySale })
+                                data.Add(order, pay, married, funding, rule);
             return data;
         }
 
         [Theory]
         [MemberData(nameof(Jobs))]
-        public void EveryYear_WithAJob_WagesLessAllTaxes_AreStillTheMoneyTheYearUsed(WithdrawalStrategy order, double monthlyPay, bool married)
+        public void EveryYear_WithAJob_WagesLessAllTaxes_AreStillTheMoneyTheYearUsed(
+            WithdrawalStrategy order, double monthlyPay, bool married, ConversionTaxFunding funding, RothContributionRule rule)
         {
             // A job paid more (or less) than the spending, ending mid-plan in a partial year, overlapping Social Security
-            // and an annuity, with conversions to the top of 22%
+            // and an annuity, with conversions to the top of 22%. Working years put money in Roth: from the pay's surplus,
+            // or (paid less than the spending) from a Brokerage sale, which the identity counts as a withdrawal. The app's
+            // rule sells only while the gains are taxed at 0%, which conversions to 22% leave no room for; the lab's
+            // AnySale sells anyway, its gains tax included.
             var parameters = new SimulationParameters
             {
                 Years = 30, Iterations = 1, Withdrawal = 75_000,
@@ -142,9 +148,9 @@ namespace MonteCarloSimulation.Core.Tests
                 InitialBrokerageBasis = 100_000, InitialBrokerageUnrealizedGain = 300_000,
                 Mean = 0.07, StdDev = 0.12, MoneyArrivals = [new MoneyArrival(100_000, 5)],
                 SocialSecurityStartDate = new DateOnly(2030, 3, 1), SocialSecurityMonthlyAmount = 2_750,
-                AnnualStandardDeduction = married ? 32_000 : 16_000, EnableRothConversions = true,
+                AnnualStandardDeduction = married ? 32_000 : 16_000, EnableRothConversions = true, ConversionTaxFunding = funding,
                 FilingStatus = married ? FilingStatus.MarriedJoint : FilingStatus.Single,
-                WithdrawalStrategy = order,
+                WithdrawalStrategy = order, RothContributions = rule,
                 Annuities = [new Annuity { MonthlyPayment = 1_500, FirstPayment = new DateOnly(2029, 6, 10), Basis = 250_000 }],
                 Employment = new Employment(monthlyPay, new DateOnly(2020, 4, 15), new DateOnly(2032, 8, 31)),
                 ScenarioDescription = "cash flow with a job"
@@ -152,7 +158,7 @@ namespace MonteCarloSimulation.Core.Tests
             var timeline = RetirementTimeline.Build(parameters);
             var strategy = WithdrawalStrategies.For(order);
             var ceiling = ConversionTargets.CeilingFor(RothConversionTarget.Bracket22);
-            int workingYears = 0;
+            int workingYears = 0, contributingYears = 0, saleYears = 0;
 
             for (int seed = 0; seed < 20; seed++)
             {
@@ -163,12 +169,20 @@ namespace MonteCarloSimulation.Core.Tests
                     double withdrawals = y.WageIncome + y.SocialSecurityIncome + y.AnnuityIncome + y.TaxableWithdrawal + y.BrokerageWithdrawal
                         + y.RothWithdrawal + y.RothConversionTaxWithheld;
                     double taxes = y.OrdinaryTaxAmount + y.CapitalGainsTaxAmount + y.PayrollTax;
-                    double used = y.Withdrawal + y.IrmaaSurcharge + y.IncomeSurplusToBrokerage + y.RmdSurplusToBrokerage;
-                    Assert.Equal(used, withdrawals - taxes, 4);
+                    double used = y.Withdrawal + y.IrmaaSurcharge + y.IncomeSurplusToBrokerage + y.RmdSurplusToBrokerage + y.RothContribution;
+                    Assert.Equal(used, withdrawals - taxes, tolerance: 1e-6);
+                    // Never more than the year allows, nor more than its pay (SC-002)
+                    Assert.True(y.RothContribution <= timeline[y.Year].RothContributionLimit + 1e-9);
+                    Assert.True(y.RothContribution <= y.WageIncome + 1e-9);
                     if (y.WageIncome > 0) workingYears++;
+                    if (y.RothContribution > 0) contributingYears++;
+                    if (y.RothContributionFromBrokerage > 0) saleYears++;
                 }
             }
             Assert.True(workingYears >= 20 * 6);
+            // Paid less than the spending, there's no surplus: any contribution is a Brokerage sale
+            if (monthlyPay > 6_000 || rule == RothContributionRule.AnySale) Assert.True(contributingYears > 0);
+            if (monthlyPay < 6_000 && rule == RothContributionRule.AnySale) Assert.True(saleYears > 0);
         }
     }
 }

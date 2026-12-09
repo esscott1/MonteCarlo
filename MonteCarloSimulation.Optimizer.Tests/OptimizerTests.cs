@@ -705,6 +705,22 @@ namespace MonteCarloSimulation.Optimizer.Tests
             Assert.Empty(without.NotWeighed);
         }
 
+        // The engine's Roth contributions in the working years reach the search: switching them off changes what it finds
+        [Fact]
+        public void WithAJob_TheSearchCountsTheRothContributions()
+        {
+            var on = Working(new DateOnly(2030, 1, 1));
+            var off = Working(new DateOnly(2030, 1, 1));
+            off.RothContributions = RothContributionRule.None;
+
+            var withContributions = SpendingOptimizer.Optimize(new OptimizationInputs { Template = on, SocialSecurity = Defaults, Paths = 40 }).Optimum;
+            var without = SpendingOptimizer.Optimize(new OptimizationInputs { Template = off, SocialSecurity = Defaults, Paths = 40 }).Optimum;
+
+            Assert.NotEqual(
+                without.ClaimingAges.Select(c => (c.SpendAt85, c.SpendAtMidpoint, c.SpendAt80)),
+                withContributions.ClaimingAges.Select(c => (c.SpendAt85, c.SpendAtMidpoint, c.SpendAt80)));
+        }
+
         [Fact]
         public void BestClaim_WhileWorking_NeverPicksAnAgeBeforeTheJobEnds()
         {
@@ -807,6 +823,7 @@ namespace MonteCarloSimulation.Optimizer.Tests
                     var t when t == typeof(string) => "copied",
                     var t when t == typeof(WithdrawalStrategy) => WithdrawalStrategy.TaxOptimized,
                     var t when t == typeof(ConversionTaxFunding) => ConversionTaxFunding.BridgeAware,
+                    var t when t == typeof(RothContributionRule) => RothContributionRule.None,
                     var t when t == typeof(RothConversionTarget) => RothConversionTarget.Bracket24,
                     var t when t == typeof(FilingStatus) => FilingStatus.MarriedJoint,
                     var t when t == typeof(AssetMix) => new AssetMix { StockWeight = 0.7, StockMean = 0.07 },

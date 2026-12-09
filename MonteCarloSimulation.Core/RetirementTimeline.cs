@@ -10,7 +10,10 @@ namespace MonteCarloSimulation.Core
     // (MoneyArrival). The engine reads these fields; it never walks the lists itself. Planned is null unless an annuity is
     // bought during the plan (PlannedPurchase): then it holds what the run needs for those purchases this year. A job's
     // pay (Employment) is laid out here too: WageMonths paychecks, WageIncome their gross and PayrollTax the employee's
-    // Social Security and Medicare tax on it (all 0 without a job).
+    // Social Security and Medicare tax on it (all 0 without a job). In a year with wages, RothContributionLimit is the most
+    // the household may put into Roth IRAs (RothIraLimits: one IRA, two when married, each with the catch-up from the year
+    // it turns 50) and RothPhaseOutLow/High the income range that phases it out, all inflated like the brackets (0 in
+    // years without wages).
     internal sealed record RetirementYear(
         int Index,
         int CalendarYear,
@@ -33,7 +36,10 @@ namespace MonteCarloSimulation.Core
         PlannedYear? Planned,
         int WageMonths = 0,
         double WageIncome = 0,
-        double PayrollTax = 0)
+        double PayrollTax = 0,
+        double RothContributionLimit = 0,
+        double RothPhaseOutLow = 0,
+        double RothPhaseOutHigh = 0)
     {
         // The 59.5 early-withdrawal gate, judged at the start of the year: turning 59.5 mid-year unlocks
         // Tax Deferred and Roth gains from the following year.
@@ -137,6 +143,18 @@ namespace MonteCarloSimulation.Core
                     wageIncome = job.MonthlyGross * inflationFactor * wageMonths;
                     payrollTax = Core.PayrollTax.For(wageIncome, inflationFactor, parameters.FilingStatus);
                 }
+                double rothLimit = 0, rothPhaseOutLow = 0, rothPhaseOutHigh = 0;
+                if (wageIncome > 0)
+                {
+                    // A Roth contribution needs earned income, so only a year with wages has a limit. The catch-up starts
+                    // in the calendar year the household turns 50, as the RMD age is judged.
+                    bool catchUp = calendarYear - parameters.Birthdate.Year >= RothIraLimits.CatchUpAge;
+                    rothLimit = RothIraLimits.People(parameters.FilingStatus)
+                        * (RothIraLimits.Limit2026 + (catchUp ? RothIraLimits.CatchUp2026 : 0)) * inflationFactor;
+                    var (low, high) = RothIraLimits.PhaseOut(parameters.FilingStatus);
+                    rothPhaseOutLow = low * inflationFactor;
+                    rothPhaseOutHigh = high * inflationFactor;
+                }
 
                 years.Add(new RetirementYear(years.Count, calendarYear, start, stop, fraction, inflationFactor, ageAtStart, payments,
                     annuityPayments, annuityIncome, annuityTaxable, medicareMonths, tables.MedicarePeople, rmdDivisor, taxYear,
@@ -145,7 +163,7 @@ namespace MonteCarloSimulation.Core
                         ? new PlannedYear(plannedIncome, ScheduledIn(annuities, start, stop, nextYearStart.DayNumber - yearStart.DayNumber),
                             new AmountList(arrivalPurchasedEach))
                         : null,
-                    wageMonths, wageIncome, payrollTax));
+                    wageMonths, wageIncome, payrollTax, rothLimit, rothPhaseOutLow, rothPhaseOutHigh));
             }
 
             return years;
