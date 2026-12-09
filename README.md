@@ -3,6 +3,8 @@
 ## Primary Purpose
 
 This application is, at its core, a retirement-readiness calculator that lets people explore their own path to financial freedom by simulating how a portfolio might hold up against years of withdrawals.
+It answers how much money is available to spend each month: the plan starts on the **Plan start date** you choose, with
+the balances you have that day, even while a job still pays.
 
 Federal tax follows the household's **filing status**, chosen on both pages' Demographics tab (every tier): Single or
 Married filing jointly. Married uses the 2026 joint brackets, long-term gains brackets and Medicare IRMAA tiers
@@ -16,11 +18,20 @@ first and is taxed as ordinary income; what spending doesn't need is saved to Br
 year tables mark an RMD year's Tax Deferred withdrawal with an **RMD** footnote explaining the amount.
 
 **Money arriving** later (Plus) is up to three rows on both pages' Other Income tab, each an amount, how many years
-after retiring it arrives (by the end of that year, within the horizon) and its kind: **After-tax** money (an
+after the plan starts it arrives (by the end of that year, within the horizon) and its kind: **After-tax** money (an
 inheritance, a home sale) goes into Brokerage as basis, so it's never taxed itself, and **Tax Deferred** money (a
 rollover such as a pension or a spouse's 401(k)) goes into Tax Deferred, to be drawn, taxed and counted for RMDs like
 the rest of it ([MoneyArrival.cs](MonteCarloSimulation.Core/MoneyArrival.cs)). The first row starts at $1,000,000
 after-tax in year 10.
+
+**Employment** (every tier) is a tab on both pages, between Other Income and Annuity: one W-2 job's gross monthly pay,
+its start date (the plan start date unless you change it) and its end date (the last day worked). Pay rises with
+inflation, comes monthly and is taxed: federal income tax as the bottom of the year's income, plus the employee's Social
+Security and Medicare (payroll) tax ([PayrollTax.cs](MonteCarloSimulation.Core/PayrollTax.cs)). What's left after the
+month's spending is saved to Brokerage, to spend in later years. Working fills the lower tax brackets, so Roth
+conversions shrink or stop until the job ends. While a job pays, the Optimizer weighs only Social Security starts on or
+after its end date, or at 67 or later, because Social Security's earnings test isn't modeled. State tax, raises and
+401(k) contributions aren't modeled either.
 
 The Scenario runner's **Annuity** tab (Plus) adds up to three income annuities the household **already owns** (Annuity
 1, 2 and 3): their cost isn't taken from the balances. Each pays a monthly amount (default $2,600) from the Retire On date (a **SPIA**) or from a date at least

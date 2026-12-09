@@ -240,9 +240,9 @@ description: "Task list for #118: an Employment tab, a W-2 job's pay as income"
 ## Phase 6: Polish & cross-cutting
 
 - [ ] T043 Run `node tools/i18n/review-sheet.mjs`. Then run `dotnet test MonteCarlo.sln -c Release` and, from Git Bash, `node --test .github/scripts/*.test.mjs tools/*/*.test.mjs`. Everything must pass.
-- [ ] T044 [P] Time the Optimal page's default request with and without a job (Release, 3 runs each), against T002. Record it for the PR (SC-005).
+- [X] T044 [P] Time the Optimal page's default request with and without a job (Release, 3 runs each), against T002. Record it for the PR (SC-005).
 - [ ] T045 [P] Optional: run the Strategy Lab with `--quick` and confirm the summary's numbers equal the last published ones.
-- [ ] T046 Update `CLAUDE.md`:
+- [X] T046 Update `CLAUDE.md`:
   - "What this is";
   - the timeline (the plan start date, wages in year 0, replacing "no wages in the retirement year");
   - the simulation model (a wages bullet: paychecks, payroll tax, stacking first, surplus);
