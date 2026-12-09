@@ -88,14 +88,14 @@ description: "Task list for #118: an Employment tab, a W-2 job's pay as income"
   - Roth conversions in a working year are smaller than without the job;
   - `Magi` includes the wages;
   - `RunSummary.LifetimeTaxesPaid` includes payroll tax.
-- [ ] T014 [P] [US1] In `MonteCarloSimulation.Web.Tests/RunEndpointTests.cs`:
+- [X] T014 [P] [US1] In `MonteCarloSimulation.Web.Tests/RunEndpointTests.cs`:
   - every validation case in `contracts/employment-request.md`, with the keys and messages;
   - 0 pay with bad dates is accepted (no job);
   - `parameters.employment` is echoed;
   - the years carry `wageIncome`, `wageMonths`, `wageTax` and `payrollTax`;
   - a Free visitor is not refused.
-- [ ] T015 [P] [US1] In `MonteCarloSimulation.Web.Tests/FreeRunViewTests.cs`: `wageTax` is omitted from the teaser years and `payrollTax` kept, with bytes identical to the reference way.
-- [ ] T016 [P] [US1] In `MonteCarloSimulation.Web.Tests/PagesTests.cs`:
+- [X] T015 [P] [US1] In `MonteCarloSimulation.Web.Tests/FreeRunViewTests.cs`: `wageTax` is omitted from the teaser years and `payrollTax` kept, with bytes identical to the reference way.
+- [X] T016 [P] [US1] In `MonteCarloSimulation.Web.Tests/PagesTests.cs`:
   - six tabs on each page, with Employment between Other Income and Annuity;
   - the Employment panel's three fields;
   - no `data-requires` in it;
@@ -116,29 +116,29 @@ description: "Task list for #118: an Employment tab, a W-2 job's pay as income"
   - `Report` sets `WageIncome`, `WageMonths`, `WageTax` and `PayrollTax`, adds `wage.Surplus` to `IncomeSurplusToBrokerage`, and adds wages to the blended rate's gross.
 - [X] T020 [US1] Add the four fields to `MonteCarloSimulation.Core/RunYearDetail.cs`, updating the who-paid comment. Add `PayrollTax` to `LifetimeTaxesPaid` in `MonteCarloSimulation.Core/RunSummary.cs`.
 - [X] T021 [US1] Compare the T001 baselines: every engine output without a job is identical. Run the Core tests.
-- [ ] T022 [P] [US1] Add `MonteCarloSimulation.Web/EmploymentRequest.cs`:
+- [X] T022 [P] [US1] Add `MonteCarloSimulation.Web/EmploymentRequest.cs`:
   - the properties, `Validate(planStart, years, planValid, errors)` per the contract, and `ToEmployment()` (null for 0 pay);
   - wire it into `RunRequest` (the property, `Validate`, `ToParameters`, the echo) and `OptimalRequest` (the property, `Validate`, `ToInputs`' template);
   - add `EmploymentRequest.cs` to the i18n test's server-message file list in `tools/i18n/i18n.test.mjs`, and add the `server.*` and `field.employment.*` keys.
-- [ ] T023 [P] [US1] Add `WageTax` to `FreeRunView.TaxDetailFields` in `MonteCarloSimulation.Web/FreeRunView.cs`.
-- [ ] T024 [US1] Change the wording:
+- [X] T023 [P] [US1] Add `WageTax` to `FreeRunView.TaxDetailFields` in `MonteCarloSimulation.Web/FreeRunView.cs`.
+- [X] T024 [US1] Change the wording:
   - `index.html`/`optimal.html`: `form.retireOn` label "Plan start date", `runner.retireOnTitle`, `runner.yearsTitle`, and the annuity purchase-date tooltips;
   - `form.arrivalYears` "Years after the plan starts";
   - `MoneyArrivalRequest.cs`' message and `AnnuityRequest.cs`' purchase-date message, with their `server.*` templates;
   - the pinned strings in `RunEndpointTests.cs`, `OptimalEndpointTests.cs` and `TierAccessTests.cs`;
   - the Spanish for each.
-- [ ] T025 [US1] Add the Employment tab to `index.html` and `optimal.html`, between Other Income and Annuity:
+- [X] T025 [US1] Add the Employment tab to `index.html` and `optimal.html`, between Other Income and Annuity:
   - the tab button `tab-employment` and panel `panel-employment` (`tab-panel field-grid one-column`);
   - `employmentMonthlyGross` (`money-input`, value 0, `data-size-as="10,000"`), `employmentStartDate` and `employmentEndDate`;
   - the hint `form.employment.hint`;
   - on the runner, a hidden `#employment-ss-note` (`form.employment.earningsTest`);
   - on the Optimal page, `optimal.employment.agesNote`.
-- [ ] T026 [US1] In `MonteCarloSimulation.Web/wwwroot/inputs.js`, add the following and export them:
+- [X] T026 [US1] In `MonteCarloSimulation.Web/wwwroot/inputs.js`, add the following and export them:
   - `initEmployment(form)`: the start follows `retirementDate` until edited; a custom validity message for an end date that is missing while pay > 0 (`inputs.employmentEndRequired`), and for an end not after the start;
   - `readEmployment(form)`: returns `{ monthlyGross, startDate, endDate }`, or null for 0;
   - `setEmployment(form, job)`: null resets to 0 and the plan start.
   Call `initEmployment` from `app.js` and `optimal.js` init.
-- [ ] T027 [US1] In `MonteCarloSimulation.Web/wwwroot/app.js`:
+- [X] T027 [US1] In `MonteCarloSimulation.Web/wwwroot/app.js`:
   - `runRequest()` sends `employment`;
   - the earnings-test note toggles on the Social Security start date, the end date, the pay and the birthdate (FR-022);
   - `yearWithdrawals` adds `wageIncome`;
@@ -148,9 +148,9 @@ description: "Task list for #118: an Employment tab, a W-2 job's pay as income"
   - the net note names wage surplus;
   - `employmentLine` in More detail;
   - `applySimulatorHandoff` and `applyScenarioRequest` call `Inputs.setEmployment`.
-- [ ] T028 [P] [US1] In `MonteCarloSimulation.Web/wwwroot/run-story.js`, `yearShortfall` counts `wageIncome` among the income still received. `app.js`'s `stillReceivedText` gets a wages part (`runner.stillReceive.wages`). Extend `tools/run-story/run-story.test.mjs`.
-- [ ] T029 [US1] Add every new English key to `en.json` (or the HTML) and the Spanish to `es.json`. Run `node tools/i18n/review-sheet.mjs`.
-- [ ] T030 [US1] Run `dotnet test MonteCarlo.sln -c Release` and the Node tests, and fix what fails.
+- [X] T028 [P] [US1] In `MonteCarloSimulation.Web/wwwroot/run-story.js`, `yearShortfall` counts `wageIncome` among the income still received. `app.js`'s `stillReceivedText` gets a wages part (`runner.stillReceive.wages`). Extend `tools/run-story/run-story.test.mjs`.
+- [X] T029 [US1] Add every new English key to `en.json` (or the HTML) and the Spanish to `es.json`. Run `node tools/i18n/review-sheet.mjs`.
+- [X] T030 [US1] Run `dotnet test MonteCarlo.sln -c Release` and the Node tests, and fix what fails.
 
 **Checkpoint**: US1 works on the Scenario runner. Without a job, results are identical to the baselines.
 

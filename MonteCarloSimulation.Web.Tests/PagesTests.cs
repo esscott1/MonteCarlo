@@ -92,10 +92,10 @@ namespace MonteCarloSimulation.Web.Tests
         {
             string html = await GetAsync("/optimal.html");
 
-            // The runner's five tabs, in order; the first is selected
+            // The runner's six tabs, in order; the first is selected
             var tabs = Regex.Matches(html, @"role=""tab"" id=""(tab-\w+)"" aria-controls=""(panel-\w+)"" aria-selected=""(\w+)""");
-            Assert.Equal(new[] { "tab-demographics", "tab-assets", "tab-money", "tab-income", "tab-annuity" }, tabs.Select(m => m.Groups[1].Value));
-            Assert.Equal(new[] { "true", "false", "false", "false", "false" }, tabs.Select(m => m.Groups[3].Value));
+            Assert.Equal(new[] { "tab-demographics", "tab-assets", "tab-money", "tab-income", "tab-employment", "tab-annuity" }, tabs.Select(m => m.Groups[1].Value));
+            Assert.Equal(new[] { "true", "false", "false", "false", "false", "false" }, tabs.Select(m => m.Groups[3].Value));
             // The Annuity tab is Plus: a pill in its label, only to look at (the tab is already a button); its text in a
             // span, so switching language doesn't replace the pill
             Assert.Matches(@"id=""tab-annuity""[^>]*><span data-i18n=""runner.tab.annuity"">[^<]*</span> <span class=""paid-badge tab-badge"" data-feature=""annuity"" data-display-only hidden></span></button>", html);
@@ -174,10 +174,10 @@ namespace MonteCarloSimulation.Web.Tests
         {
             string html = await GetAsync("/index.html");
 
-            // Five tabs, in order, each controlling its panel; the first is selected
+            // Six tabs, in order, each controlling its panel; the first is selected
             var tabs = Regex.Matches(html, @"role=""tab"" id=""(tab-\w+)"" aria-controls=""(panel-\w+)"" aria-selected=""(\w+)""");
-            Assert.Equal(new[] { "tab-demographics", "tab-assets", "tab-money", "tab-income", "tab-annuity" }, tabs.Select(m => m.Groups[1].Value));
-            Assert.Equal(new[] { "true", "false", "false", "false", "false" }, tabs.Select(m => m.Groups[3].Value));
+            Assert.Equal(new[] { "tab-demographics", "tab-assets", "tab-money", "tab-income", "tab-employment", "tab-annuity" }, tabs.Select(m => m.Groups[1].Value));
+            Assert.Equal(new[] { "true", "false", "false", "false", "false", "false" }, tabs.Select(m => m.Groups[3].Value));
             // The Annuity tab is Plus: a pill in its label, only to look at (the tab is already a button); its text in a
             // span, so switching language doesn't replace the pill
             Assert.Matches(@"id=""tab-annuity""[^>]*><span data-i18n=""runner.tab.annuity"">[^<]*</span> <span class=""paid-badge tab-badge"" data-feature=""annuity"" data-display-only hidden></span></button>", html);
@@ -488,6 +488,29 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Single(Regex.Matches(boxes[1].Groups[2].Value, @"class=""arrival-row"""));
             Assert.Contains(@"<legend data-i18n=""form.taxesLegend"">Taxes</legend>", boxes[2].Groups[2].Value);
             Assert.Equal(new[] { "annualStandardDeduction" }, Regex.Matches(boxes[2].Groups[2].Value, @"name=""(\w+)""").Select(m => m.Groups[1].Value));
+        }
+
+        // The Employment tab (every tier) sits between Other Income and Annuity: the job's gross pay a month (sized for
+        // five digits, 0 for none), its start and end dates, and the hint that pay is taxed and the rest saved; nothing
+        // in it is a paid feature. The plan's first input is the plan start date.
+        [Theory]
+        [InlineData("/index.html")]
+        [InlineData("/optimal.html")]
+        public async Task Employment_HasTheJobsPayAndDates_ForEveryTier(string path)
+        {
+            string html = await GetAsync(path);
+            Assert.Contains(@"<div class=""tab-panel field-grid one-column"" role=""tabpanel"" id=""panel-employment""", html);
+            string panel = Regex.Match(html, @"id=""panel-employment""(.*?)(?=<div class=""tab-panel)", RegexOptions.Singleline).Groups[1].Value;
+
+            Assert.Equal(new[] { "employmentMonthlyGross", "employmentStartDate", "employmentEndDate" },
+                Regex.Matches(panel, @"name=""(\w+)""").Select(m => m.Groups[1].Value));
+            Assert.Matches(@"name=""employmentMonthlyGross""[^>]*value=""0""[^>]*data-size-as=""10,000""", panel);
+            Assert.Contains(@"data-i18n=""form.employment.hint""", panel);
+            Assert.DoesNotContain("data-requires", panel);
+            Assert.DoesNotContain("paid-badge", panel);
+            Assert.Contains(@"<span data-i18n=""form.retireOn"">Plan start date</span>", html);
+            Assert.Contains(@"<span data-i18n=""form.arrivalYears"">Years after the plan starts</span>", html);
+            Assert.DoesNotContain("Retire On", html);
         }
 
         // A Free visitor enters one total per account; it starts at the sum of the basis and gain fields' defaults

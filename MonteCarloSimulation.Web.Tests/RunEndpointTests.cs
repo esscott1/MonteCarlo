@@ -243,7 +243,7 @@ namespace MonteCarloSimulation.Web.Tests
             var errors = await ErrorsAsync(await PostAsync(request));
 
             Assert.Equal("Must be non-negative.", errors.GetProperty("moneyArrivals[0].amount")[0].GetString());
-            Assert.Equal("Must be between 0 and 39 years after retiring.", errors.GetProperty("moneyArrivals[1].years")[0].GetString());
+            Assert.Equal("Must be between 0 and 39 years after the plan starts.", errors.GetProperty("moneyArrivals[1].years")[0].GetString());
             Assert.Equal("Must be After-tax or Tax Deferred.", errors.GetProperty("moneyArrivals[2].kind")[0].GetString());
             Assert.False(errors.TryGetProperty("moneyArrivals[0].years", out _));
         }
@@ -436,7 +436,7 @@ namespace MonteCarloSimulation.Web.Tests
 
             var errors = await ErrorsAsync(await PostAsync(request));
 
-            Assert.Equal("The purchase date must be on or after the Retire On date and before the plan ends.",
+            Assert.Equal("The purchase date must be on or after the plan start date and before the plan ends.",
                 errors.GetProperty("annuities[0].purchaseDate")[0].GetString());
         }
 
@@ -547,6 +547,74 @@ namespace MonteCarloSimulation.Web.Tests
 
             Assert.Equal("Money arriving 1 arrives too late to buy an annuity before the plan ends.",
                 errors.GetProperty("annuities[0].paidWith")[0].GetString());
+        }
+
+        // --- Employment (every tier): one W-2 job ---
+
+        public static TheoryData<double, string?, string?, string, string> BadJobs() => new()
+        {
+            { -1, "2027-01-01", "2030-12-31", "employment.monthlyGross", "Gross monthly pay must be 0 or more." },
+            { 8_000, null, "2030-12-31", "employment.startDate", "Enter the job's start date." },
+            { 8_000, "2027-01-01", null, "employment.endDate", "Enter the job's end date." },
+            { 8_000, "2030-12-31", "2030-12-31", "employment.endDate", "The job's end date must be after its start date." },
+            { 8_000, "2020-01-01", "2027-01-01", "employment.endDate", "The job's end date must be after the plan start date." },
+            { 8_000, "2067-01-01", "2070-01-01", "employment.startDate", "The job must start before the plan ends." },
+        };
+
+        [Theory]
+        [MemberData(nameof(BadJobs))]
+        public async Task ABadJob_IsA400OnItsKey(double pay, string? start, string? end, string key, string message)
+        {
+            var request = DefaultRequest();
+            request.Employment = new EmploymentRequest
+            {
+                MonthlyGross = pay,
+                StartDate = start is null ? null : DateOnly.Parse(start),
+                EndDate = end is null ? null : DateOnly.Parse(end)
+            };
+
+            var errors = await ErrorsAsync(await PostAsync(request));
+
+            Assert.Equal(message, errors.GetProperty(key)[0].GetString());
+        }
+
+        [Fact]
+        public async Task NoPay_IsNoJob_WhateverTheDates()
+        {
+            var request = DefaultRequest();
+            request.Employment = new EmploymentRequest { MonthlyGross = 0, StartDate = new DateOnly(2040, 1, 1), EndDate = new DateOnly(2020, 1, 1) };
+
+            using var response = await PostAsync(request);
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            Assert.Equal(JsonValueKind.Null, body.RootElement.GetProperty("parameters").GetProperty("employment").ValueKind);
+            Assert.All(FirstRunYears(body), year => Assert.Equal(0, year.GetProperty("wageIncome").GetDouble()));
+        }
+
+        [Fact]
+        public async Task AJob_IsEchoed_AndPaidInItsYears()
+        {
+            var request = DefaultRequest();
+            request.Employment = new EmploymentRequest
+            {
+                MonthlyGross = 10_000, StartDate = new DateOnly(2027, 1, 1), EndDate = new DateOnly(2030, 12, 31)
+            };
+
+            using var response = await PostAsync(request);
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var job = body.RootElement.GetProperty("parameters").GetProperty("employment");
+            Assert.Equal(10_000, job.GetProperty("monthlyGross").GetDouble());
+            Assert.Equal("2027-01-01", job.GetProperty("start").GetString());
+            Assert.Equal("2030-12-31", job.GetProperty("end").GetString());
+            var years = FirstRunYears(body);
+            Assert.Equal(12, years[0].GetProperty("wageMonths").GetInt32());
+            Assert.Equal(10_000 * 1.025 * 12, years[0].GetProperty("wageIncome").GetDouble(), 6);
+            Assert.True(years[0].GetProperty("wageTax").GetDouble() > 0);
+            Assert.True(years[0].GetProperty("payrollTax").GetDouble() > 0);
+            Assert.Equal(0, years[4].GetProperty("wageIncome").GetDouble());
         }
     }
 }

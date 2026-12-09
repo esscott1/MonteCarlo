@@ -30,6 +30,8 @@ namespace MonteCarloSimulation.Web
         public string? AnnuitySex { get; set; }
         // The Annuity tab's "Consider buying an annuity" (Plus): false skips the purchase search. Omitted means true.
         public bool ConsiderAnnuities { get; set; } = true;
+        // The Employment tab (every tier): one W-2 job, or null/0 pay for none (EmploymentRequest)
+        public EmploymentRequest? Employment { get; set; }
 
         public bool AnnuitantIsFemale => string.Equals(AnnuitySex?.Trim(), "female", StringComparison.OrdinalIgnoreCase);
 
@@ -42,7 +44,7 @@ namespace MonteCarloSimulation.Web
             if (Birthdate == default || Birthdate > today || Birthdate < today.AddYears(-120))
                 errors["birthdate"] = "Birthdate must be a valid date in the past.";
             else if (RetirementDate < new DateOnly(FederalTaxBrackets.Year, 1, 1) || RetirementDate <= Birthdate || RetirementDate > Birthdate.AddYears(100))
-                errors["retirementDate"] = $"Retire On Date must be after your birthdate, no earlier than {FederalTaxBrackets.Year}, and before age 100.";
+                errors["retirementDate"] = $"Plan start date must be after your birthdate, no earlier than {FederalTaxBrackets.Year}, and before age 100.";
             else retirementValid = true;
             if (InitialTaxableBalance < 0) errors["initialTaxableBalance"] = "Must be non-negative.";
             if (InitialRothBasis < 0) errors["initialRothBasis"] = "Must be non-negative.";
@@ -50,6 +52,7 @@ namespace MonteCarloSimulation.Web
             if (InitialBrokerageBasis < 0) errors["initialBrokerageBasis"] = "Must be non-negative.";
             if (InitialBrokerageUnrealizedGain < 0) errors["initialBrokerageUnrealizedGain"] = "Must be non-negative.";
             MoneyArrivalRequest.Validate(MoneyArrivals, RetirementDate, Years, retirementValid && Years is > 0 and <= 100, errors);
+            EmploymentRequest.Validate(Employment, RetirementDate, Years, retirementValid && Years is > 0 and <= 100, errors);
             if (SocialSecurityAt62 < 0 || SocialSecurityAt67 < 0 || SocialSecurityAt70 < 0)
                 errors["socialSecurity"] = "Social Security amounts must be non-negative.";
             else if (SocialSecurityAt62 > SocialSecurityAt67 || SocialSecurityAt67 > SocialSecurityAt70)
@@ -114,6 +117,7 @@ namespace MonteCarloSimulation.Web
                     InitialBrokerageBasis = InitialBrokerageBasis,
                     InitialBrokerageUnrealizedGain = InitialBrokerageUnrealizedGain,
                     MoneyArrivals = MoneyArrivalRequest.ToArrivals(MoneyArrivals),
+                    Employment = EmploymentRequest.ToEmployment(Employment),
                     FilingStatus = FilingStatusInput.Of(this),
                     AnnualStandardDeduction = AnnualStandardDeduction,
                     EnableRothConversions = EnableRothConversions,

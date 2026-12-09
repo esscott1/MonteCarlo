@@ -47,7 +47,7 @@ namespace MonteCarloSimulation.Web.Tests
             JsonSerializer.SerializeToUtf8Bytes(
                 new FreeRunResponse(parameters, output, TaxDetail: false, teaserYears), FreeRunView.OptionsFor(AppOptions, teaserYears));
 
-        private static SimulationParameters Parameters(double withdrawal, bool conversions, FilingStatus filing) => new()
+        private static SimulationParameters Parameters(double withdrawal, bool conversions, FilingStatus filing, bool job = false) => new()
         {
             Years = 30,
             Iterations = 20,
@@ -69,21 +69,23 @@ namespace MonteCarloSimulation.Web.Tests
             SocialSecurityMonthlyAmount = 3_000,
             AnnualStandardDeduction = filing == FilingStatus.MarriedJoint ? 32_000 : 16_000,
             EnableRothConversions = conversions,
+            Employment = job ? new Employment(12_000, new DateOnly(2027, 1, 1), new DateOnly(2032, 6, 30)) : null,
             ScenarioDescription = "Free view"
         };
 
         // Low spending (every run survives, so there's a last successful run), middling (some fail), and so high that
         // every run fails (no last successful run); conversions on and off; single and married; teasers from none of the
-        // years to more than all of them
+        // years to more than all of them; and a job (its wage tax is tax detail, its payroll tax isn't)
         [Theory]
         [InlineData(40_000, true, FilingStatus.Single)]
         [InlineData(110_000, true, FilingStatus.Single)]
         [InlineData(110_000, false, FilingStatus.Single)]
         [InlineData(110_000, true, FilingStatus.MarriedJoint)]
         [InlineData(900_000, true, FilingStatus.Single)]
-        public void TheFreeResponse_IsByteForByteWhatTheOldWayWrote(double withdrawal, bool conversions, FilingStatus filing)
+        [InlineData(110_000, true, FilingStatus.Single, true)]
+        public void TheFreeResponse_IsByteForByteWhatTheOldWayWrote(double withdrawal, bool conversions, FilingStatus filing, bool job = false)
         {
-            var parameters = Parameters(withdrawal, conversions, filing);
+            var parameters = Parameters(withdrawal, conversions, filing, job);
             var output = MonteCarloEngine.Run(parameters);
 
             foreach (int teaserYears in new[] { 0, 1, 3, 100 })

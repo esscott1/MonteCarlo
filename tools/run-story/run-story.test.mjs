@@ -43,7 +43,15 @@ function view(failed) {
 
 test('a year\'s shortfall is its need after Social Security and the annuity, after their taxes', () => {
     const s = plain(yearShortfall(year(2045, 76, { irmaaSurcharge: 2000, socialSecurityIncome: 36000, socialSecurityTax: 6000, annuityIncome: 12000, annuityTax: 2000 })));
-    assert.deepEqual(s, { need: 62000, ss: 30000, annuity: 10000, net: 40000, short: 22000, share: 22000 / 62000 });
+    assert.deepEqual(s, { need: 62000, wages: 0, ss: 30000, annuity: 10000, net: 40000, short: 22000, share: 22000 / 62000 });
+});
+
+test('a job\'s pay counts too, after its income and payroll tax', () => {
+    const s = plain(yearShortfall(year(2030, 61, { wageIncome: 40000, wageTax: 3000, payrollTax: 3060, ordinaryTaxAmount: 3000 })));
+    assert.deepEqual(s, { need: 60000, wages: 33940, ss: 0, annuity: 0, net: 33940, short: 26060, share: 26060 / 60000 });
+    // Without the tax detail the wages' income tax isn't sent: it's the ordinary tax Social Security and the annuity leave
+    const free = plain(yearShortfall(year(2030, 61, { wageIncome: 40000, payrollTax: 3060, ordinaryTaxAmount: 3000 })));
+    assert.equal(free.wages, 33940);
 });
 
 test('when every market lasts, it says what\'s left in a typical and a weak market', () => {

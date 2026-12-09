@@ -640,6 +640,26 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.True(errors.TryGetProperty("enableRothConversions", out _));
         }
 
+        // Employment is every tier's: a Free visitor's job runs, its wage tax hidden after the teaser years like the other
+        // tax detail and its payroll tax kept, so the year's tax totals still add up
+        [Fact]
+        public async Task AFreeVisitorsJob_Runs_WithThePayrollTaxShown()
+        {
+            using var app = App();
+            var request = FreeRunRequest();
+            request.Employment = new EmploymentRequest { MonthlyGross = 9_000, StartDate = new DateOnly(2027, 1, 1), EndDate = new DateOnly(2033, 6, 30) };
+
+            using var response = await PostAsync(app, "/api/run", request);
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var years = body.RootElement.GetProperty("output").GetProperty("result").GetProperty("runs")[0].GetProperty("years").EnumerateArray().ToList();
+            Assert.True(years[0].TryGetProperty("wageTax", out _));
+            Assert.False(years[4].TryGetProperty("wageTax", out _));
+            Assert.True(years[4].GetProperty("payrollTax").GetDouble() > 0);
+            Assert.True(years[4].GetProperty("wageIncome").GetDouble() > 0);
+        }
+
         // --- The Free Scenario runner ---
 
         [Fact]

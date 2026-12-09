@@ -52,6 +52,23 @@ function initSocialSecurityDefault() {
     followBirthdate();
 }
 
+// The Employment tab's note when Social Security starts while still working and before 67: the model doesn't hold
+// benefits back for earnings (Social Security's earnings test), so the visitor should check the start date with SSA
+function updateEarningsTestNote() {
+    const note = document.getElementById('employment-ss-note');
+    if (!note) return;
+    const job = Inputs.readEmployment(form);
+    const start = form.elements['socialSecurityStartDate'].value;
+    const birthdate = form.elements['birthdate'].value;
+    note.hidden = !(job?.endDate && start && birthdate && start <= job.endDate && start < addYears(birthdate, 67));
+}
+
+function initEmployment() {
+    Inputs.initEmployment(form);
+    for (const type of ['input', 'change']) form.addEventListener(type, updateEarningsTestNote);
+    updateEarningsTestNote();
+}
+
 // The Annuity tab (Plus, its COLA too): up to three annuities, each a row made from #annuity-row-template
 // (addAnnuityRow) whose names carry its index (annuityMonthlyAmount0, the radio group annuityType0, ...). Each is
 // already owned or planned: Paid with names the money that buys it later - Tax Deferred, Brokerage or Roth on its
@@ -518,12 +535,13 @@ function balanceBreakdown(yd) {
     ]);
 }
 
-// Everything the year drew before tax: each account's withdrawal, Social Security, the annuity, and the part of a Roth
-// conversion withheld from Tax Deferred for its tax
+// Everything the year drew before tax: each account's withdrawal, a job's pay, Social Security, the annuity, and the part
+// of a Roth conversion withheld from Tax Deferred for its tax
 const yearWithdrawals = (yd) => yd.taxableWithdrawal + yd.brokerageWithdrawal + yd.rothWithdrawal
-    + yd.socialSecurityIncome + yd.annuityIncome + (yd.rothConversionTaxWithheld ?? 0);
+    + (yd.wageIncome ?? 0) + yd.socialSecurityIncome + yd.annuityIncome + (yd.rothConversionTaxWithheld ?? 0);
 
-const yearTaxes = (yd) => yd.ordinaryTaxAmount + yd.capitalGainsTaxAmount;
+// Income and capital gains tax, and the payroll tax on any wages
+const yearTaxes = (yd) => yd.ordinaryTaxAmount + yd.capitalGainsTaxAmount + (yd.payrollTax ?? 0);
 
 // The Withdrawal column: the year's net after taxes on top, then the total withdrawals it came from and each one.
 // Total withdrawals less the Taxes column's total taxes is the net, to the dollar as shown. The net is the year's
@@ -550,6 +568,15 @@ function withdrawalBreakdown(yd) {
         t('runner.money.brokerage', { amount: formatCurrency(yd.brokerageWithdrawal) }) + brokerageSplit,
         t('runner.money.roth', { amount: formatCurrency(yd.rothWithdrawal) }),
     ];
+    if (yd.wageIncome > 0) {
+        // Its income tax (not sent without the tax detail after the first years) and its payroll tax
+        const detail = [
+            ...(yd.wageMonths < 12 ? [t('runner.money.months', { months: yd.wageMonths })] : []),
+            ...(yd.wageTax === undefined ? [] : [t('runner.money.incomeTax', { tax: formatCurrency(yd.wageTax) })]),
+            t('runner.money.payroll', { tax: formatCurrency(yd.payrollTax) }),
+        ].join(', ');
+        parts.push(t('runner.money.wages', { amount: formatCurrency(yd.wageIncome), detail }));
+    }
     if (yd.socialSecurityIncome > 0) {
         const detail = yd.socialSecurityMonths < 12
             ? t('runner.money.ssMonthsTax', { months: yd.socialSecurityMonths, tax: formatCurrency(yd.socialSecurityTax) })
@@ -684,6 +711,9 @@ function zeroRateBandNote(yd, conversionsEnabled) {
 // capital gains cost is on the LTCG line, not here.
 function ordinaryTaxSourcesNote(yd) {
     const parts = [];
+    if (yd.wageTax > 0.5) {
+        parts.push(t('runner.note.wages', { amount: formatCurrency(yd.wageTax) }));
+    }
     if (yd.taxDeferredWithdrawalTax > 0.5) {
         parts.push(t('runner.note.taxDeferred', { amount: formatCurrency(yd.taxDeferredWithdrawalTax) }));
     }
@@ -726,6 +756,9 @@ function taxesBreakdown(yd, conversionsEnabled) {
             ? t('runner.tax.untilNext', { amount: formatCurrency(yd.amountUntilNextBracket), rate: ratePercent(yd.nextBracketRate) })
             : t('runner.tax.topBracket'),
     ];
+    if (yd.payrollTax > 0.5) {
+        items.push(t('runner.tax.payroll', { amount: formatCurrency(yd.payrollTax) }));
+    }
     if (yd.harvestedGains > 0) {
         items.push(t('runner.tax.harvested', { amount: formatCurrency(yd.harvestedGains) }));
     }
@@ -753,6 +786,7 @@ function taxTotals(yd) {
         t('runner.tax.total', { amount: formatCurrency(yearTaxes(yd)) }),
         t('runner.tax.capGainsTotal', { amount: formatCurrency(yd.capitalGainsTaxAmount) }),
         t('runner.tax.ordinaryTotal', { amount: formatCurrency(yd.ordinaryTaxAmount) }),
+        ...(yd.payrollTax > 0.5 ? [t('runner.tax.payroll', { amount: formatCurrency(yd.payrollTax) })] : []),
     ]);
 }
 
@@ -774,7 +808,7 @@ function taxCell(yd, conversionsEnabled, taxDetail) {
         : `<td class="teaser">${taxesBreakdown(yd, conversionsEnabled)} <span class="paid-badge" data-feature="tax-detail" hidden></span></td>`;
 }
 
-// A failed run's last word, after its failure year: what that year's Social Security and annuity still paid, after
+// A failed run's last word, after its failure year: what that year's pay, Social Security and annuity still paid, after
 // tax, against what the year needed (its spending and any Medicare surcharge, in that year's dollars) - or, with no
 // income at all, that the money is gone. Plain text, for the failure trace too.
 // A failed run's last year: what it needed after tax (spending plus any Medicare surcharge, which isn't sent without the
@@ -785,8 +819,9 @@ const { yearShortfall } = RunStory;
 function stillReceivedText(yd) {
     const s = yearShortfall(yd);
     const shortfall = { short: formatCurrency(s.short), percent: Math.round(s.share * 100) };
-    if (!(s.ss > 0.5) && !(s.annuity > 0.5)) return t('runner.stillReceive.none', shortfall);
+    if (!(s.wages > 0.5) && !(s.ss > 0.5) && !(s.annuity > 0.5)) return t('runner.stillReceive.none', shortfall);
     const parts = [];
+    if (s.wages > 0.5) parts.push(t('runner.stillReceive.wages', { amount: formatCurrency(s.wages) }));
     if (s.ss > 0.5) parts.push(t('runner.stillReceive.ss', { amount: formatCurrency(s.ss) }));
     if (s.annuity > 0.5) parts.push(t('runner.stillReceive.annuity', { amount: formatCurrency(s.annuity) }));
     return t('runner.stillReceive', { ...shortfall, net: formatCurrency(s.net), income: parts.join(t('runner.stillReceive.and')) });
@@ -879,6 +914,13 @@ function arrivalsLine(parameters) {
             year: retired + arrival.year,
         })}</p>`)
         .join('');
+}
+
+// The job the run included: its pay a month in today's dollars, from its start through its last day worked
+function employmentLine(parameters) {
+    const job = parameters.employment;
+    if (!job) return '';
+    return `<p>${t('runner.employmentLine', { amount: formatCurrency(job.monthlyGross), start: formatAsOf(job.start), end: formatAsOf(job.end) })}</p>`;
 }
 
 // The annuities the run included: what each pays from when, any yearly increase, and how its payments are taxed; a
@@ -998,7 +1040,7 @@ function renderSummary(view) {
         cash: formatAllocation(mix.cashWeight * 100),
         mean: formatPercent(parameters.mean),
         stdDev: formatPercent(parameters.stdDev),
-    })}</p>${parameters.filingStatus === 'MarriedJoint' ? `<p>${t('runner.filingMarried')}</p>` : ''}${arrivalsLine(parameters)}${annuityLine(parameters, result)}`;
+    })}</p>${parameters.filingStatus === 'MarriedJoint' ? `<p>${t('runner.filingMarried')}</p>` : ''}${employmentLine(parameters)}${arrivalsLine(parameters)}${annuityLine(parameters, result)}`;
 
     if (result.outOfMoneyCount > 0) {
         const survival = 1 - (result.outOfMoneyCount / parameters.iterations);
@@ -1351,6 +1393,7 @@ function runRequest() {
         initialBrokerageBasis: parseNumber(formData.get('initialBrokerageBasis')),
         initialBrokerageUnrealizedGain: parseNumber(formData.get('initialBrokerageUnrealizedGain')),
         moneyArrivals: Inputs.readMoneyArrivals(form),
+        employment: Inputs.readEmployment(form),
         socialSecurityStartDate: formData.get('socialSecurityStartDate'),
         socialSecurityMonthlyAmount: parseNumber(formData.get('socialSecurityMonthlyAmount')),
         annualStandardDeduction: parseNumber(formData.get('annualStandardDeduction')),
@@ -1508,6 +1551,9 @@ function applySimulatorHandoff() {
         .forEach((name) => setMoney(name, h[name]));
     // The rows first, so each annuity bought with money arriving finds its Paid with option
     Inputs.setMoneyArrivals(form, arrivalsOf(h));
+    // A job, if the Optimizer's inputs had one (missing in an older hand-off: none)
+    Inputs.setEmployment(form, h.employment ?? null);
+    updateEarningsTestNote();
     form.elements['enableRothConversions'].checked = h.enableRothConversions;
     clearAnnuities();
     addHandoffAnnuities(h.annuities);
@@ -1955,6 +2001,9 @@ function applyScenarioRequest(r) {
     ['initialTaxableBalance', 'initialRothBasis', 'initialRothUnrealizedGain', 'initialBrokerageBasis', 'initialBrokerageUnrealizedGain']
         .forEach((name) => setMoney(name, r[name]));
     Inputs.setMoneyArrivals(form, arrivalsOf(r));
+    // A job (version 3 links; older ones have none)
+    Inputs.setEmployment(form, r.employment ?? null);
+    updateEarningsTestNote();
     check('enableRothConversions', r.enableRothConversions);
 
     // The annuities, each in its own row, unless they're locked (a Free visitor's page holds none). The app's one COLA
@@ -2006,6 +2055,7 @@ Inputs.initFilingStatus(form);
 Inputs.initMoneyArrivals(form);
 Inputs.sizeInputs(form);
 initSocialSecurityDefault();
+initEmployment();
 initAnnuity();
 initAnnuityRate();
 Inputs.initCollapsibleInputs(form);

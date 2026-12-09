@@ -123,7 +123,7 @@ namespace MonteCarloSimulation.Web.Tests
             using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             var errors = body.RootElement.GetProperty("errors");
             Assert.True(errors.TryGetProperty("moneyArrivals[0].amount", out _));
-            Assert.Equal("Must be between 0 and 39 years after retiring.", errors.GetProperty("moneyArrivals[1].years")[0].GetString());
+            Assert.Equal("Must be between 0 and 39 years after the plan starts.", errors.GetProperty("moneyArrivals[1].years")[0].GetString());
             Assert.True(errors.TryGetProperty("moneyArrivals[2].kind", out _));
 
             request.MoneyArrivals = [.. Enumerable.Range(0, 4).Select(_ => new MoneyArrivalRequest { Amount = 1, Years = 1 })];

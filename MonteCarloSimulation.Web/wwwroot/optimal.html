@@ -59,11 +59,12 @@
                     <button type="button" role="tab" id="tab-assets" aria-controls="panel-assets" aria-selected="false" tabindex="-1" data-i18n="runner.tab.assets">Asset Classes</button>
                     <button type="button" role="tab" id="tab-money" aria-controls="panel-money" aria-selected="false" tabindex="-1" data-i18n="runner.tab.money">Your Money</button>
                     <button type="button" role="tab" id="tab-income" aria-controls="panel-income" aria-selected="false" tabindex="-1" data-i18n="runner.tab.income">Other Income</button>
+                    <button type="button" role="tab" id="tab-employment" aria-controls="panel-employment" aria-selected="false" tabindex="-1" data-i18n="runner.tab.employment">Employment</button>
                     <button type="button" role="tab" id="tab-annuity" aria-controls="panel-annuity" aria-selected="false" tabindex="-1"><span data-i18n="runner.tab.annuity">Annuity</span> <span class="paid-badge tab-badge" data-feature="annuity" data-display-only hidden></span></button>
                 </div>
 
                 <div class="tab-panel field-grid" role="tabpanel" id="panel-demographics" aria-labelledby="tab-demographics">
-                    <label><span data-i18n="form.retireOn">Retire On Date</span>
+                    <label><span data-i18n="form.retireOn">Plan start date</span>
                         <input type="date" name="retirementDate" value="2027-01-01" required>
                     </label>
                     <label><span data-i18n="form.birthdate">Birthdate</span>
@@ -197,7 +198,7 @@
                                 <label><span data-i18n="form.arrivalAmount">Amount</span>
                                     <input type="text" inputmode="decimal" class="money-input" name="arrivalAmount0" pattern="[0-9,]*\.?[0-9]*" value="1,000,000" data-size-as="1,000,000" required data-requires="inheritance" data-free-value="0">
                                 </label>
-                                <label><span data-i18n="form.arrivalYears">Years after retiring</span>
+                                <label><span data-i18n="form.arrivalYears">Years after the plan starts</span>
                                     <input type="number" name="arrivalYears0" min="0" step="1" value="10" required data-requires="inheritance">
                                 </label>
                                 <label><span data-i18n="form.arrivalKind">Kind</span>
@@ -220,6 +221,23 @@
                     </fieldset>
                 </div>
 
+                <div class="tab-panel field-grid one-column" role="tabpanel" id="panel-employment" aria-labelledby="tab-employment" hidden>
+                    <fieldset class="subgroup">
+                        <legend data-i18n="form.employment.legend">A W-2 job</legend>
+                        <label><span data-i18n="form.employment.monthlyGross">Gross monthly pay</span>
+                            <input type="text" inputmode="decimal" class="money-input" name="employmentMonthlyGross" pattern="[0-9,]*\.?[0-9]*" value="0" data-size-as="10,000" data-i18n-title="form.employment.monthlyGrossTitle" title="Pay before taxes each month, in today's dollars. 0 means no job." required>
+                        </label>
+                        <label><span data-i18n="form.employment.startDate">Start date</span>
+                            <input type="date" name="employmentStartDate" value="2027-01-01" data-i18n-title="form.employment.startDateTitle" title="Your first paycheck in the plan; paychecks come monthly on this day. It follows the plan start date until you change it.">
+                        </label>
+                        <label><span data-i18n="form.employment.endDate">End date</span>
+                            <input type="date" name="employmentEndDate" data-i18n-title="form.employment.endDateTitle" title="Your last day worked: a paycheck on this day counts.">
+                        </label>
+                        <p class="subgroup-hint" data-i18n="form.employment.hint">Pay is taxed (federal income tax, Social Security and Medicare). What's left after your monthly spending is saved to Brokerage.</p>
+                        <p class="subgroup-hint" data-i18n="optimal.employment.agesNote">While you're working, the Optimizer weighs only Social Security starts after the job ends, or at 67 or later.</p>
+                    </fieldset>
+                </div>
+
                 <div class="tab-panel field-grid" role="tabpanel" id="panel-annuity" aria-labelledby="tab-annuity" hidden>
                     <p class="subgroup-hint span-all"><span data-i18n="optimal.annuity.intro">The Optimizer decides whether buying an annuity raises your spend, with Tax Deferred money or with Brokerage and Roth money, and shows what it bought here. You can't enter an annuity on this page.</span> <span class="paid-badge" data-feature="annuity" hidden></span></p>
                     <label class="checkbox-label span-all">
@@ -237,7 +255,7 @@
                     </label>
                     <fieldset class="subgroup">
                         <legend data-i18n="runner.annuity.type">Type</legend>
-                        <label class="checkbox-label"><input type="radio" name="annuityType" value="spia" checked disabled> <span>SPIA</span><sup class="footnote"><a href="#" class="footnote-ref" aria-label="Note 1: SPIA" data-i18n-aria-label="runner.annuity.noteSpiaAria">1</a><span class="footnote-tip" role="tooltip" data-i18n="runner.annuity.noteSpia">Single Premium Immediate Annuity: payments start on your Retire On Date.</span></sup></label>
+                        <label class="checkbox-label"><input type="radio" name="annuityType" value="spia" checked disabled> <span>SPIA</span><sup class="footnote"><a href="#" class="footnote-ref" aria-label="Note 1: SPIA" data-i18n-aria-label="runner.annuity.noteSpiaAria">1</a><span class="footnote-tip" role="tooltip" data-i18n="runner.annuity.noteSpia">Single Premium Immediate Annuity: payments start on your plan start date.</span></sup></label>
                         <label class="checkbox-label"><input type="radio" name="annuityType" value="dia" disabled> <span>DIA</span><sup class="footnote"><a href="#" class="footnote-ref" aria-label="Note 2: DIA" data-i18n-aria-label="runner.annuity.noteDiaAria">2</a><span class="footnote-tip" role="tooltip" data-i18n="optimal.annuity.noteDia">Deferred Income Annuity: not considered, since today's rates are for immediate annuities only.</span></sup></label>
                         <label class="checkbox-label"><input type="checkbox" name="annuityTaxDeferred" checked disabled> <span><span data-i18n="runner.annuity.taxDeferred">In a tax-deferred account</span><sup class="footnote"><a href="#" class="footnote-ref" aria-label="Note 3: how the payments are taxed" data-i18n-aria-label="runner.annuity.noteTaxDeferredAria">3</a><span class="footnote-tip" role="tooltip" data-i18n="optimal.annuity.noteTaxDeferred">Bought with Tax Deferred money, the annuity stays in a tax-deferred account and every payment is taxed 100% as ordinary income. Bought with Brokerage or Roth money (unticked), its price comes back tax-free over its first 26 years of payments, and the rest of each payment is ordinary income.</span></sup></span></label>
                         <!-- Ticked when the Optimizer bought an annuity with the app's COLA (it weighs each size with and without one) -->

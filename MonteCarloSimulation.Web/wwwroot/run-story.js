@@ -13,8 +13,13 @@ window.RunStory = (() => {
         const need = yd.withdrawal + (yd.irmaaSurcharge ?? 0);
         const ss = Math.max(0, yd.socialSecurityIncome - yd.socialSecurityTax);
         const annuity = Math.max(0, yd.annuityIncome - yd.annuityTax);
-        const short = Math.max(0, need - ss - annuity);
-        return { need, ss, annuity, net: ss + annuity, short, share: need > 0 ? short / need : 0 };
+        // A job's pay after its income and payroll tax. Without the tax detail its income tax isn't sent after the first
+        // years: wages are taxed first, so it's at most the ordinary tax left after Social Security's and the annuity's.
+        const wageIncome = yd.wageIncome ?? 0;
+        const wageTax = yd.wageTax ?? Math.max(0, yd.ordinaryTaxAmount - yd.socialSecurityTax - yd.annuityTax);
+        const wages = wageIncome > 0 ? Math.max(0, wageIncome - wageTax - (yd.payrollTax ?? 0)) : 0;
+        const short = Math.max(0, need - wages - ss - annuity);
+        return { need, wages, ss, annuity, net: wages + ss + annuity, short, share: need > 0 ? short / need : 0 };
     }
 
     // A finished run (app.js's view) as facts; { ok: false, message } when it didn't run
