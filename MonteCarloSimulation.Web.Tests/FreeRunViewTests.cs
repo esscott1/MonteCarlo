@@ -110,6 +110,24 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Equal(3, YearsWithDetail(3));
         }
 
+        // A working year's Roth contribution isn't tax detail: a Free visitor sees it in every year
+        [Fact]
+        public void TheRothContribution_IsInEveryYear_ForFree()
+        {
+            Assert.DoesNotContain("rothContribution", FreeRunView.TaxDetailFields);
+            Assert.DoesNotContain("rothContributionFromBrokerage", FreeRunView.TaxDetailFields);
+            var parameters = Parameters(110_000, true, FilingStatus.Single, job: true);
+            var output = MonteCarloEngine.Run(parameters);
+
+            using var json = JsonDocument.Parse(Direct(parameters, output, 0));
+            var years = json.RootElement.GetProperty("output").GetProperty("result").GetProperty("runs")[0].GetProperty("years");
+            Assert.All(years.EnumerateArray(), year =>
+            {
+                Assert.True(year.TryGetProperty("rothContribution", out _));
+                Assert.True(year.TryGetProperty("rothContributionFromBrokerage", out _));
+            });
+        }
+
         [Fact]
         public void TheAppsOwnOptions_StillWriteEveryField()
         {

@@ -615,6 +615,10 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.True(years[0].GetProperty("wageTax").GetDouble() > 0);
             Assert.True(years[0].GetProperty("payrollTax").GetDouble() > 0);
             Assert.Equal(0, years[4].GetProperty("wageIncome").GetDouble());
+            // A working year puts money in Roth; the years after don't
+            Assert.True(years[0].GetProperty("rothContribution").GetDouble() > 0);
+            Assert.True(years[0].GetProperty("rothContributionFromBrokerage").GetDouble() >= 0);
+            Assert.Equal(0, years[4].GetProperty("rothContribution").GetDouble());
         }
     }
 }

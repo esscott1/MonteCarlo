@@ -71,7 +71,7 @@ description: "Task list for #120: Roth IRA contributions from a job's pay in wor
 
 ### Tests for User Story 1 ⚠️ write first, see them fail
 
-- [ ] T011 [P] [US1] Create `MonteCarloSimulation.Core.Tests/RothContributionTests.cs`: component tests of `RothContributionYear.Contribute` with exact values:
+- [X] T011 [P] [US1] Create `MonteCarloSimulation.Core.Tests/RothContributionTests.cs`: component tests of `RothContributionYear.Contribute` with exact values:
   - a surplus larger than the limit gives the full limit from the surplus, with no sale;
   - wages below the limit cap the contribution at the wages;
   - married gives two IRAs' worth, capped at the wages;
@@ -81,30 +81,30 @@ description: "Task list for #120: Roth IRA contributions from a job's pay in wor
   - no surplus means a grossed-up Brokerage sale: Brokerage falls by the contribution plus the sale's gains tax, `SaleGains = Sale × gain fraction`, and Roth and RothBasis rise by the contribution;
   - an empty Brokerage gives only the surplus part;
   - a partial working year gets the annual limit, capped at its wages.
-- [ ] T012 [P] [US1] Engine tests in `MonteCarloSimulation.Core.Tests/EmploymentTests.cs` (deterministic, `StdDev = 0`):
+- [X] T012 [P] [US1] Engine tests in `MonteCarloSimulation.Core.Tests/EmploymentTests.cs` (deterministic, `StdDev = 0`):
   - a job with a surplus contributes every working year and none after;
   - `RothContributions = None` saves everything to Brokerage exactly as before this feature;
   - a year that fails contributes nothing;
   - `RothContribution` and `RothContributionFromBrokerage` are reported, and `BrokerageWithdrawal` includes the sale.
-- [ ] T013 [P] [US1] Extend `MonteCarloSimulation.Core.Tests/CashFlowTests.cs`: for a job household under every order and conversion-tax rule, every year's withdrawals − taxes = spending + IRMAA + `IncomeSurplusToBrokerage` + `RmdSurplusToBrokerage` + `RothContribution`. Include a case where the contribution needs a Brokerage sale. In every year, also assert that `RothContribution` is no more than the year's limit and its wages (SC-002).
-- [ ] T014 [P] [US1] Extend `MonteCarloSimulation.Core.Tests/LeanRunTests.cs`: a job household (with a surplus, and with one needing a Brokerage sale) matches between lean and full runs, outcome and every final balance, for each order, conversion target and funding rule.
+- [X] T013 [P] [US1] Extend `MonteCarloSimulation.Core.Tests/CashFlowTests.cs`: for a job household under every order and conversion-tax rule, every year's withdrawals − taxes = spending + IRMAA + `IncomeSurplusToBrokerage` + `RmdSurplusToBrokerage` + `RothContribution`. Include a case where the contribution needs a Brokerage sale. In every year, also assert that `RothContribution` is no more than the year's limit and its wages (SC-002).
+- [X] T014 [P] [US1] Extend `MonteCarloSimulation.Core.Tests/LeanRunTests.cs`: a job household (with a surplus, and with one needing a Brokerage sale) matches between lean and full runs, outcome and every final balance, for each order, conversion target and funding rule.
 
 ### Implementation for User Story 1
 
-- [ ] T015 [US1] Create `MonteCarloSimulation.Core/RothContributionYear.cs`: `internal readonly record struct RothContributionYear(double Amount, double FromSurplus, double Sale, double SaleGains)` with `None` and `Contribute(accounts, year, taxYear, wages, surplus, ordinaryIncome, conversionAmount, realizedGains)`, as in [data-model.md](data-model.md) and research R3/R4. It doesn't allocate. The comments explain the MAGI it uses and why it's measured before the sale and the harvest.
-- [ ] T016 [US1] Wire the step into `RunSimulator.SimulateYear` in `MonteCarloSimulation.Core/RunSimulator.cs`, after `purchase.PayGainsTax` and before `GainHarvest.Apply`:
+- [X] T015 [US1] Create `MonteCarloSimulation.Core/RothContributionYear.cs`: `internal readonly record struct RothContributionYear(double Amount, double FromSurplus, double Sale, double SaleGains)` with `None` and `Contribute(accounts, year, taxYear, wages, surplus, ordinaryIncome, conversionAmount, realizedGains)`, as in [data-model.md](data-model.md) and research R3/R4. It doesn't allocate. The comments explain the MAGI it uses and why it's measured before the sale and the harvest.
+- [X] T016 [US1] Wire the step into `RunSimulator.SimulateYear` in `MonteCarloSimulation.Core/RunSimulator.cs`, after `purchase.PayGainsTax` and before `GainHarvest.Apply`:
   - it runs only when `wage.Gross > 0`, `RothContributions == MostAllowed`, and the year hasn't failed (no shortfall, unpaid purchase or negative balance);
   - `realizedGains += SaleGains`;
   - the surplus deposits are reduced by `FromSurplus` in the order wage, Social Security, annuity, RMD;
   - without a contribution, the deposits are the same four calls as before.
   - Add the step to `YearStep`. In `Report`, add the sale to `BrokerageWithdrawal`, set the new fields, and report the surplus fields as deposited.
-- [ ] T017 [US1] Run T011-T014 until they pass. Compare the T001 baselines: every output without a job is identical. Run all Core tests. This also covers the Strategy Lab's main, funding and schedules numbers, since their households have no job and run the same engine (FR-008).
-- [ ] T018 [P] [US1] In `MonteCarloSimulation.Web/wwwroot/app.js`:
+- [X] T017 [US1] Run T011-T014 until they pass. Compare the T001 baselines: every output without a job is identical. Run all Core tests. This also covers the Strategy Lab's main, funding and schedules numbers, since their households have no job and run the same engine (FR-008).
+- [X] T018 [P] [US1] In `MonteCarloSimulation.Web/wwwroot/app.js`:
   - `withdrawalBreakdown` adds a `runner.money.netRoth` part ("{amount} to Roth") to the net's uses when `rothContribution > 0.5`;
   - the Brokerage line gets a superscript footnote (`runner.note.rothContribution`, numbered with the cell's other notes) when `rothContributionFromBrokerage > 0.5`;
   - read both with `?? 0`.
-- [ ] T019 [P] [US1] Add `runner.money.netRoth` and `runner.note.rothContribution` to `MonteCarloSimulation.Web/wwwroot/i18n/en.json` and `es.json`, then run `node tools/i18n/review-sheet.mjs`.
-- [ ] T020 [P] [US1] In `MonteCarloSimulation.Web.Tests/RunEndpointTests.cs`, a run with a job returns `rothContribution` and `rothContributionFromBrokerage`. In `MonteCarloSimulation.Web.Tests/FreeRunViewTests.cs`, a Free visitor's run keeps them in every year (not tax detail).
+- [X] T019 [P] [US1] Add `runner.money.netRoth` and `runner.note.rothContribution` to `MonteCarloSimulation.Web/wwwroot/i18n/en.json` and `es.json`, then run `node tools/i18n/review-sheet.mjs`.
+- [X] T020 [P] [US1] In `MonteCarloSimulation.Web.Tests/RunEndpointTests.cs`, a run with a job returns `rothContribution` and `rothContributionFromBrokerage`. In `MonteCarloSimulation.Web.Tests/FreeRunViewTests.cs`, a Free visitor's run keeps them in every year (not tax detail).
 
 **Checkpoint**: US1 works on the Scenario runner, and without a job results equal the baselines.
 

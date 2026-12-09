@@ -124,6 +124,7 @@ namespace MonteCarloSimulation.Core
             double RealizedGains,
             double HarvestedGains,
             PurchaseYear Purchase,
+            RothContributionYear Contribution,
             bool Failed)
         {
             public double Magi => OrdinaryIncome + RealizedGains + HarvestedGains;
@@ -222,6 +223,15 @@ namespace MonteCarloSimulation.Core
                 realizedGains += purchase.Gains + purchase.TaxSaleGains;
             }
 
+            // A working year puts the most it may into Roth (RothContributionYear): from the year's surplus first, then a
+            // Brokerage sale whose gains join the year's. Not in a year that has already failed.
+            var contribution = wage.Gross > 0 && parameters.RothContributions == RothContributionRule.MostAllowed
+                && !plan.IsShortfall && !purchase.Short && !accounts.AnyNegative
+                ? RothContributionYear.Contribute(accounts, year, taxYear, wage.Gross,
+                    wage.Surplus + ss.Surplus + annuity.Surplus + rmd.Surplus, ordinaryIncome, conversion.Amount, realizedGains)
+                : RothContributionYear.None;
+            if (contribution.SaleGains != 0) realizedGains += contribution.SaleGains;
+
             // Leftover 0% room: realize more gains tax-free by selling and rebuying (a basis step-up, no cash)
             double harvestedGains = strategy.HarvestsZeroRateGains
                 ? GainHarvest.Apply(accounts, taxYear, ordinaryIncome, realizedGains)
@@ -229,17 +239,28 @@ namespace MonteCarloSimulation.Core
 
             // Money arriving this year (MoneyArrival): after-tax money (an inheritance) into Brokerage as basis, Tax Deferred
             // money (a rollover) into Tax Deferred. Then any pay, Social Security, annuity income and RMD beyond this year's
-            // spending is saved as after-tax cash.
+            // spending is saved as after-tax cash, less any part of it that went to Roth.
             accounts.DepositBrokerageCash(year.ArrivalAfterTax);
             accounts.DepositTaxable(year.ArrivalTaxDeferred);
-            accounts.DepositBrokerageCash(wage.Surplus);
-            accounts.DepositBrokerageCash(ss.Surplus);
-            accounts.DepositBrokerageCash(annuity.Surplus);
-            accounts.DepositBrokerageCash(rmd.Surplus);
+            if (contribution.FromSurplus > 0)
+            {
+                var deposits = contribution.Deposits(wage.Surplus, ss.Surplus, annuity.Surplus, rmd.Surplus);
+                accounts.DepositBrokerageCash(deposits.Wage);
+                accounts.DepositBrokerageCash(deposits.SocialSecurity);
+                accounts.DepositBrokerageCash(deposits.Annuity);
+                accounts.DepositBrokerageCash(deposits.Rmd);
+            }
+            else
+            {
+                accounts.DepositBrokerageCash(wage.Surplus);
+                accounts.DepositBrokerageCash(ss.Surplus);
+                accounts.DepositBrokerageCash(annuity.Surplus);
+                accounts.DepositBrokerageCash(rmd.Surplus);
+            }
 
             return new YearStep(
                 spending, irmaa, wage, ss, annuity, rmd, periodRate, taxableStartOfYear, plan, conversion, ordinaryIncome, realizedGains, harvestedGains,
-                purchase, Failed: accounts.AnyNegative || plan.IsShortfall || purchase.Short);
+                purchase, contribution, Failed: accounts.AnyNegative || plan.IsShortfall || purchase.Short);
         }
 
         // The year-by-year report for a year SimulateYear just advanced: `accounts` hold its year-end balances.
@@ -266,6 +287,10 @@ namespace MonteCarloSimulation.Core
             var purchase = step.Purchase;
             double brokerageWithdrawal = plan.GrossBrokerage + conversion.TaxSale;
             if (purchase.TaxSale != 0) brokerageWithdrawal += purchase.TaxSale;
+            var contribution = step.Contribution;
+            if (contribution.Sale != 0) brokerageWithdrawal += contribution.Sale;
+            // What was saved to Brokerage: each surplus less the part that went to Roth
+            var deposited = contribution.Deposits(wage.Surplus, ss.Surplus, annuity.Surplus, rmd.Surplus);
             double rothWithdrawal = plan.Roth;
             if (purchase.TaxFromRoth != 0) rothWithdrawal += purchase.TaxFromRoth;
             var purchases = Purchases.For(year, shares);
@@ -336,14 +361,14 @@ namespace MonteCarloSimulation.Core
                 MoneyArrivedTaxDeferred = year.ArrivalTaxDeferred,
                 RequiredMinimumDistribution = rmd.Gross,
                 RmdDivisor = year.RmdDivisor,
-                RmdSurplusToBrokerage = rmd.Surplus,
+                RmdSurplusToBrokerage = deposited.Rmd,
                 WageIncome = wage.Gross,
                 WageMonths = year.WageMonths,
                 WageTax = wage.Tax,
                 PayrollTax = wage.PayrollTax,
-                IncomeSurplusToBrokerage = ss.Surplus + annuity.Surplus + wage.Surplus,
-                RothContribution = 0,
-                RothContributionFromBrokerage = 0
+                IncomeSurplusToBrokerage = deposited.SocialSecurity + deposited.Annuity + deposited.Wage,
+                RothContribution = contribution.Amount,
+                RothContributionFromBrokerage = contribution.Sale
             };
         }
 
