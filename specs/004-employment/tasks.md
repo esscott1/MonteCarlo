@@ -29,11 +29,11 @@ description: "Task list for #118: an Employment tab, a W-2 job's pay as income"
 
 **Purpose**: capture today's results and timing before any code changes (SC-001, SC-005).
 
-- [ ] T001 Write a throwaway test that isn't committed. It saves the following to the session scratchpad as JSON, using the Web's serializer options:
+- [X] T001 Write a throwaway test that isn't committed. It saves the following to the session scratchpad as JSON, using the Web's serializer options:
   - seeded engine outputs: `MonteCarloEngine.Run(parameters, new Random(seed))`, every `RunYearDetail`, for the runner's default `RunRequest` and the `LeanRunTests` households, each pinned order and conversion target;
   - the Optimal page's default `SpendOptimum` as Plus, priced with `TestSpiaRates`' seed figures, as `baseline-*.json`.
-- [ ] T002 [P] Time the Optimal page's default request (Release, 3 runs) and record the durations in the scratchpad as `baseline-timing.txt`.
-- [ ] T003 [P] Confirm the 2026 Social Security wage base (184,500) and the additional Medicare thresholds against SSA and IRS figures. Record the sources in the scratchpad.
+- [X] T002 [P] Time the Optimal page's default request (Release, 3 runs) and record the durations in the scratchpad as `baseline-timing.txt`.
+- [X] T003 [P] Confirm the 2026 Social Security wage base (184,500) and the additional Medicare thresholds against SSA and IRS figures. Record the sources in the scratchpad.
 
 ---
 
@@ -41,25 +41,25 @@ description: "Task list for #118: an Employment tab, a W-2 job's pay as income"
 
 **Purpose**: the job's data and its precomputed per-year figures, unused by the year loop until US1.
 
-- [ ] T004 [P] Add the public record `Employment(double MonthlyGross, DateOnly Start, DateOnly End)` in `MonteCarloSimulation.Core/Employment.cs`. Comment that `MonthlyGross` is in today's dollars and that the end date is the last day worked.
-- [ ] T005 [P] Add `PayrollTax.For(double wages, double inflationFactor, FilingStatus status)` in `MonteCarloSimulation.Core/PayrollTax.cs`, per research R3. It adds three parts:
+- [X] T004 [P] Add the public record `Employment(double MonthlyGross, DateOnly Start, DateOnly End)` in `MonteCarloSimulation.Core/Employment.cs`. Comment that `MonthlyGross` is in today's dollars and that the end date is the last day worked.
+- [X] T005 [P] Add `PayrollTax.For(double wages, double inflationFactor, FilingStatus status)` in `MonteCarloSimulation.Core/PayrollTax.cs`, per research R3. It adds three parts:
   - 6.2% × min(wages, `SocialSecurityWageBase2026` × inflationFactor);
   - 1.45% × wages;
   - 0.9% × max(0, wages − 200,000 single / 250,000 married).
   The constants are named and commented with their sources (T003).
-- [ ] T006 Add `Employment? Employment` (default null) to `MonteCarloSimulation.Core/SimulationParameters.cs`. Copy it in `MonteCarloSimulation.Optimizer/ParametersCopy.cs` and `MonteCarloSimulation.StrategyLab/Scenario.cs` (`Scenario.Copy`). Add an `Employment?` test value in `ParametersCopy_CopiesEverySettableProperty` (`MonteCarloSimulation.Optimizer.Tests/OptimizerTests.cs`) and `ScenarioCopy_CopiesEverySettableProperty` (`MonteCarloSimulation.StrategyLab.Tests/StrategyLabTests.cs`).
-- [ ] T007 Add `WageMonths`, `WageIncome` and `PayrollTax` to `RetirementYear` in `MonteCarloSimulation.Core/RetirementTimeline.cs`. `Build` fills them per research R2:
+- [X] T006 Add `Employment? Employment` (default null) to `MonteCarloSimulation.Core/SimulationParameters.cs`. Copy it in `MonteCarloSimulation.Optimizer/ParametersCopy.cs` and `MonteCarloSimulation.StrategyLab/Scenario.cs` (`Scenario.Copy`). Add an `Employment?` test value in `ParametersCopy_CopiesEverySettableProperty` (`MonteCarloSimulation.Optimizer.Tests/OptimizerTests.cs`) and `ScenarioCopy_CopiesEverySettableProperty` (`MonteCarloSimulation.StrategyLab.Tests/StrategyLabTests.cs`).
+- [X] T007 Add `WageMonths`, `WageIncome` and `PayrollTax` to `RetirementYear` in `MonteCarloSimulation.Core/RetirementTimeline.cs`. `Build` fills them per research R2:
   - `SocialSecurityPayments(job.Start, start, min(stop, job.End.AddDays(1)))`;
   - × `MonthlyGross × inflationFactor`;
   - `PayrollTax.For(...)`.
   All are 0 without a job.
-- [ ] T008 [P] Write `MonteCarloSimulation.Core.Tests/PayrollTaxTests.cs` with exact values:
+- [X] T008 [P] Write `MonteCarloSimulation.Core.Tests/PayrollTaxTests.cs` with exact values:
   - below the wage base;
   - above it (the cap);
   - with an inflation factor of 1.2 (the cap scales);
   - above 200,000 single and 250,000 married (the 0.9%, whose thresholds don't scale);
   - 0 wages gives 0.
-- [ ] T009 [P] Write `MonteCarloSimulation.Core.Tests/EmploymentTests.cs` for the timeline's paycheck counts:
+- [X] T009 [P] Write `MonteCarloSimulation.Core.Tests/EmploymentTests.cs` for the timeline's paycheck counts:
   - a job from the plan start for 4 years;
   - a start before the plan start (only paychecks in the plan count);
   - an end date on a payday (it counts);
