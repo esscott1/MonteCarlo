@@ -8704,16 +8704,52 @@
     ]
   },
   "contributions": {
+    "rule": "R3",
+    "against": "R0",
     "scenariosCompared": 1000,
-    "meanSpendDiff": -0.00026023704407113235,
+    "meanSpendDiff": 5.557587063352376E-05,
     "meanCi": [
-      -0.00033461127090855114,
-      -0.00018566204155736726
+      3.436769340255148E-05,
+      7.678430403032152E-05
     ],
-    "shareLowered": 0.011,
-    "shareRaised": 0.001,
+    "shareLowered": 0,
+    "shareRaised": 0,
     "lossThreshold": 0.005,
     "lossShareLimit": 0.05,
-    "passesBar": true
+    "passesBar": true,
+    "alternatives": [
+      {
+        "rule": "R1",
+        "against": "R0",
+        "scenariosCompared": 1000,
+        "meanSpendDiff": -0.00026023704407113235,
+        "meanCi": [
+          -0.0003349586027100011,
+          -0.0001817672436134115
+        ],
+        "shareLowered": 0.011,
+        "shareRaised": 0.001,
+        "lossThreshold": 0.005,
+        "lossShareLimit": 0.05,
+        "passesBar": true,
+        "alternatives": null
+      },
+      {
+        "rule": "R2",
+        "against": "R0",
+        "scenariosCompared": 1000,
+        "meanSpendDiff": 4.349385576306519E-05,
+        "meanCi": [
+          2.7208300708985152E-05,
+          5.994014404796099E-05
+        ],
+        "shareLowered": 0,
+        "shareRaised": 0,
+        "lossThreshold": 0.005,
+        "lossShareLimit": 0.05,
+        "passesBar": true,
+        "alternatives": null
+      }
+    ]
   }
 }

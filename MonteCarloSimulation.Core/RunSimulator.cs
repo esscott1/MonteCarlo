@@ -223,12 +223,14 @@ namespace MonteCarloSimulation.Core
                 realizedGains += purchase.Gains + purchase.TaxSaleGains;
             }
 
-            // A working year puts the most it may into Roth (RothContributionYear): from the year's surplus first, then a
-            // Brokerage sale whose gains join the year's. Not in a year that has already failed.
-            var contribution = wage.Gross > 0 && parameters.RothContributions == RothContributionRule.MostAllowed
+            // A working year puts the most it may into Roth (RothContributionYear): from the year's surplus first, then (the
+            // app's rule) a Brokerage sale while its gains are taxed at 0%, those gains joining the year's. Not in a year
+            // that has already failed.
+            var contribution = wage.Gross > 0 && parameters.RothContributions != RothContributionRule.None
                 && !plan.IsShortfall && !purchase.Short && !accounts.AnyNegative
                 ? RothContributionYear.Contribute(accounts, year, taxYear, wage.Gross,
-                    wage.Surplus + ss.Surplus + annuity.Surplus + rmd.Surplus, ordinaryIncome, conversion.Amount, realizedGains)
+                    wage.Surplus + ss.Surplus + annuity.Surplus + rmd.Surplus, ordinaryIncome, conversion.Amount, realizedGains,
+                    parameters.RothContributions)
                 : RothContributionYear.None;
             if (contribution.SaleGains != 0) realizedGains += contribution.SaleGains;
 

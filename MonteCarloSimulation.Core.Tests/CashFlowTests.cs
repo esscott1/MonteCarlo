@@ -118,25 +118,28 @@ namespace MonteCarloSimulation.Core.Tests
             Assert.True(purchaseYears > 0);
         }
 
-        public static TheoryData<WithdrawalStrategy, double, bool, ConversionTaxFunding> Jobs()
+        public static TheoryData<WithdrawalStrategy, double, bool, ConversionTaxFunding, RothContributionRule> Jobs()
         {
-            var data = new TheoryData<WithdrawalStrategy, double, bool, ConversionTaxFunding>();
+            var data = new TheoryData<WithdrawalStrategy, double, bool, ConversionTaxFunding, RothContributionRule>();
             foreach (var order in new[] { WithdrawalStrategy.TaxOptimized, WithdrawalStrategy.ProRata })
                 foreach (var pay in new[] { 15_000.0, 3_000.0 })
                     foreach (var married in new[] { false, true })
                         foreach (var funding in Enum.GetValues<ConversionTaxFunding>())
-                            data.Add(order, pay, married, funding);
+                            foreach (var rule in new[] { RothContributionRule.ZeroRateSale, RothContributionRule.AnySale })
+                                data.Add(order, pay, married, funding, rule);
             return data;
         }
 
         [Theory]
         [MemberData(nameof(Jobs))]
         public void EveryYear_WithAJob_WagesLessAllTaxes_AreStillTheMoneyTheYearUsed(
-            WithdrawalStrategy order, double monthlyPay, bool married, ConversionTaxFunding funding)
+            WithdrawalStrategy order, double monthlyPay, bool married, ConversionTaxFunding funding, RothContributionRule rule)
         {
             // A job paid more (or less) than the spending, ending mid-plan in a partial year, overlapping Social Security
             // and an annuity, with conversions to the top of 22%. Working years put money in Roth: from the pay's surplus,
-            // or (paid less than the spending) from a Brokerage sale, which the identity counts as a withdrawal.
+            // or (paid less than the spending) from a Brokerage sale, which the identity counts as a withdrawal. The app's
+            // rule sells only while the gains are taxed at 0%, which conversions to 22% leave no room for; the lab's
+            // AnySale sells anyway, its gains tax included.
             var parameters = new SimulationParameters
             {
                 Years = 30, Iterations = 1, Withdrawal = 75_000,
@@ -147,7 +150,7 @@ namespace MonteCarloSimulation.Core.Tests
                 SocialSecurityStartDate = new DateOnly(2030, 3, 1), SocialSecurityMonthlyAmount = 2_750,
                 AnnualStandardDeduction = married ? 32_000 : 16_000, EnableRothConversions = true, ConversionTaxFunding = funding,
                 FilingStatus = married ? FilingStatus.MarriedJoint : FilingStatus.Single,
-                WithdrawalStrategy = order,
+                WithdrawalStrategy = order, RothContributions = rule,
                 Annuities = [new Annuity { MonthlyPayment = 1_500, FirstPayment = new DateOnly(2029, 6, 10), Basis = 250_000 }],
                 Employment = new Employment(monthlyPay, new DateOnly(2020, 4, 15), new DateOnly(2032, 8, 31)),
                 ScenarioDescription = "cash flow with a job"
@@ -177,9 +180,9 @@ namespace MonteCarloSimulation.Core.Tests
                 }
             }
             Assert.True(workingYears >= 20 * 6);
-            Assert.True(contributingYears > 0);
-            // Paid less than the spending, there's no surplus: the contribution is a Brokerage sale
-            if (monthlyPay < 6_000) Assert.True(saleYears > 0);
+            // Paid less than the spending, there's no surplus: any contribution is a Brokerage sale
+            if (monthlyPay > 6_000 || rule == RothContributionRule.AnySale) Assert.True(contributingYears > 0);
+            if (monthlyPay < 6_000 && rule == RothContributionRule.AnySale) Assert.True(saleYears > 0);
         }
     }
 }

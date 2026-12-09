@@ -157,7 +157,7 @@ if (set == Candidates.Main)
 }
 
 if (set == Candidates.Contributions)
-    summary = summary with { Contributions = Analysis.CompareContributions(rows, seed) };
+    summary = summary with { Contributions = Analysis.ContributionsSummary(rows, seed) };
 
 var json = JsonSerializer.Serialize(summary, SummaryJson.Options);
 File.WriteAllText(Path.Combine(runDir, "summary.json"), json);
@@ -197,11 +197,17 @@ Console.WriteLine($"Single year: {sy.Checked} checked, {sy.WithinFiveDollars} wi
 if (summary.Contributions is { } contributions)
 {
     Console.WriteLine();
-    Console.WriteLine($"Roth contributions while working: the app's pick with the most allowed vs without, {contributions.ScenariosCompared} households:");
-    Console.WriteLine($"  mean {contributions.MeanSpendDiff:P2} (95% CI {contributions.MeanCi[0]:P2}..{contributions.MeanCi[1]:P2}), lowered by more than {contributions.LossThreshold:P1} in {contributions.ShareLowered:P1}, " +
-                      $"raised by more than {contributions.LossThreshold:P1} in {contributions.ShareRaised:P1}");
+    Console.WriteLine($"Roth contributions while working, {contributions.ScenariosCompared} households: the app's pick under each rule vs without contributions ({contributions.Against}):");
+    static void Print(string label, ContributionComparison c) =>
+        Console.WriteLine($"  {label}: mean {c.MeanSpendDiff:P2} (95% CI {c.MeanCi[0]:P2}..{c.MeanCi[1]:P2}), lowered by more than {c.LossThreshold:P1} in {c.ShareLowered:P1}, " +
+                          $"raised by more than {c.LossThreshold:P1} in {c.ShareRaised:P1}");
+    Print($"{contributions.Rule} (the app's)", contributions);
+    foreach (var other in contributions.Alternatives ?? [])
+        Print(other.Rule, other);
+    foreach (var other in contributions.Alternatives ?? [])
+        Print($"{contributions.Rule} vs {other.Rule}", Analysis.CompareContributions(rows, seed, contributions.Rule, other.Rule));
     Console.WriteLine(contributions.PassesBar
-        ? $"Verdict: the bar holds (no more than {contributions.LossShareLimit:P0} of households lowered): contribute the most allowed."
+        ? $"Verdict: the bar holds (no more than {contributions.LossShareLimit:P0} of households lowered): the app's rule stays fixed."
         : $"Verdict: the bar fails (more than {contributions.LossShareLimit:P0} of households lowered): the rule should be chosen per household.");
 }
 

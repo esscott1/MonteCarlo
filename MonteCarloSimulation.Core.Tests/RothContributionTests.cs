@@ -2,7 +2,8 @@ namespace MonteCarloSimulation.Core.Tests
 {
     // One working year's Roth IRA contribution (RothContributionYear), with exact values. The plan starts on January 1,
     // 2026, so the year's inflation factor is 1 and the limits are the 2026 figures: $7,500, $1,100 more at 50+, the
-    // phase-out $153,000-$168,000 single and $242,000-$252,000 married.
+    // phase-out $153,000-$168,000 single and $242,000-$252,000 married. With no standard deduction, gains are taxed at
+    // 0% while ordinary income and gains together stay at or below $49,450.
     public class RothContributionTests
     {
         private static (RetirementYear Year, Accounts Accounts) Setup(
@@ -25,8 +26,8 @@ namespace MonteCarloSimulation.Core.Tests
 
         private static RothContributionYear Contribute(
             RetirementYear year, Accounts accounts, double wages, double surplus, double ordinaryIncome,
-            double conversion = 0, double realizedGains = 0) =>
-            RothContributionYear.Contribute(accounts, year, year.TaxYear, wages, surplus, ordinaryIncome, conversion, realizedGains);
+            double conversion = 0, double realizedGains = 0, RothContributionRule rule = RothContributionRule.ZeroRateSale) =>
+            RothContributionYear.Contribute(accounts, year, year.TaxYear, wages, surplus, ordinaryIncome, conversion, realizedGains, rule);
 
         [Fact]
         public void ASurplusLargerThanTheLimit_GivesTheFullLimit_WithNoSale()
@@ -94,11 +95,46 @@ namespace MonteCarloSimulation.Core.Tests
         }
 
         [Fact]
-        public void NoSurplus_SellsBrokerage_GrossedUpForItsGainsTax()
+        public void NoSurplus_SellsBrokerage_WhileItsGainsAreTaxedAtZero()
         {
             var (year, accounts) = Setup();
-            // Half of every Brokerage dollar is gain, taxed at 15% on top of 120,000 of ordinary income
-            var c = Contribute(year, accounts, wages: 120_000, surplus: 0, ordinaryIncome: 120_000);
+            // 20,000 of ordinary income leaves 29,450 of 0% room: the whole 7,500 sells tax-free, half of it gain
+            var c = Contribute(year, accounts, wages: 20_000, surplus: 0, ordinaryIncome: 20_000);
+
+            Assert.Equal(new RothContributionYear(7_500, 0, 7_500, 3_750), c);
+            Assert.Equal(92_500, accounts.Brokerage, 9);
+            Assert.Equal(46_250, accounts.BrokerageBasis, 9);
+            Assert.Equal(37_500, accounts.Roth, 9);
+            Assert.Equal(27_500, accounts.RothBasis, 9);
+        }
+
+        [Fact]
+        public void TheSale_StopsWhereItsGainsWouldBeTaxed()
+        {
+            var (year, accounts) = Setup();
+            // 47,450 of ordinary income leaves 2,000 of 0% room: 4,000 sells (half gain) on top of a 1,000 surplus
+            var c = Contribute(year, accounts, wages: 47_450, surplus: 1_000, ordinaryIncome: 47_450);
+            Assert.Equal(new RothContributionYear(5_000, 1_000, 4_000, 2_000), c);
+            Assert.Equal(0, year.TaxYear.CapitalGainsTax(47_450, c.SaleGains), 9);
+
+            // Gains already realized this year use the room first
+            (year, accounts) = Setup();
+            c = Contribute(year, accounts, wages: 47_450, surplus: 1_000, ordinaryIncome: 47_450, realizedGains: 1_500);
+            Assert.Equal(new RothContributionYear(2_000, 1_000, 1_000, 500), c);
+
+            // No room left: only the surplus
+            (year, accounts) = Setup();
+            c = Contribute(year, accounts, wages: 120_000, surplus: 2_000, ordinaryIncome: 120_000);
+            Assert.Equal(new RothContributionYear(2_000, 2_000, 0, 0), c);
+            Assert.Equal(100_000, accounts.Brokerage, 9);
+        }
+
+        [Fact]
+        public void AnySale_SellsBrokerage_GrossedUpForItsGainsTax()
+        {
+            var (year, accounts) = Setup();
+            // The lab's R1. Half of every Brokerage dollar is gain, taxed at 15% on top of 120,000 of ordinary income
+            var c = Contribute(year, accounts, wages: 120_000, surplus: 0, ordinaryIncome: 120_000, rule: RothContributionRule.AnySale);
 
             double sale = 7_500 / (1 - 0.5 * 0.15);
             Assert.Equal(7_500, c.Amount, 9);
@@ -112,12 +148,26 @@ namespace MonteCarloSimulation.Core.Tests
         }
 
         [Fact]
+        public void SurplusOnly_NeverSells_AndNone_NeverContributes()
+        {
+            var (year, accounts) = Setup();
+            var c = Contribute(year, accounts, wages: 20_000, surplus: 3_000, ordinaryIncome: 20_000, rule: RothContributionRule.SurplusOnly);
+            Assert.Equal(new RothContributionYear(3_000, 3_000, 0, 0), c);
+            Assert.Equal(100_000, accounts.Brokerage, 9);
+
+            (year, accounts) = Setup();
+            Assert.Equal(RothContributionYear.None,
+                Contribute(year, accounts, wages: 20_000, surplus: 3_000, ordinaryIncome: 20_000, rule: RothContributionRule.None));
+            Assert.Equal(30_000, accounts.Roth, 9);
+        }
+
+        [Fact]
         public void PartOfTheSurplus_ThenASaleForTheRest()
         {
             var (year, accounts) = Setup(brokerageBasis: 100_000, brokerageGain: 0);
             var c = Contribute(year, accounts, wages: 120_000, surplus: 2_000, ordinaryIncome: 120_000);
 
-            // An all-basis Brokerage sells exactly what it nets
+            // An all-basis Brokerage realizes no gain, so it sells whatever the 0% room, exactly what it nets
             Assert.Equal(new RothContributionYear(7_500, 2_000, 5_500, 0), c);
             Assert.Equal(94_500, accounts.Brokerage, 9);
         }

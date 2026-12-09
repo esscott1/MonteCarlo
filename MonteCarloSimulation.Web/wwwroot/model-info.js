@@ -218,10 +218,23 @@ function funding(s) {
 }
 
 // Roth contributions while working: on the lab's households each given a job, the app's pick of order and
-// conversion line contributing the most allowed in its working years, against the same pick without contributions.
+// conversion line under its contribution rule (the most allowed, selling Brokerage only at 0%), against the same
+// pick without contributions, with the other rules measured beside it.
 function contributions(s) {
     const c = s.contributions;
     const threshold = share(c.lossThreshold, 1);
+    const ruleNames = {
+        R1: t('info.contributions.rule.anySale'),
+        R2: t('info.contributions.rule.surplusOnly'),
+        R3: t('info.contributions.rule.zeroRateSale')
+    };
+    const ruleRow = (r, app) => `<tr class="${app ? 'recommended-row' : ''}">
+            <td>${code(r.rule)} ${ruleNames[r.rule] ?? ''}${app ? ` <span class="info-meta">${t('info.contributions.appsRule')}</span>` : ''}</td>
+            <td class="num ${tone(r.meanSpendDiff)}">${pct(r.meanSpendDiff, 2)}</td>
+            <td class="num">${t('info.range', { from: pct(r.meanCi[0], 2), to: pct(r.meanCi[1], 2) })}</td>
+            <td class="num">${share(r.shareLowered, 1)}</td>
+            <td class="num">${share(r.shareRaised, 1)}</td></tr>`;
+    const rows = [ruleRow(c, true), ...(c.alternatives ?? []).map((r) => ruleRow(r, false))];
     // The share lowered is what the bar judges: highlighted when it passes
     return `
         <p class="info-lede">${t('info.contributions.lede', { households: c.scenariosCompared.toLocaleString('en-US') })}</p>
@@ -231,7 +244,10 @@ function contributions(s) {
             <div class="stat-tile"><b>${share(c.shareRaised, 1)}</b><span>${t('info.contributions.raised', { threshold })}</span></div>
         </div>
         <p>${t('info.contributions.bar', { limit: share(c.lossShareLimit), threshold })}</p>
-        <p>${t(c.passesBar ? 'info.contributions.verdict' : 'info.contributions.verdictFails')}</p>`;
+        <p>${t(c.passesBar ? 'info.contributions.verdict' : 'info.contributions.verdictFails')}</p>
+        ${c.alternatives?.length ? `<h3>${t('info.contributions.rules')}</h3>
+        ${table([t('info.col.rule'), t('info.col.average'), t('info.col.interval'), t('info.contributions.col.lowered', { threshold }), t('info.contributions.col.raised', { threshold })], rows)}
+        <p>${t('info.contributions.rulesNote')}</p>` : ''}`;
 }
 
 // How the app picks the withdrawal order: each order under the 12% fill against the best order

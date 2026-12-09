@@ -9,20 +9,23 @@ namespace MonteCarloSimulation.StrategyLab.Tests
     public class ContributionsSetTests
     {
         [Fact]
-        public void TheSet_IsTheAppsEightPairs_WithAndWithoutContributions_AgainstW2C1WithNone()
+        public void TheSet_IsTheAppsEightPairs_UnderEachContributionRule_AgainstW2C1WithNone()
         {
             var set = Candidates.Contributions;
             Assert.Equal("W2+C1+R0", set.Baseline.Code);
             Assert.True(set.WithJobs);
-            Assert.Equal(16, set.All.Count);
-            Assert.Equal(16, set.All.Select(c => c.Code).Distinct().Count());
+            Assert.Equal(32, set.All.Count);
+            Assert.Equal(32, set.All.Select(c => c.Code).Distinct().Count());
             foreach (var order in new[] { Candidates.ProRata, Candidates.TaxOptimized })
                 foreach (var policy in Candidates.AppPolicies)
-                    foreach (var rule in new[] { "R0", "R1" })
+                    foreach (var rule in new[] { "R0", "R1", "R2", "R3" })
                         Assert.Contains(set.All, c => c.Code == $"{order.Code}+{policy.Code}+{rule}");
             Assert.Contains(set.All, c => c.Code == set.ProRataCode);
             Assert.Same(set, Candidates.SetNamed("contributions"));
             Assert.False(Candidates.Main.WithJobs);
+            // R3 is the app's own rule
+            Assert.Equal(new SimulationParameters { ScenarioDescription = "" }.RothContributions, Candidates.ZeroRateSale.Value);
+            Assert.Equal(Enum.GetValues<RothContributionRule>().Length, Candidates.ContributionRules.Select(r => r.Value).Distinct().Count());
         }
 
         [Fact]
@@ -57,7 +60,9 @@ namespace MonteCarloSimulation.StrategyLab.Tests
 
         [Theory]
         [InlineData("W2+C1+R0", RothContributionRule.None)]
-        [InlineData("W2+C1+R1", RothContributionRule.MostAllowed)]
+        [InlineData("W2+C1+R1", RothContributionRule.AnySale)]
+        [InlineData("W2+C1+R2", RothContributionRule.SurplusOnly)]
+        [InlineData("W2+C1+R3", RothContributionRule.ZeroRateSale)]
         public void AContributionCombination_RunsExactlyLikeTheEngineWithThatRule(string code, RothContributionRule rule)
         {
             var combination = Candidates.Contributions.All.Single(c => c.Code == code);
@@ -87,8 +92,10 @@ namespace MonteCarloSimulation.StrategyLab.Tests
             {
                 rows.Add(Row(id, "W2+C1+R0", without));
                 rows.Add(Row(id, "W1+C1+R0", without * 0.9));
-                rows.Add(Row(id, "W2+C1+R1", with));
-                rows.Add(Row(id, "W1+C3+R1", with * 0.8));
+                rows.Add(Row(id, "W2+C1+R3", with));
+                rows.Add(Row(id, "W1+C3+R3", with * 0.8));
+                // Another rule's rows count only when it's asked for
+                rows.Add(Row(id, "W2+C1+R1", with * 1.5));
             }
             Household(0, 100_000, 102_000);
             Household(1, 100_000, 99_000);
@@ -99,6 +106,9 @@ namespace MonteCarloSimulation.StrategyLab.Tests
 
             var c = Analysis.CompareContributions(rows, seed: 1);
 
+            Assert.Equal("R3", c.Rule);
+            Assert.Equal("R0", c.Against);
+            Assert.Null(c.Alternatives);
             Assert.Equal(4, c.ScenariosCompared);
             Assert.Equal((0.02 - 0.01 + 0 - 0.004) / 4, c.MeanSpendDiff, 12);
             Assert.True(c.MeanCi[0] <= c.MeanSpendDiff && c.MeanSpendDiff <= c.MeanCi[1]);
@@ -111,6 +121,38 @@ namespace MonteCarloSimulation.StrategyLab.Tests
 
             rows.RemoveAll(r => r.ScenarioId == 1);
             Assert.True(Analysis.CompareContributions(rows, seed: 1).PassesBar);
+
+            // Any two rules: R1 is 50% above R3 in every household
+            var r1 = Analysis.CompareContributions(rows, seed: 1, "R1", "R3");
+            Assert.Equal(("R1", "R3", 3), (r1.Rule, r1.Against, r1.ScenariosCompared));
+            Assert.Equal(0.5, r1.MeanSpendDiff, 12);
+            Assert.Equal(1.0, r1.ShareRaised);
+        }
+
+        [Fact]
+        public void TheSummary_IsTheAppsRuleAgainstNone_WithTheOtherRulesBesideIt()
+        {
+            ResultRow Row(int id, string code, double spend) => new(id, code, spend, spend, 0, 0, 0, 0);
+            var rows = new List<ResultRow>();
+            for (int id = 0; id < 4; id++)
+            {
+                rows.Add(Row(id, "W2+C1+R0", 100_000));
+                rows.Add(Row(id, "W2+C1+R1", 99_000));
+                rows.Add(Row(id, "W2+C1+R2", 100_000));
+                rows.Add(Row(id, "W2+C1+R3", 100_200));
+            }
+
+            var summary = Analysis.ContributionsSummary(rows, seed: 1);
+
+            Assert.Equal(("R3", "R0"), (summary.Rule, summary.Against));
+            Assert.Equal(0.002, summary.MeanSpendDiff, 12);
+            Assert.True(summary.PassesBar);
+            Assert.Equal(["R1", "R2"], summary.Alternatives!.Select(a => a.Rule));
+            Assert.All(summary.Alternatives!, a => Assert.Equal("R0", a.Against));
+            Assert.All(summary.Alternatives!, a => Assert.Null(a.Alternatives));
+            Assert.Equal(-0.01, summary.Alternatives![0].MeanSpendDiff, 12);
+            Assert.False(summary.Alternatives[0].PassesBar);
+            Assert.Equal(0, summary.Alternatives[1].MeanSpendDiff, 12);
         }
 
         [Fact]
@@ -125,7 +167,7 @@ namespace MonteCarloSimulation.StrategyLab.Tests
                 definitions = new[] { new { code = "W1", name = "Retire at 59½ or later", line2026 = 66400.5 } },
                 scheduleStudy = (object?)null
             }, SummaryJson.Options);
-            var comparison = new ContributionComparison(1000, 0.012, [0.01, 0.014], 0.02, 0.3, 0.005, 0.05, true);
+            var comparison = new ContributionComparison("R3", "R0", 1000, 0.012, [0.01, 0.014], 0.02, 0.3, 0.005, 0.05, true);
 
             string merged = SummaryJson.WithSection(published, "contributions", JsonSerializer.SerializeToNode(comparison, SummaryJson.Options));
 

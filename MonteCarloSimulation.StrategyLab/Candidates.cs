@@ -80,12 +80,21 @@ namespace MonteCarloSimulation.StrategyLab
         public static readonly ContributionRule NoContributions = new("R0", "No Roth contributions",
             "Pay beyond spending is saved to Brokerage, as before working years could contribute.",
             RothContributionRule.None);
-        public static readonly ContributionRule MostAllowed = new("R1", "The most allowed",
+        public static readonly ContributionRule AnySale = new("R1", "The most allowed, selling Brokerage as needed",
             "Each year with wages puts the most it may into Roth IRAs (the limit, reduced across the income phase-out, never more than the wages): " +
-            "from pay beyond spending first, then from a Brokerage sale.",
-            RothContributionRule.MostAllowed);
+            "from pay beyond spending first, then from a Brokerage sale, its gains tax included.",
+            RothContributionRule.AnySale);
 
-        public static readonly IReadOnlyList<ContributionRule> ContributionRules = [NoContributions, MostAllowed];
+        public static readonly ContributionRule SurplusOnly = new("R2", "The most allowed, from the surplus only",
+            "Like R1, but only out of pay (and other income) beyond spending: never a Brokerage sale to make the contribution.",
+            RothContributionRule.SurplusOnly);
+
+        // The app's rule
+        public static readonly ContributionRule ZeroRateSale = new("R3", "The most allowed, selling Brokerage only at 0%",
+            "Like R1, but a Brokerage sale makes up the rest only while its gains are taxed at 0%, so it pays no tax.",
+            RothContributionRule.ZeroRateSale);
+
+        public static readonly IReadOnlyList<ContributionRule> ContributionRules = [NoContributions, AnySale, SurplusOnly, ZeroRateSale];
 
         public static readonly ConversionPolicy NoConversions = new("C0", "No conversions",
             "No Roth conversions.", null);
@@ -165,8 +174,9 @@ namespace MonteCarloSimulation.StrategyLab
                 .ToList(),
             "W1+C1");
 
-        // Roth contributions in working years: the app's eight (order, line) pairs with and without them, on the main
-        // set's households each given a job, against today's W2+C1 without them.
+        // Roth contributions in working years: the app's eight (order, line) pairs under each contribution rule (none, the
+        // app's 0% sale and the two others measured), on the main set's households each given a job, against W2+C1
+        // without them.
         public static readonly CandidateSet Contributions = new("contributions",
             new[] { new Combination(TaxOptimized, AppDefault, null, NoContributions) }
                 .Concat(new[] { ProRata, TaxOptimized }.SelectMany(o => AppPolicies

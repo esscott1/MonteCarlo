@@ -167,7 +167,7 @@ namespace MonteCarloSimulation.Core.Tests
             Assert.Equal(taxYear.IncrementalOrdinaryTax(year.WageIncome, ssTaxable), year.SocialSecurityTax, 6);
         }
 
-        // --- Roth IRA contributions from the pay (RothContributionRule.MostAllowed, the default) ---
+        // --- Roth IRA contributions from the pay (RothContributionRule.ZeroRateSale, the default) ---
 
         [Fact]
         public void AJobWithASurplus_ContributesTheLimitEveryWorkingYear_FromThePay_AndNoneAfter()
@@ -211,9 +211,10 @@ namespace MonteCarloSimulation.Core.Tests
         }
 
         [Fact]
-        public void PayBelowTheSpending_ContributesFromABrokerageSale_InTheBrokerageWithdrawal()
+        public void PayBelowTheSpending_ContributesFromATaxFreeBrokerageSale_InTheBrokerageWithdrawal()
         {
-            // 36,900 of pay against 61,500 of spending: no surplus, so the contribution is sold from Brokerage
+            // 36,900 of pay against 61,500 of spending: no surplus, so the contribution is sold from Brokerage, its gains
+            // inside the 0% band: the sale is exactly the contribution and adds no tax
             var on = Household(new Employment(3_000, new DateOnly(2027, 1, 1), new DateOnly(2030, 12, 31)));
             var off = Household(new Employment(3_000, new DateOnly(2027, 1, 1), new DateOnly(2030, 12, 31)));
             on.WithdrawalStrategy = off.WithdrawalStrategy = WithdrawalStrategy.ProRata;
@@ -222,7 +223,8 @@ namespace MonteCarloSimulation.Core.Tests
             var b = Run(off)[0];
 
             Assert.Equal(8_600 * 1.025, a.RothContribution, 6);
-            Assert.True(a.RothContributionFromBrokerage >= a.RothContribution);
+            Assert.Equal(a.RothContribution, a.RothContributionFromBrokerage, 6);
+            Assert.Equal(b.CapitalGainsTaxAmount, a.CapitalGainsTaxAmount, 6);
             Assert.Equal(b.BrokerageWithdrawal + a.RothContributionFromBrokerage, a.BrokerageWithdrawal, 6);
             Assert.Equal(0, a.IncomeSurplusToBrokerage);
             Assert.Equal(b.RothBalance + a.RothContribution, a.RothBalance, 6);
