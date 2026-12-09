@@ -392,7 +392,7 @@
   "runner.optimizeSs.intro": "Prueba cada cumpleaños de los 62 a los 70 con su retiro mensual, con todo lo demás igual, y empieza el Seguro Social en el que más de los 167 mercados simulados sobreviven.",
   "runner.optimizeSs.run": "Simular",
   "runner.optimize": "Optimizar",
-  "runner.optimizeTitle": "Busca el gasto mensual que sobrevive en alrededor del 82.5% de 167 mercados simulados, con la mejor edad para el Seguro Social (y la compra de una anualidad, salvo que ya tenga una), y luego lo simula.",
+  "runner.optimizeTitle": "Busca el gasto mensual que sobrevive en alrededor del 82.5% de 167 mercados simulados, con la mejor edad para el Seguro Social (y compras de anualidades, hasta tres en total), y luego lo simula.",
   "runner.share.button": "Compartir escenario",
   "runner.share.copied": "Enlace copiado",
   "runner.share.copyManually": "Copie este enlace para compartir el escenario:",

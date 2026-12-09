@@ -212,19 +212,19 @@ description: "Task list for #115: the Optimizer buys annuities with money that a
 
 ## Phase 6: Polish & cross-cutting
 
-- [ ] T034 [P] Update `CLAUDE.md`'s Architecture paragraphs:
+- [X] T034 [P] Update `CLAUDE.md`'s Architecture paragraphs:
   - the Optimizer's annuity purchase: arrival stages, rates per arrival, the cap of 3 instead of "none when the template already has an annuity", `ArrivalPurchases`/`Purchases`, and `TotalSteps` 65 on the Optimal page;
   - `/api/run/optimize`: no longer skipping owned annuities;
   - the Optimal page's Annuity tab and arrival rows;
   - the hand-off's annuity entries (`paidWith`, `purchaseDate`) and the runner's Optimize appending rows;
   - Gordon's summary.
-- [ ] T035 [P] Update `README.md`'s description of the Optimizer and Plus (purchases with money arriving).
-- [ ] T036 Run `dotnet test MonteCarlo.sln -c Release`, then from Git Bash `node --test .github/scripts/*.test.mjs tools/*/*.test.mjs`. All must pass.
-- [ ] T037 Check that results are unchanged:
+- [X] T035 [P] Update `README.md`'s description of the Optimizer and Plus (purchases with money arriving).
+- [X] T036 Run `dotnet test MonteCarlo.sln -c Release`, then from Git Bash `node --test .github/scripts/*.test.mjs tools/*/*.test.mjs`. All must pass.
+- [X] T037 Check that results are unchanged:
   - Rerun T001's no-arrival cases and compare with the baselines (SC-001: identical apart from the new empty or null fields).
   - Confirm that `git diff --stat origin/master -- MonteCarloSimulation.Core MonteCarloSimulation.StrategyLab` shows only `MoneyArrival.cs`'s new date helper. Core's math and the Lab are then untouched, so `EngineFingerprint` and the Lab's numbers can't change, and no Lab rerun is needed.
-- [ ] T038 Time the Optimal page's default request (Release, 3 runs) against `baseline-timing.txt`. The increase must be at most about 1 s (SC-002). Record the durations for the PR.
-- [ ] T039 Browser check per `quickstart.md` §4 (Optimal page, Run in Scenario runner, Tax Deferred arrival, runner Optimize with one and three annuities, Free teaser, Spanish), with screenshots of the card and the runner's Annuity tab.
+- [X] T038 Time the Optimal page's default request (Release, 3 runs) against `baseline-timing.txt`. The increase must be at most about 1 s (SC-002). Record the durations for the PR.
+- [X] T039 Browser check per `quickstart.md` §4 (Optimal page, Run in Scenario runner, Tax Deferred arrival, runner Optimize with one and three annuities, Free teaser, Spanish), with screenshots of the card and the runner's Annuity tab.
 
 ---
 

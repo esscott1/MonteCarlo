@@ -222,6 +222,7 @@ function renderBalanceNotes() {
 function renderArrivalNotes() {
     optimalForm.querySelectorAll('.arrival-purchase-note').forEach((note) => note.remove());
     const arrivals = bought?.arrivals ?? [];
+    if (!arrivals.length) return;
     optimalForm.querySelectorAll('.arrival-row').forEach((row, i) => {
         const amount = arrivalTaken(i);
         const purchase = arrivals.find((a) => a.arrivalIndex === i);
