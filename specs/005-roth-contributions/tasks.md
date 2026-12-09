@@ -182,6 +182,15 @@ description: "Task list for #120: Roth IRA contributions from a job's pay in wor
 
 ---
 
+## Phase 6b: The owner's follow-up - sell Brokerage only at 0% (spec Clarifications, after implementation)
+
+The bar passed, but the owner asked to measure contributing from the surplus only, then selling Brokerage only while its gains are taxed at 0%, and chose the 0% sale.
+
+- [X] T040 In `MonteCarloSimulation.Core/RothContributionRule.cs`, the rules become `ZeroRateSale` (the app's, first), `None`, `AnySale` (the old `MostAllowed`) and `SurplusOnly`; `SimulationParameters.RothContributions` defaults to `ZeroRateSale`. `RothContributionYear.Contribute` takes the rule: `SurplusOnly` never sells, and `ZeroRateSale` caps the sale's net at `TaxYear.ZeroRateGainRoom / gain fraction`.
+- [X] T041 Tests: `RothContributionTests` (the 0% cap with and without gains already realized, no room left, `AnySale`'s grossed-up sale, `SurplusOnly`, `None`), `EmploymentTests` (the sale is exactly the contribution and adds no tax), `CashFlowTests` (the identity under `ZeroRateSale` and `AnySale`), `LeanRunTests` (job households under `AnySale` and `SurplusOnly`).
+- [X] T042 The lab's contributions set runs R0 none, R1 any sale, R2 surplus only and R3 the 0% sale (32 combinations). `Analysis.ContributionsSummary`: R3 against R0, with R1 and R2 against R0 as `Alternatives`. `ContributionsSetTests` updated. Rerun and `--set contributions --publish`.
+- [X] T043 Model Info's section names the app's rule and shows every rule measured; the year table's footnote says the sale paid no tax (`en.json`, `es.json`, review sheet). CLAUDE.md, README, plan, research and data model follow.
+
 ## Phase 7: Polish & cross-cutting
 
 - [X] T035 [P] Update `CLAUDE.md`:

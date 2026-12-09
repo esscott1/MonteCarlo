@@ -28,6 +28,10 @@
 - Q: In a working year, should the app always put the most allowed into Roth, or decide per household? → A: Always the most allowed (the surplus first, then Brokerage), confirmed by the Strategy Lab. If the lab shows it lowers the 82.5% spend for more than a small share of households, the plan switches to deciding per household.
 - Q: Should Roth contributions apply for every visitor, or only a paid tier? → A: Every visitor, Free included, with no badge or lock.
 
+### Session 2026-12-08 (after implementation)
+
+- Q: Selling Brokerage for a contribution lowered the spend in 1.1% of households (gains taxed now that would often have been taxed at 0% later). Should the app still sell whatever the tax, contribute only from the surplus, or sell only while the gains are taxed at 0%? → A: Sell only while the gains are taxed at 0%. The Strategy Lab measured all three against no contributions: selling whatever the tax −0.03% on average (lowered by more than 0.5% in 1.1% of households), the surplus only 0.00% (0.0%), the 0% sale +0.01% (0.0%). This replaces the first answer above: the surplus goes first, then Brokerage is sold only as far as the sale's gains stay in the 0% band, so the sale pays no tax.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Working years put money in Roth (Priority: P1)
@@ -41,7 +45,7 @@ A visitor on the Scenario runner enters a job on the Employment tab whose after-
 **Acceptance Scenarios**:
 
 1. **Given** a working year whose after-tax surplus is larger than the year's limit, **When** the visitor runs, **Then** the full limit goes to Roth (balance and basis) and the rest of the surplus to Brokerage.
-2. **Given** a working year whose after-tax pay only just covers spending (no surplus), and Brokerage holds money, **When** the visitor runs, **Then** Brokerage is sold to fund the contribution. Brokerage falls by the contribution plus the sale's gains tax, and Roth rises by the contribution.
+2. **Given** a working year whose after-tax pay only just covers spending (no surplus), and Brokerage holds money, **When** the visitor runs, **Then** Brokerage is sold to fund the contribution as far as its gains stay in the 0% band. The sale pays no tax, Brokerage falls by what it sold, and Roth rises by the same amount.
 3. **Given** a working year whose wages are less than the year's limit, **When** the visitor runs, **Then** the contribution is no larger than the year's wages.
 4. **Given** a married couple filing jointly with one job, **When** the visitor runs, **Then** the year's limit is two IRAs' worth, still no larger than the year's wages.
 5. **Given** a visitor 50 or older in a working year, **When** the visitor runs, **Then** the limit includes the catch-up.
@@ -78,15 +82,15 @@ The owner runs the Strategy Lab on households with a job and compares the contri
 **Acceptance Scenarios**:
 
 1. **Given** the lab's households with a job, **When** the comparison runs, **Then** it reports the contribution rule's effect on the 82.5% spend against saving everything to Brokerage, paired per household.
-2. **Given** published results, **When** a visitor opens Model Info, **Then** it shows the comparison and says which rule the app uses.
+2. **Given** published results, **When** a visitor opens Model Info, **Then** it shows the comparison, says which rule the app uses, and shows the other rules measured.
 
 ---
 
 ### Edge Cases
 
 - **A partial working year** (the job starts or ends mid-year): the limit is annual, not prorated, but the contribution is never more than that year's wages.
-- **Not enough surplus:** when pay only just covers spending, or doesn't, the contribution comes from selling Brokerage (FR-005), still no more than the year's wages. With no surplus and an empty Brokerage, nothing goes to Roth.
-- **A Brokerage sale for a contribution:** its gains are taxed with the year's other gains (at 0% while they fit in that band). They count in the income for Medicare's surcharge. They don't lower that year's own contribution limit: the phase-out is measured before the sale (FR-004).
+- **Not enough surplus:** when pay only just covers spending, or doesn't, the contribution comes from selling Brokerage (FR-005), still no more than the year's wages. With no surplus and no 0% room left, or an empty Brokerage, nothing goes to Roth.
+- **A Brokerage sale for a contribution:** it sells only as far as its gains stay in the year's 0% band, on top of the year's other income and gains, so it pays no tax. An all-basis Brokerage realizes no gain, so it can sell up to the contribution. The gains count in the income for Medicare's surcharge, and they use 0% room that gain harvesting would otherwise have used. They don't lower that year's own contribution limit: the phase-out is measured before the sale (FR-004).
 - **Roth conversions in the same year:** conversion income doesn't count toward the Roth phase-out income (the tax rule), so a conversion never stops a contribution.
 - **A year that falls short of its spending:** nothing goes to Roth that year.
 - **Working past 59½, 70½ or the RMD start age:** contributions continue while there are wages; Roth contributions have no age limit.
@@ -106,8 +110,8 @@ The owner runs the Strategy Lab on households with a job and compares the contri
   - the phase-out-reduced limit at the year's Roth income.
 - **FR-003**: The limit, the catch-up and the phase-out range MUST be the current tax year's figures, indexed each year like the brackets.
 - **FR-004**: The Roth income for the phase-out MUST be the year's income as the tax rules define it for Roth contributions. That includes wages, taxable Social Security, Tax Deferred withdrawals, annuity income and realized gains, and excludes Roth conversions. It is measured before the contribution's own Brokerage sale and before 0% gain harvesting, so neither lowers that year's limit (a simplification that avoids solving the limit and the sale together).
-- **FR-005**: The contribution MUST come first from the year's after-tax surplus (what would otherwise be saved to Brokerage). When the surplus is smaller than the year's contribution, the rest MUST come from selling Brokerage. That sale's realized gains are taxed like any other Brokerage sale that year, and its tax is paid from Brokerage too. If Brokerage can't cover the rest, the contribution is only what the surplus and Brokerage can fund. Tax Deferred is never drawn for a contribution, since moving that money is a conversion.
-- **FR-006**: Each working year MUST contribute the most FR-002 and FR-005 allow. The engine's quick search (order and conversion line) and the Optimizer's search MUST NOT gain candidates for it. The Strategy Lab MUST confirm the rule (FR-013) against saving everything to Brokerage. If that comparison shows the rule lowers the 82.5% spend by more than 0.5% in more than 5% of the households with a job, the rule MUST become a per-household choice ("contribute the most" or "contribute nothing") in the engine's quick search instead.
+- **FR-005**: The contribution MUST come first from the year's after-tax surplus (what would otherwise be saved to Brokerage). When the surplus is smaller than the year's contribution, the rest MUST come from selling Brokerage, but only as far as the sale's realized gains stay in the year's 0% capital gains band on top of the year's other income and gains, so the sale pays no tax. If Brokerage or that room can't cover the rest, the contribution is only what the surplus and the tax-free sale can fund. Tax Deferred is never drawn for a contribution, since moving that money is a conversion.
+- **FR-006**: Each working year MUST contribute the most FR-002 and FR-005 allow. The Strategy Lab also measures the rules the owner weighed against it (selling Brokerage whatever the tax, and the surplus only). The engine's quick search (order and conversion line) and the Optimizer's search MUST NOT gain candidates for it. The Strategy Lab MUST confirm the rule (FR-013) against saving everything to Brokerage. If that comparison shows the rule lowers the 82.5% spend by more than 0.5% in more than 5% of the households with a job, the rule MUST become a per-household choice ("contribute the most" or "contribute nothing") in the engine's quick search instead.
 - **FR-007**: Years without wages MUST contribute nothing.
 - **FR-008**: With no job, every result MUST be bit-identical to the results before this feature: Scenario runner runs, the Optimizer's results, and the Strategy Lab's main and funding numbers.
 
@@ -119,7 +123,7 @@ The owner runs the Strategy Lab on households with a job and compares the contri
 
 **Measurement**
 - **FR-013**: The Strategy Lab MUST be able to generate households with a job, and compare the contribution rule against saving everything to Brokerage by the 82.5% spend, paired per household.
-- **FR-014**: Model Info MUST show that comparison and name the rule the app uses.
+- **FR-014**: Model Info MUST show that comparison, name the rule the app uses, and show the other rules measured beside it.
 
 ### Key Entities
 

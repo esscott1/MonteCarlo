@@ -9,11 +9,11 @@
 Core gains one step in the year, `RothContributionYear`, which runs only in years with wages.
 - **When:** after the withdrawals, the conversion and any annuity purchase tax, and before 0% harvesting and the deposits.
 - **How much:** the most allowed. That's the year's limit (one IRA, or two when married, each with the catch-up at 50+), reduced inside the Roth phase-out by the year's income without the conversion, and never more than the wages.
-- **Where from:** the year's income surplus first (cash that would have been deposited to Brokerage). The rest comes from a Brokerage sale, grossed up for its own gains tax on top of the year's income, the way `PurchaseYear.PayGainsTax` prices its sale.
+- **Where from:** the year's income surplus first (cash that would have been deposited to Brokerage). The rest comes from a Brokerage sale only as far as its gains stay in the year's 0% band, so it pays no tax (the owner's follow-up; spec Clarifications). The lab's `AnySale` rule sells beyond that, grossed up for its own gains tax on top of the year's income, the way `PurchaseYear.PayGainsTax` prices its sale.
 - **Into Roth:** the amount goes to Roth balance and basis.
 - **Unchanged without a job:** years without wages skip the step entirely, so runs without a job are bit-identical.
 
-**The rule's switch.** `SimulationParameters.RothContributions` (`MostAllowed` by default, `None` for the lab). It isn't a user input, so no request, link or hand-off changes.
+**The rule's switch.** `SimulationParameters.RothContributions` (`ZeroRateSale` by default; `None`, `AnySale` and `SurplusOnly` for the lab). It isn't a user input, so no request, link or hand-off changes.
 
 **The Strategy Lab.**
 - A new `--set contributions` runs the main set's households, each with a job added from its own seeded draw, across the app's 8 (order, line) pairs with and without contributions.
@@ -91,7 +91,7 @@ specs/005-roth-contributions/
 ```text
 MonteCarloSimulation.Core/
 ├── RothIraLimits.cs              new: the 2026 limit, catch-up and phase-out ranges
-├── RothContributionRule.cs       new: MostAllowed / None
+├── RothContributionRule.cs       new: ZeroRateSale / None / AnySale / SurplusOnly
 ├── RothContributionYear.cs       new: the year's contribution step
 ├── Accounts.cs                   ContributeToRoth
 ├── SimulationParameters.cs       RothContributions
@@ -129,9 +129,9 @@ Tests: Core.Tests (ComponentTests, CashFlowTests, LeanRunTests, MonteCarloEngine
 - **`RunSimulator.SimulateYear`.** After `purchase.PayGainsTax` and before `GainHarvest.Apply`:
 
   ```
-  contribution = wage.Gross > 0 && parameters.RothContributions == MostAllowed && !plan.IsShortfall && !purchase.Short && !accounts.AnyNegative
+  contribution = wage.Gross > 0 && parameters.RothContributions != None && !plan.IsShortfall && !purchase.Short && !accounts.AnyNegative
       ? RothContributionYear.Contribute(accounts, year, taxYear, wage.Gross,
-            wage.Surplus + ss.Surplus + annuity.Surplus + rmd.Surplus, ordinaryIncome, conversion.Amount, realizedGains)
+            wage.Surplus + ss.Surplus + annuity.Surplus + rmd.Surplus, ordinaryIncome, conversion.Amount, realizedGains, parameters.RothContributions)
       : RothContributionYear.None;
   realizedGains += contribution.SaleGains;
   ```
@@ -142,7 +142,7 @@ Tests: Core.Tests (ComponentTests, CashFlowTests, LeanRunTests, MonteCarloEngine
   - `BrokerageWithdrawal += contribution.Sale`;
   - `RothContribution` and `RothContributionFromBrokerage` set;
   - `IncomeSurplusToBrokerage` and `RmdSurplusToBrokerage` are what was deposited.
-- **`SimulationParameters.RothContributions`** defaults to `MostAllowed`, and `ParametersCopy`/`Scenario.Copy` copy it.
+- **`SimulationParameters.RothContributions`** defaults to `ZeroRateSale`, and `ParametersCopy`/`Scenario.Copy` copy it.
 - **Optimizer:** nothing else changes. The upper bound needs nothing new (a contribution moves money, it doesn't add any), and `AutomaticStrategy`'s candidates are unchanged.
 
 ### Strategy Lab (FR-013, FR-014)
@@ -164,7 +164,7 @@ Tests: Core.Tests (ComponentTests, CashFlowTests, LeanRunTests, MonteCarloEngine
 ### Web (FR-009 to FR-012, FR-014)
 
 - **The net's breakdown.** `app.js`'s `withdrawalBreakdown` adds `runner.money.netRoth` ("{amount} to Roth") to the parts it lists, after "saved to Brokerage". It reads `yd.rothContribution ?? 0`, so older payloads still work.
-- **The Brokerage line** gets a superscript footnote (`runner.note.rothContribution`) when `rothContributionFromBrokerage > 0`: "{sale} of this Brokerage sale funded the year's Roth contribution of {amount}; Roth contributions need earned income and are capped by the year's IRA limit."
+- **The Brokerage line** gets a superscript footnote (`runner.note.rothContribution`) when `rothContributionFromBrokerage > 0`: "Includes {sale} sold for this year's {amount} Roth IRA contribution. Its gains are taxed at 0%, so the sale adds no tax. ..."
 - **A contributing year with no Brokerage sale** still names the contribution in the net's breakdown.
 - **Free visitors** see it all: the new fields aren't tax detail.
 - **`model-info.js`:** a section after the funding comparison when `s.contributions` exists. The `info.contributions.*` keys hold its heading, lede (what it measures, the households with a job, the rule), stat tiles (mean change, share lowered, share raised) and the verdict line (passes, or not).

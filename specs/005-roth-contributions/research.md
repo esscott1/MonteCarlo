@@ -37,7 +37,7 @@
 
 - **Decision:** after the year's withdrawals, conversion and any annuity purchase tax, and before 0% harvesting and the deposits:
   1. **From the surplus.** The contribution takes the year's income surplus first, in this order: wage, Social Security, annuity, RMD. That's cash that would otherwise be deposited to Brokerage as basis, so no gain is realized.
-  2. **From Brokerage.** The rest comes from a Brokerage sale. Its net is capped by `TaxYear.BrokerageNetCapacity`, and it's grossed up by `TaxYear.GrossUpBrokerageSale` on top of the year's final ordinary income and every gain realized so far, the same way `PurchaseYear.PayGainsTax` and a conversion's tax sale are priced. The sale's gains join the year's realized gains, so its tax is in the year's capital gains tax and its gains count in MAGI (IRMAA two years on).
+  2. **From Brokerage.** The rest comes from a Brokerage sale. Its net is capped by `TaxYear.BrokerageNetCapacity` and (the owner's follow-up, `ZeroRateSale`) by the 0% room left, `TaxYear.ZeroRateGainRoom ÷ gain fraction`, so the sale pays no tax. The lab's `AnySale` drops the 0% cap: its sale is grossed up by `TaxYear.GrossUpBrokerageSale` on top of the year's final ordinary income and every gain realized so far, the same way `PurchaseYear.PayGainsTax` and a conversion's tax sale are priced. The sale's gains join the year's realized gains, so its tax is in the year's capital gains tax and its gains count in MAGI (IRMAA two years on).
   3. **Harvesting.** It runs after, on whatever 0% room is left.
   4. **Deposits.** Each surplus is deposited less what went to Roth.
 - **Skipped** in a year that already fails: a shortfall, a negative balance, or a purchase it couldn't pay.
@@ -52,7 +52,7 @@
 ## R5. The rule switch and the Strategy Lab
 
 - **Decision:**
-  - **Switch.** A new `SimulationParameters.RothContributions` (`RothContributionRule`: `MostAllowed`, the default, or `None`) turns the step off. It isn't a user input; like `ConversionTaxFunding`, `/api/run` and `/api/optimal` never set it.
+  - **Switch.** A new `SimulationParameters.RothContributions` (`RothContributionRule`: `ZeroRateSale`, the default, `None`, or the lab's `AnySale` and `SurplusOnly`) turns the step off. It isn't a user input; like `ConversionTaxFunding`, `/api/run` and `/api/optimal` never set it.
   - **Lab set.** A new candidate set, `--set contributions`:
     - the app's eight (order, line) pairs (`Candidates.AppPolicies` × W1/W2), each with contributions off and on: 16 combinations;
     - the baseline is W2+C1 with contributions off.

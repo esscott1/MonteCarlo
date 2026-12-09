@@ -30,8 +30,8 @@ inflation, comes monthly and is taxed: federal income tax as the bottom of the y
 Security and Medicare (payroll) tax ([PayrollTax.cs](MonteCarloSimulation.Core/PayrollTax.cs)). What's left after the
 month's spending is saved to Brokerage, to spend in later years. Each working year also puts the most it may into a Roth
 IRA (the yearly limit, with the catch-up at 50 and a second IRA for a married couple, reduced at higher incomes and never
-more than the pay), from pay beyond spending first and then from Brokerage
-([RothContributionYear.cs](MonteCarloSimulation.Core/RothContributionYear.cs)). Working fills the lower tax brackets, so Roth
+more than the pay), from pay beyond spending first and then from Brokerage only while the sale's gains are taxed at
+0% ([RothContributionYear.cs](MonteCarloSimulation.Core/RothContributionYear.cs)). Working fills the lower tax brackets, so Roth
 conversions shrink or stop until the job ends. While a job pays, the Optimizer weighs only Social Security starts on or
 after its end date, or at 67 or later, because Social Security's earnings test isn't modeled. State tax, raises and
 401(k) contributions aren't modeled either.
