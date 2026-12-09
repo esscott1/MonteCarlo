@@ -198,6 +198,18 @@ test('"Find the most I can safely spend" leaves the spend to Optimize, which run
     engine.reply({ choice: 'run' });
     const later = engine.result({ ok: true, total: 99, survived: 99, rate: 1, years: 30, median: 1e6, lower: 1e5, endYear: '2075', endAge: 95, lowerShortYear: null, lowerShortAge: null, lowerShort: null, lowerShortShare: null, monthly: 7000 });
     assert.deepEqual(keys(later), ['story.allSurvived', 'story.median', 'story.lowerHolds', 'story.tip.more']);
+
+    // An annuity Optimize bought with money arriving later is named too: its amount, payment, the money and when
+    engine.reply({ choice: 'change' });
+    engine.reply({ choice: 'spending' });
+    engine.reply({ choice: 'optimize' });
+    engine.reply({ choice: 'run' });
+    const bought = { investment: 600000, monthlyPayment: 3900, cola: true, taxDeferred: false, type: 'spia', paidWith: 'arrival1', purchaseDate: '2038-01-01' };
+    engine.optimized({ kind: 'optimized', withdrawalMonthly: 7800, recommendedAge: 68, annuity: null, annuities: [bought] });
+    const withArrival = plain(engine.result({ ok: true, total: 99, survived: 81, rate: 81 / 99, years: 30, median: 1e6, lower: 1e5, endYear: '2075', endAge: 95, lowerShortYear: null, lowerShortAge: null, lowerShort: null, lowerShortShare: null, monthly: 7800 }));
+    const lines = withArrival.say[0].lines;
+    assert.deepEqual(lines.slice(0, 2).map((line) => line.key), ['gordon.optimized.found', 'gordon.optimized.arrivalAnnuity']);
+    assert.deepEqual(lines[1].values, { amount: '$600,000', payment: '$3,900', cola: 'gordon.optimized.cola', n: '1', date: '2038-01' });
 });
 
 test('a Free visitor\'s Optimize is the teaser range, and says Plus finds the exact spend', () => {

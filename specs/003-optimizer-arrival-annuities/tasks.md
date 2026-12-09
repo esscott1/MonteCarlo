@@ -149,26 +149,26 @@ description: "Task list for #115: the Optimizer buys annuities with money that a
 
 ### Tests for User Story 2
 
-- [ ] T023 [P] [US2] In `MonteCarloSimulation.Web.Tests/RunOptimizeEndpointTests.cs`, add a test: a Plus runner request with a $1,000,000 after-tax arrival, as Plus with `TestSpiaRates.Use`, streams `totalSteps` equal to `TotalSteps(request.ToOptimizerInputs(options))`, and a `result` whose `arrivalPurchases` matches `SpendingOptimizer.Optimize`.
-- [ ] T024 [P] [US2] In `tools/gordon/gordon-script.test.mjs`, add a conversation whose `optimized` detail carries `annuities` with an arrival purchase. Gordon's summary names it, with its amount and the money that paid.
+- [X] T023 [P] [US2] In `MonteCarloSimulation.Web.Tests/RunOptimizeEndpointTests.cs`, add a test: a Plus runner request with a $1,000,000 after-tax arrival, as Plus with `TestSpiaRates.Use`, streams `totalSteps` equal to `TotalSteps(request.ToOptimizerInputs(options))`, and a `result` whose `arrivalPurchases` matches `SpendingOptimizer.Optimize`.
+- [X] T024 [P] [US2] In `tools/gordon/gordon-script.test.mjs`, add a conversation whose `optimized` detail carries `annuities` with an arrival purchase. Gordon's summary names it, with its amount and the money that paid.
 
 ### Implementation for User Story 2
 
-- [ ] T025 [US2] In `MonteCarloSimulation.Web/wwwroot/optimal.js` `simulatorHandoff`, append one entry per `optimum.arrivalPurchases` after the Retire On entry, following `contracts/handoff-annuities.md`:
+- [X] T025 [US2] In `MonteCarloSimulation.Web/wwwroot/optimal.js` `simulatorHandoff`, append one entry per `optimum.arrivalPurchases` after the Retire On entry, following `contracts/handoff-annuities.md`:
   - `investment`, `monthlyPayment` and `cola`;
   - `taxDeferred: source.funding !== 'AfterTax'`;
   - `type: 'spia'`, `paidWith: 'arrival' + (arrivalIndex + 1)` and `purchaseDate`.
 
   `moneyArrivals` stays `q.moneyArrivals`, the full amounts.
-- [ ] T026 [US2] In `MonteCarloSimulation.Web/wwwroot/app.js`:
+- [X] T026 [US2] In `MonteCarloSimulation.Web/wwwroot/app.js`:
   - **New `applyHandoffAnnuities(list)`.** It replaces the version 3 path's `h.annuity = h.annuities?.[0]` use. It clears the rows, then for each entry calls `fillAnnuityRow(addAnnuityRow(), { monthlyAmount: e.monthlyPayment, investment: e.investment, type: e.type ?? 'spia', taxDeferred: e.taxDeferred !== false, cola: !!e.cola, paidWith: e.paidWith, purchaseDate: e.purchaseDate })`, then `refreshAnnuityRate()`.
   - **Order.** `Inputs.setMoneyArrivals` runs first, so `syncPaidWithOptions` has the `arrivalN` options.
   - **Version 2.** Its single `annuity` still goes through as a one-item list.
   - **The hand-off note.** It still reads `h.annuity`, the first owned entry.
-- [ ] T027 [US2] In `MonteCarloSimulation.Web/wwwroot/app.js` `applyOptimized`, build the arrival entries from `optimum.arrivalPurchases` as in T025, and add them as rows. They lower no balance.
+- [X] T027 [US2] In `MonteCarloSimulation.Web/wwwroot/app.js` `applyOptimized`, build the arrival entries from `optimum.arrivalPurchases` as in T025, and add them as rows. They lower no balance.
   - Set `handoff.annuities` to every purchase made, keeping `handoff.annuity` as the Retire On one.
   - In `handoffText`, add one sentence per arrival purchase: `runner.handoff.arrivalAnnuity` / `runner.optimized.arrivalAnnuity`, "It also plans a {amount} annuity bought on {date} with money arriving {n}, paying {payment}/month{cola}: the Annuity tab shows it." Use the existing `runner.optimized.cola` fragment. When there is at least one arrival purchase, the note ends with `runner.handoff.futureRate` once (FR-016): "Annuities bought years from now use today's rates for your age then; the real rate may be higher or lower."
-- [ ] T028 [US2] In `MonteCarloSimulation.Web/wwwroot/gordon-script.js`, the Optimize summary lists every annuity in `detail.annuities`:
+- [X] T028 [US2] In `MonteCarloSimulation.Web/wwwroot/gordon-script.js`, the Optimize summary lists every annuity in `detail.annuities`:
   - the Retire On one as today;
   - each arrival purchase with a new `gordon.optimized.arrivalAnnuity`: amount, payment, money arriving N, date.
 

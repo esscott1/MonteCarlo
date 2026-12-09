@@ -486,16 +486,29 @@ function simulatorHandoff(optimum) {
         annualStandardDeduction: q.annualStandardDeduction,
         filingStatus: q.filingStatus,
         enableRothConversions: q.enableRothConversions,
-        // cola: bought with the app's COLA (its monthlyPayment is the first year's); missing in older hand-offs, meaning
-        // none. taxDeferred: false when bought with after-tax money (missing means true), and saleTax the estimated tax
-        // on the Brokerage sold for it, already out of the Brokerage balance.
-        annuities: bought ? [{
-            investment: bought.amount,
-            monthlyPayment: bought.monthlyPayment,
-            cola: bought.annualIncrease > 0,
-            taxDeferred: !isAfterTax(bought),
-            saleTax: bought.source?.brokerageSaleTax ?? 0,
-        }] : [],
+        // The Retire On purchase first: cola, bought with the app's COLA (its monthlyPayment is the first year's); missing
+        // in older hand-offs, meaning none. taxDeferred: false when bought with after-tax money (missing means true), and
+        // saleTax the estimated tax on the Brokerage sold for it, already out of the Brokerage balance. Then each one
+        // bought with money arriving, a planned purchase paid with that row (paidWith arrivalN) on purchaseDate: the
+        // rows above keep their full amounts, since the runner takes the price as the money arrives.
+        annuities: [
+            ...(bought ? [{
+                investment: bought.amount,
+                monthlyPayment: bought.monthlyPayment,
+                cola: bought.annualIncrease > 0,
+                taxDeferred: !isAfterTax(bought),
+                saleTax: bought.source?.brokerageSaleTax ?? 0,
+            }] : []),
+            ...(optimum.arrivalPurchases ?? []).map((purchase) => ({
+                investment: purchase.amount,
+                monthlyPayment: purchase.monthlyPayment,
+                cola: purchase.annualIncrease > 0,
+                taxDeferred: purchase.source?.funding !== 'AfterTax',
+                type: 'spia',
+                paidWith: `arrival${purchase.arrivalIndex + 1}`,
+                purchaseDate: purchase.purchaseDate,
+            })),
+        ],
         assetMix: {
             stockAllocation: q.stockAllocation,
             bondAllocation: q.bondAllocation,

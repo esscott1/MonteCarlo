@@ -1483,8 +1483,10 @@ function readSimulatorHandoff() {
 function applySimulatorHandoff() {
     const h = readSimulatorHandoff();
     if (!h) return;
-    // Version 3 carries the bought annuity as a list (of at most one); version 2 as one or null
-    if (h.version === 3) h.annuity = h.annuities?.[0] ?? null;
+    // Version 3 carries what the Optimizer bought as a list: the Retire On purchase (no paidWith), then each one bought
+    // with money arriving (paidWith arrivalN); version 2 one annuity or null. The note reads the Retire On one.
+    h.annuities = h.version === 3 ? (h.annuities ?? []) : (h.annuity ? [h.annuity] : []);
+    h.annuity = h.annuities.find((a) => !a.paidWith) ?? null;
 
     const set = (name, value) => { form.elements[name].value = value; };
     const setMoney = (name, value) => set(name, formatWithCommas(String(value)));
@@ -1504,9 +1506,11 @@ function applySimulatorHandoff() {
     setMoney('annualStandardDeduction', h.annualStandardDeduction);
     ['initialTaxableBalance', 'initialRothBasis', 'initialRothUnrealizedGain', 'initialBrokerageBasis', 'initialBrokerageUnrealizedGain']
         .forEach((name) => setMoney(name, h[name]));
+    // The rows first, so each annuity bought with money arriving finds its Paid with option
     Inputs.setMoneyArrivals(form, arrivalsOf(h));
     form.elements['enableRothConversions'].checked = h.enableRothConversions;
-    applyHandoffAnnuity(h.annuity);
+    clearAnnuities();
+    addHandoffAnnuities(h.annuities);
     Inputs.setAssetMix(form, h.assetMix);
     updateBalanceTotals();
     Inputs.refreshAccountTotals(form);
@@ -1521,23 +1525,50 @@ function applySimulatorHandoff() {
     document.getElementById('handoff-note').scrollIntoView({ block: 'start' });
 }
 
-// The annuity the Optimizer decided to buy (with Tax Deferred money: the hand-off's Tax Deferred balance is already
-// what's left), as this page's own, in Annuity 1 (any other rows go): a SPIA from the Retire On date in a
-// tax-deferred account, with the app's COLA when the Optimizer chose one (its payment is already the COLA's first
-// year). Without one, the Annuity tab holds none.
-function applyHandoffAnnuity(annuity) {
-    clearAnnuities();
-    if (annuity) {
+// The annuities the Optimizer decided to buy, each as a row after those already there: SPIAs, with the app's COLA when
+// it chose one (its payment is then the COLA's first year). The Retire On purchase is this page's own (the balances it
+// was paid from are already what's left), in a tax-deferred account unless bought with after-tax money (Brokerage,
+// Roth), whose price is its basis. One bought with money arriving is a planned purchase paid with that row
+// (paidWith arrivalN): the money keeps its full amount, and the purchase takes its price on purchaseDate.
+function addHandoffAnnuities(annuities) {
+    (annuities ?? []).slice(0, MAX_ANNUITIES - annuityRows().length).forEach((annuity) => {
         fillAnnuityRow(addAnnuityRow(), {
             monthlyAmount: annuity.monthlyPayment,
             investment: annuity.investment,
-            type: 'spia',
-            // Bought with Tax Deferred money unless the hand-off says after-tax (Brokerage, Roth): then its price is its basis
+            type: annuity.type ?? 'spia',
             taxDeferred: annuity.taxDeferred !== false,
             cola: !!annuity.cola,
+            paidWith: annuity.paidWith,
+            purchaseDate: annuity.purchaseDate,
         });
-    }
+    });
     refreshAnnuityRate();
+}
+
+// The hand-off entries for what a result bought with money arriving (optimum.arrivalPurchases), in date order
+function arrivalHandoffAnnuities(optimum) {
+    return (optimum.arrivalPurchases ?? []).map((purchase) => ({
+        investment: purchase.amount,
+        monthlyPayment: purchase.monthlyPayment,
+        cola: purchase.annualIncrease > 0,
+        taxDeferred: purchase.source?.funding !== 'AfterTax',
+        type: 'spia',
+        paidWith: `arrival${purchase.arrivalIndex + 1}`,
+        purchaseDate: purchase.purchaseDate,
+    }));
+}
+
+// The hand-off note's sentences for annuities bought with money arriving, and once that their rate is today's
+function arrivalAnnuitiesText(annuities) {
+    const planned = (annuities ?? []).filter((a) => a.paidWith);
+    if (!planned.length) return '';
+    return planned.map((a) => ` ${t('runner.handoff.arrivalAnnuity', {
+        amount: formatCurrency(a.investment),
+        date: Inputs.formatAsOf(a.purchaseDate),
+        n: a.paidWith.replace('arrival', ''),
+        payment: formatCurrency(a.monthlyPayment),
+        cola: a.cola ? t('runner.optimized.cola') : '',
+    })}`).join('') + ` ${t('runner.handoff.futureRate')}`;
 }
 
 function handoffText() {
@@ -1567,13 +1598,14 @@ function handoffText() {
                 payment: formatCurrency(a.monthlyPayment),
                 cola: a.cola ? t('runner.optimized.cola') : '',
             })}` : '')
-            + saleTax(a);
+            + saleTax(a)
+            + arrivalAnnuitiesText(handoff.annuities);
     }
     return t('runner.handoff', {
         age: handoff.recommendedAge,
         amount: formatCurrency(handoff.withdrawalMonthly),
         iterations: handoff.iterations,
-    }) + saleTax(handoff.annuity);
+    }) + saleTax(handoff.annuity) + arrivalAnnuitiesText(handoff.annuities);
 }
 
 function renderHandoffNote() {
@@ -1685,11 +1717,14 @@ function applyOptimized(optimum, request) {
             taxDeferred: purchase.source?.funding !== 'AfterTax',
             saleTax: purchase.source?.brokerageSaleTax ?? 0,
         };
-        applyHandoffAnnuity(annuity);
         updateBalanceTotals();
         Inputs.refreshAccountTotals(form);
     }
-    handoff = { kind: 'optimized', withdrawalMonthly: monthly, recommendedAge: r.age, annuity };
+    // Every purchase, added after the rows already there (the Optimizer counted them toward its cap of 3); those bought
+    // with money arriving lower no balance
+    const annuities = [...(annuity ? [annuity] : []), ...arrivalHandoffAnnuities(optimum)];
+    addHandoffAnnuities(annuities);
+    handoff = { kind: 'optimized', withdrawalMonthly: monthly, recommendedAge: r.age, annuity, annuities };
 }
 
 // Optimize Social Security (Other Income, Plus: the full Optimizer's choice of claiming age). Its flyout holds the

@@ -91,6 +91,10 @@ namespace MonteCarloSimulation.Web.Tests
             var inputs = request.ToOptimizerInputs(purchase);
             Assert.NotNull(inputs.Purchase);
             Assert.Equal(SpendingOptimizer.TotalSteps(inputs), events[0].GetProperty("totalSteps").GetInt32());
+            // The runner's money arriving ($1,000,000 after-tax in year 10) is weighed for a purchase too: its own stage
+            Assert.Equal(1, AnnuityPurchase.ArrivalOpportunities(inputs.Template, inputs.Purchase!).Count);
+            Assert.Equal(SpendingOptimizer.TotalSteps(request.ToOptimizerInputs(purchase! with { ArrivalRates = null })) + 1 + 2 * 9,
+                events[0].GetProperty("totalSteps").GetInt32());
             Assert.Equal(2_750, inputs.SocialSecurity.MonthlyBenefitAtAge(62), 6); // the runner's own claim, at 62
             var expected = SpendingOptimizer.Optimize(inputs);
             Assert.Equal(JsonSerializer.Serialize(expected.Optimum, AppJsonOptions), events[^2].GetProperty("optimum").GetRawText());
