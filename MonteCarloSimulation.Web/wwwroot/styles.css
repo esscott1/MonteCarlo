@@ -367,6 +367,12 @@ body.wide {
     margin-bottom: 0;
 }
 
+/* Other Income, on both pages: one box under another (Social Security, Money arriving, Taxes), so each money-arriving
+   row has the panel's whole width for its amount, years and kind, and adding one adds a line */
+.tab-panel.field-grid.one-column {
+    grid-template-columns: minmax(0, 1fr);
+}
+
 .tab-panel > .span-all,
 .annuity-row > .span-all {
     grid-column: 1 / -1;
@@ -391,7 +397,7 @@ body.wide {
 }
 
 /* A box beside two shorter ones takes both their rows, so they stack with no gap: Roth on Your Money (Tax Deferred,
-   then Brokerage, in the first column) and Social Security on Other Income (Inheritance, then Taxes, in the second) */
+   then Brokerage, in the first column) */
 .field-grid .span-two-rows {
     grid-row: span 2;
 }

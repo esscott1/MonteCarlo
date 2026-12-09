@@ -468,18 +468,21 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Contains(@"data-i18n=""form.taxDeferred""", panel[..panel.IndexOf(@"data-i18n=""form.roth""", StringComparison.Ordinal)]);
         }
 
-        // Other Income: Social Security spans the first column's two rows, so Money arriving (one row to start) and then
-        // the Taxes box, holding only the standard deduction, stack in the second
+        // Other Income: one column, Social Security, then Money arriving (one row to start, each amount sized for
+        // 1,000,000 so a row added at 0 isn't narrower), then the Taxes box holding only the standard deduction
         [Theory]
         [InlineData("/index.html")]
         [InlineData("/optimal.html")]
-        public async Task OtherIncome_PutsTheStandardDeductionInATaxesBoxUnderInheritance(string path)
+        public async Task OtherIncome_StacksSocialSecurityThenMoneyArrivingThenTaxes(string path)
         {
             string html = await GetAsync(path);
+            Assert.Contains(@"<div class=""tab-panel field-grid one-column"" role=""tabpanel"" id=""panel-income""", html);
             string panel = Regex.Match(html, @"id=""panel-income""(.*?)(?=<div class=""tab-panel)", RegexOptions.Singleline).Groups[1].Value;
             var boxes = Regex.Matches(panel, @"<fieldset class=""([^""]+)"">(.*?)</fieldset>", RegexOptions.Singleline);
 
-            Assert.Equal(new[] { "subgroup span-two-rows", "subgroup money-arriving", "subgroup" }, boxes.Select(m => m.Groups[1].Value));
+            Assert.Equal(new[] { "subgroup", "subgroup money-arriving", "subgroup" }, boxes.Select(m => m.Groups[1].Value));
+            Assert.Contains(@"name=""socialSecurity", boxes[0].Groups[2].Value);
+            Assert.Matches(@"name=""arrivalAmount0""[^>]*data-size-as=""1,000,000""", boxes[1].Groups[2].Value);
             Assert.Equal(new[] { "arrivalAmount0", "arrivalYears0", "arrivalKind0" },
                 Regex.Matches(boxes[1].Groups[2].Value, @"name=""(\w+)""").Select(m => m.Groups[1].Value));
             Assert.Single(Regex.Matches(boxes[1].Groups[2].Value, @"class=""arrival-row"""));

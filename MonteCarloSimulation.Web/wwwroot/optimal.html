@@ -176,8 +176,8 @@
                     <p class="total-line span-all" id="grand-total">Total money = $1,420,000</p>
                 </div>
 
-                <div class="tab-panel field-grid" role="tabpanel" id="panel-income" aria-labelledby="tab-income" hidden>
-                    <fieldset class="subgroup span-two-rows">
+                <div class="tab-panel field-grid one-column" role="tabpanel" id="panel-income" aria-labelledby="tab-income" hidden>
+                    <fieldset class="subgroup">
                         <legend><span data-i18n="optimal.ssLegend">Social Security (monthly, today's $)</span> <span class="paid-badge" data-feature="optimizer-full" hidden></span></legend>
                         <p class="subgroup-hint" data-free-only="optimizer-full" hidden data-i18n="optimal.ssFreeHint">Enter your benefit at 67 from your SSA statement; the amounts at other ages follow SSA's rules.</p>
                         <label data-requires="optimizer-full" data-locked="hide"><span data-i18n="optimal.atAge62">At age 62</span>
@@ -195,7 +195,7 @@
                         <div class="arrival-rows">
                             <div class="arrival-row">
                                 <label><span data-i18n="form.arrivalAmount">Amount</span>
-                                    <input type="text" inputmode="decimal" class="money-input" name="arrivalAmount0" pattern="[0-9,]*\.?[0-9]*" value="1,000,000" required data-requires="inheritance" data-free-value="0">
+                                    <input type="text" inputmode="decimal" class="money-input" name="arrivalAmount0" pattern="[0-9,]*\.?[0-9]*" value="1,000,000" data-size-as="1,000,000" required data-requires="inheritance" data-free-value="0">
                                 </label>
                                 <label><span data-i18n="form.arrivalYears">Years after retiring</span>
                                     <input type="number" name="arrivalYears0" min="0" step="1" value="10" required data-requires="inheritance">
