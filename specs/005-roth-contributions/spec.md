@@ -86,7 +86,7 @@ The owner runs the Strategy Lab on households with a job and compares the contri
 
 - **A partial working year** (the job starts or ends mid-year): the limit is annual, not prorated, but the contribution is never more than that year's wages.
 - **Not enough surplus:** when pay only just covers spending, or doesn't, the contribution comes from selling Brokerage (FR-005), still no more than the year's wages. With no surplus and an empty Brokerage, nothing goes to Roth.
-- **A Brokerage sale for a contribution:** its gains are taxed with the year's other gains (at 0% while they fit in that band). They count in the income for Medicare's surcharge and in the phase-out income.
+- **A Brokerage sale for a contribution:** its gains are taxed with the year's other gains (at 0% while they fit in that band). They count in the income for Medicare's surcharge. They don't lower that year's own contribution limit: the phase-out is measured before the sale (FR-004).
 - **Roth conversions in the same year:** conversion income doesn't count toward the Roth phase-out income (the tax rule), so a conversion never stops a contribution.
 - **A year that falls short of its spending:** nothing goes to Roth that year.
 - **Working past 59½, 70½ or the RMD start age:** contributions continue while there are wages; Roth contributions have no age limit.
@@ -105,7 +105,7 @@ The owner runs the Strategy Lab on households with a job and compares the contri
   - the year's wages;
   - the phase-out-reduced limit at the year's Roth income.
 - **FR-003**: The limit, the catch-up and the phase-out range MUST be the current tax year's figures, indexed each year like the brackets.
-- **FR-004**: The Roth income for the phase-out MUST be the year's income as the tax rules define it for Roth contributions. That includes wages, taxable Social Security, Tax Deferred withdrawals, annuity income and realized gains, and excludes Roth conversions.
+- **FR-004**: The Roth income for the phase-out MUST be the year's income as the tax rules define it for Roth contributions. That includes wages, taxable Social Security, Tax Deferred withdrawals, annuity income and realized gains, and excludes Roth conversions. It is measured before the contribution's own Brokerage sale and before 0% gain harvesting, so neither lowers that year's limit (a simplification that avoids solving the limit and the sale together).
 - **FR-005**: The contribution MUST come first from the year's after-tax surplus (what would otherwise be saved to Brokerage). When the surplus is smaller than the year's contribution, the rest MUST come from selling Brokerage. That sale's realized gains are taxed like any other Brokerage sale that year, and its tax is paid from Brokerage too. If Brokerage can't cover the rest, the contribution is only what the surplus and Brokerage can fund. Tax Deferred is never drawn for a contribution, since moving that money is a conversion.
 - **FR-006**: Each working year MUST contribute the most FR-002 and FR-005 allow. The engine's quick search (order and conversion line) and the Optimizer's search MUST NOT gain candidates for it. The Strategy Lab MUST confirm the rule (FR-013) against saving everything to Brokerage. If that comparison shows the rule lowers the 82.5% spend by more than 0.5% in more than 5% of the households with a job, the rule MUST become a per-household choice ("contribute the most" or "contribute nothing") in the engine's quick search instead.
 - **FR-007**: Years without wages MUST contribute nothing.
@@ -142,4 +142,5 @@ The owner runs the Strategy Lab on households with a job and compares the contri
 - Contributions count in the year of the wages. The option to contribute until the next April isn't modeled.
 - No traditional (deductible) IRA contributions, no 401(k) or other payroll deferrals, and no backdoor Roth.
 - The Roth five-year rule for earnings isn't modeled, as with conversions today.
+- Inside the phase-out the limit falls in a straight line from the low end to the high end. The IRS's rounding up to $10 and its $200 floor aren't modeled.
 - There's no new input: the app decides, so shared links, the Optimizer hand-off and Gordon need nothing new.
