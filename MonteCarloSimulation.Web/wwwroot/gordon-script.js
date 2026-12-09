@@ -103,6 +103,7 @@ window.GordonScript = (() => {
         taxDeferred: { text: '$900k' },
         roth: { text: '150k' },
         brokerage: { text: '250,000' },
+        job: { choice: 'none' },
         inheritance: { choice: 'none' },
         ssAmount: { text: '$4,800' },
         ssStart: { choice: 67 },
@@ -118,7 +119,7 @@ window.GordonScript = (() => {
         let optimum = null;      // what Optimize decided, told with the result of the run it starts
         const answers = {};
 
-        const ORDER = ['birth', 'retire', 'filing', 'taxDeferred', 'roth', 'brokerage', 'inheritance', 'ssAmount', 'ssStart', 'mix', 'spending', 'confirm'];
+        const ORDER = ['birth', 'retire', 'filing', 'taxDeferred', 'roth', 'brokerage', 'job', 'inheritance', 'ssAmount', 'ssStart', 'mix', 'spending', 'confirm'];
         // Inheritance is a Plus input: a Free visitor's stays at $0, so it isn't asked
         const asks = (name) => name !== 'inheritance' || page.can('inheritance');
         const after = (name) => ORDER.slice(ORDER.indexOf(name) + 1).find(asks) ?? 'confirm';
@@ -212,6 +213,47 @@ window.GordonScript = (() => {
             taxDeferred: moneyStep('taxDeferred', 'setTaxDeferred', 'gordon.ask.taxDeferred', 'gordon.ack.taxDeferred'),
             roth: moneyStep('roth', 'setRoth', 'gordon.ask.roth', 'gordon.ack.roth'),
             brokerage: moneyStep('brokerage', 'setBrokerage', 'gordon.ask.brokerage', 'gordon.ack.brokerage'),
+            // A W-2 job (every tier): its gross monthly pay, or none; then its last day worked
+            job: {
+                ask: () => [say('gordon.ask.job')],
+                choices: () => [choice('gordon.choice.noJob', 'none')],
+                answer(input) {
+                    const text = input.text ?? '';
+                    let amount = input.choice === 'none' || has(text, /\b(retired|not working|no longer|jubilad[oa]|no trabajo)\b/) ? 0 : parseMoney(text);
+                    if (amount === null) return { retry: 'gordon.retry.job' };
+                    // A yearly salary, most likely
+                    const yearly = amount > 50000;
+                    if (yearly) amount = Math.round(amount / 12);
+                    answers.job = amount;
+                    if (amount === 0) return { say: [say('gordon.ack.noJob')], actions: [{ name: 'setJobPay', value: 0 }] };
+                    return { say: [say(yearly ? 'gordon.ack.jobYearly' : 'gordon.ack.job', { amount: money(amount) })], next: 'jobEnd' };
+                },
+            },
+            // The last day worked: a date (a month or a year alone is its last day), an age (that birthday) or "in N years"
+            // (from the plan start); after the plan starts
+            jobEnd: {
+                ask: () => [say('gordon.ask.jobEnd')],
+                answer(input) {
+                    const now = page.get();
+                    const birthdate = answers.birthdate ?? now.birthdate;
+                    const planStart = answers.retirementDate ?? now.retirementDate;
+                    const text = input.text ?? '';
+                    const inYears = words(text).match(/\b(?:in|en)\s+(\d{1,2})\s+(?:years?|anos?)\b/);
+                    const parsed = parseDate(text);
+                    const age = parseAge(text, 40, 99);
+                    let date = null;
+                    if (inYears) date = addYears(planStart, Number(inYears[1]));
+                    else if (parsed) date = iso(parsed.year, parsed.month ?? 12, parsed.day ?? 31);
+                    else if (age) date = addYears(birthdate, age);
+                    if (!date || date <= planStart) return { retry: 'gordon.retry.jobEnd' };
+                    answers.jobEnd = date;
+                    return {
+                        say: [say('gordon.ack.jobEnd', { date: page.monthYear(date) })],
+                        actions: [{ name: 'setJobPay', value: answers.job }, { name: 'setJobEnd', value: date }],
+                        next: backTo ?? after('job'),
+                    };
+                },
+            },
             inheritance: {
                 ask: () => [say('gordon.ask.inheritance')],
                 choices: () => [choice('gordon.choice.none', 'none')],
@@ -345,6 +387,7 @@ window.GordonScript = (() => {
                 choices: () => [
                     choice('gordon.topic.birth', 'birth'), choice('gordon.topic.retire', 'retire'), choice('gordon.topic.filing', 'filing'),
                     choice('gordon.topic.taxDeferred', 'taxDeferred'), choice('gordon.topic.roth', 'roth'), choice('gordon.topic.brokerage', 'brokerage'),
+                    choice('gordon.topic.job', 'job'),
                     ...(asks('inheritance') ? [choice('gordon.topic.inheritance', 'inheritance')] : []),
                     choice('gordon.topic.ss', 'ssAmount'), choice('gordon.topic.mix', 'mix'), choice('gordon.topic.spending', 'spending'),
                 ],
@@ -439,6 +482,9 @@ window.GordonScript = (() => {
                     total: money(now.taxDeferred + now.roth + now.brokerage),
                 }),
             ];
+            lines.push(now.jobPay > 0
+                ? say('gordon.summary.job', { amount: money(now.jobPay), date: page.monthYear(now.jobEnd) })
+                : say('gordon.summary.noJob'));
             if (asks('inheritance')) {
                 lines.push(now.inheritance > 0
                     ? say('gordon.summary.inheritance', { amount: money(now.inheritance), years: now.inheritanceYears })

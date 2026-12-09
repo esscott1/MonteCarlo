@@ -211,24 +211,24 @@ description: "Task list for #118: an Employment tab, a W-2 job's pay as income"
 
 ### Tests for User Story 3 ⚠️ write first, see them fail
 
-- [ ] T039 [P] [US3] In `tools/scenario-link/scenario-link.test.mjs`:
+- [X] T039 [P] [US3] In `tools/scenario-link/scenario-link.test.mjs`:
   - a link writes version 3, and a job round-trips, with pay of 0 writing no dates;
   - pin a version 3 link;
   - the pinned version 1 and 2 links still decode, with no `employment`;
   - `s=4.` decodes to null.
-- [ ] T040 [P] [US3] In `tools/gordon/gordon-script.test.mjs`:
+- [X] T040 [P] [US3] In `tools/gordon/gordon-script.test.mjs`:
   - the pinned conversation gains the job question, answered "no";
   - a new conversation answers with a pay and an end date, and checks the `setJobPay`/`setJobEnd` actions;
   - the example household asks nothing new.
 
 ### Implementation for User Story 3
 
-- [ ] T041 [US3] In `MonteCarloSimulation.Web/wwwroot/scenario-link.js`:
+- [X] T041 [US3] In `MonteCarloSimulation.Web/wwwroot/scenario-link.js`:
   - `VERSION = '3'`;
   - encode the job after the annuities;
   - `decode` accepts 1, 2 and 3 (`decodeV2` reused, then the job when it's version 3);
   - update the header comment.
-- [ ] T042 [US3] In `MonteCarloSimulation.Web/wwwroot/gordon-script.js`:
+- [X] T042 [US3] In `MonteCarloSimulation.Web/wwwroot/gordon-script.js`:
   - the steps `job` (parsing money or no) and `jobEnd` (`parseDate`), after the balances;
   - the plan-start question reworded (`gordon.ask.retirement`).
   In `MonteCarloSimulation.Web/wwwroot/gordon.js`, the page actions `setJobPay` and `setJobEnd`: the start date is the plan start, and the Employment tab is revealed. Add the keys and the Spanish.

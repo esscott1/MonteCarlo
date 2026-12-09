@@ -1,13 +1,15 @@
 // A Scenario runner link (Share scenario): the inputs of a run, as /api/run takes them, packed into the page's hash -
-// index.html#s=2.<base64url> - so the link holds every number and nothing is stored. The values only, no field names,
+// index.html#s=3.<base64url> - so the link holds every number and nothing is stored. The values only, no field names,
 // joined by ~ in a version's fixed order. A version's order never changes: a new input means a new version beside it,
-// which old links still decode with. Version 2 (written now): FIELDS, then the money-arriving rows (a count, then each
-// row's ARRIVAL_FIELDS) and the annuities (a count, then each one's ANNUITY_FIELDS). Version 1 (read only): one
-// inheritance among its fields and an annuity whose values follow when it's included; it opens as one row of each.
+// which old links still decode with. Version 3 (written now): version 2's values, then the job - its gross monthly pay,
+// and when that's above 0 its start and end dates (EMPLOYMENT_FIELDS). Version 2 (read only): FIELDS, then the
+// money-arriving rows (a count, then each row's ARRIVAL_FIELDS) and the annuities (a count, then each one's
+// ANNUITY_FIELDS); it opens with no job. Version 1 (read only): one inheritance among its fields and an annuity whose
+// values follow when it's included; it opens as one row of each, with no job.
 // Also which paid features a link's inputs use (mirroring FreeTier.LockedInputs/LockedAnnuity and SplitAccounts), so
 // app.js can send a visitor without them to the access page first. No page text here; app.js says what happened.
 window.ScenarioLink = (function () {
-    const VERSION = '2';
+    const VERSION = '3';
     const MAX_ROWS = 3;
 
     // [request field, how it's written]: num as is, monthly the annual amount ÷ 12 (as the page shows it), pct a fraction
@@ -34,6 +36,8 @@ window.ScenarioLink = (function () {
     const PAID_WITH = { owned: 'o', taxDeferred: 't', brokerage: 'b', roth: 'r', arrival1: '1', arrival2: '2', arrival3: '3' };
     const BALANCE_SOURCES = ['taxDeferred', 'brokerage', 'roth'];
     const ANNUITY_FIELDS = [...V1_ANNUITY_FIELDS, ['paidWith', PAID_WITH], ['purchaseDate', 'date?']];
+    // Version 3's job, after the annuities: the pay, then its dates only when there's pay
+    const EMPLOYMENT_FIELDS = [['monthlyGross', 'num'], ['startDate', 'date'], ['endDate', 'date']];
 
     // Version 1's order: FIELDS with the one inheritance after the Social Security start date and the annuity flag last,
     // then, when it's flagged, the annuity's values (V1_ANNUITY_FIELDS)
@@ -92,6 +96,10 @@ window.ScenarioLink = (function () {
             String(annuities.length),
             // A SPIA leaves out the start date it doesn't use, and only a balance's purchase has a purchase date
             ...annuities.flatMap((annuity) => ANNUITY_FIELDS.map(([name, how]) => write(annuityValue(annuity, name), how))),
+            // No job (or no pay): just 0
+            ...(request.employment?.monthlyGross > 0
+                ? EMPLOYMENT_FIELDS.map(([name, how]) => write(request.employment[name], how))
+                : ['0']),
         ];
         return `s=${VERSION}.${toBase64Url(values.join('~'))}`;
     }
@@ -119,7 +127,8 @@ window.ScenarioLink = (function () {
     // A count of rows: 0 to 3, nothing else
     const count = (text) => (/^[0-3]$/.test(text ?? '') ? Number(text) : undefined);
 
-    function decodeV2(values) {
+    // Versions 2 and 3: version 3 adds the job after the annuities
+    function decodeV2(values, version) {
         const request = {};
         if (!readInto(request, FIELDS, values, 0)) return null;
         let at = FIELDS.length;
@@ -137,9 +146,22 @@ window.ScenarioLink = (function () {
         request.moneyArrivals = rows(ARRIVAL_FIELDS);
         if (!request.moneyArrivals) return null;
         request.annuities = rows(ANNUITY_FIELDS);
-        if (!request.annuities || at !== values.length) return null;
+        if (!request.annuities) return null;
         if (request.annuities.some((annuity) => annuity.type === 'dia' && !annuity.startDate)) return null;
-        return request;
+        request.employment = null;
+        if (version === '3') {
+            const pay = read(values[at], 'num');
+            if (pay === undefined || pay < 0) return null;
+            if (pay > 0) {
+                const job = {};
+                if (!readInto(job, EMPLOYMENT_FIELDS, values, at)) return null;
+                request.employment = job;
+                at += EMPLOYMENT_FIELDS.length;
+            } else {
+                at += 1;
+            }
+        }
+        return at === values.length ? request : null;
     }
 
     // Version 1: its one inheritance and its annuity, if included, as one row each
@@ -156,6 +178,7 @@ window.ScenarioLink = (function () {
         const { newMoney, yearNewMoney, includeAnnuity, ...request } = flat;
         request.moneyArrivals = newMoney !== 0 ? [{ amount: newMoney, years: yearNewMoney, kind: 'afterTax' }] : [];
         request.annuities = withAnnuity ? [annuity] : [];
+        request.employment = null;
         return request;
     }
 
@@ -163,14 +186,14 @@ window.ScenarioLink = (function () {
     // is taken whole or not at all.
     function decode(hash) {
         const m = /^#?s=(\d+)\.([A-Za-z0-9_-]+)$/.exec(hash || '');
-        if (!m || (m[1] !== '1' && m[1] !== VERSION)) return null;
+        if (!m || !['1', '2', VERSION].includes(m[1])) return null;
         let values;
         try {
             values = fromBase64Url(m[2]).split('~');
         } catch {
             return null;
         }
-        return m[1] === '1' ? decodeV1(values) : decodeV2(values);
+        return m[1] === '1' ? decodeV1(values) : decodeV2(values, m[1]);
     }
 
     // The paid features a request's inputs use: those the server refuses for Free (FreeTier.LockedInputs/LockedAnnuity),

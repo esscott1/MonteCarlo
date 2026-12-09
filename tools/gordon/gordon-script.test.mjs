@@ -1,5 +1,5 @@
 // Checks Gordon's guided setup (wwwroot/gordon-script.js; run by ci.yml: node --test): the answers it understands, a
-// whole conversation's page actions in order, changing an answer from the summary, and the example household playing
+// whole conversation's page actions in order, a job's pay and last day, changing an answer from the summary, and the example household playing
 // through to a run.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,7 +23,7 @@ function fakePage({ plus = true, offer = false } = {}) {
     const state = {
         birthdate: '1969-07-07', retirementDate: '2027-01-01', filingStatus: 'single', taxDeferred: 1000000, roth: 20000,
         brokerage: 400000, inheritance: 0, inheritanceYears: 10, socialSecurityMonthly: 2750, socialSecurityStart: '2031-07-07',
-        mix: { stocks: 60, bonds: 30, cash: 10 }, spending: 8000, years: 40, iterations: 20,
+        mix: { stocks: 60, bonds: 30, cash: 10 }, spending: 8000, years: 40, iterations: 20, jobPay: 0, jobEnd: '',
     };
     const actions = [];
     const plusOffer = { open: offer, answered: 0 };
@@ -37,6 +37,8 @@ function fakePage({ plus = true, offer = false } = {}) {
         setRoth: (v) => { state.roth = v; },
         setBrokerage: (v) => { state.brokerage = v; },
         setInheritance: (v) => { state.inheritance = v.amount; state.inheritanceYears = v.years; },
+        setJobPay: (v) => { state.jobPay = v; },
+        setJobEnd: (v) => { state.jobEnd = v; },
         setSocialSecurityAmount: (v) => { state.socialSecurityMonthly = v; },
         setSocialSecurityStart: (v) => { state.socialSecurityStart = v; },
         setMix: (v) => { state.mix = v; },
@@ -120,6 +122,7 @@ test('a whole conversation fills each input once, in order, then runs', () => {
         { text: '150k' },
         { text: '250,000' },
         { choice: 'none' },
+        { choice: 'none' },
         { text: '4,800' },
         { choice: 67 },
         { choice: 'balanced' },
@@ -135,6 +138,7 @@ test('a whole conversation fills each input once, in order, then runs', () => {
         { name: 'setTaxDeferred', value: 900000 },
         { name: 'setRoth', value: 150000 },
         { name: 'setBrokerage', value: 250000 },
+        { name: 'setJobPay', value: 0 },
         { name: 'setInheritance', value: { amount: 0, years: 0 } },
         { name: 'setSocialSecurityStart', value: '2047-06-01' },
         { name: 'setSocialSecurityAmount', value: 4800 },
@@ -146,7 +150,7 @@ test('a whole conversation fills each input once, in order, then runs', () => {
 
 const UP_TO_SPENDING = [
     { choice: 'start' }, { text: 'June 1980' }, { text: 'at 65' }, { text: 'single' }, { text: '1.2m' }, { text: 'none' },
-    { text: '300k' }, { choice: 'none' }, { choice: 'unknown' }, { choice: 'unknown' }, { text: 'growth' },
+    { text: '300k' }, { choice: 'none' }, { choice: 'none' }, { choice: 'unknown' }, { choice: 'unknown' }, { text: 'growth' },
 ];
 
 test('confirming a typed spend runs the plan, and the result reads the run', () => {
@@ -214,7 +218,7 @@ test('"Find the most I can safely spend" leaves the spend to Optimize, which run
 
 test('a Free visitor\'s Optimize is the teaser range, and says Plus finds the exact spend', () => {
     // Free isn't asked about an inheritance, the eighth answer
-    const answers = UP_TO_SPENDING.filter((_, i) => i !== 7);
+    const answers = UP_TO_SPENDING.filter((_, i) => i !== 8);
     const { engine } = converse(fakePage({ plus: false }), [...answers, { text: 'find the most I can safely spend' }]);
     assert.equal(engine.step, 'confirm');
     engine.reply({ choice: 'run' });
@@ -243,7 +247,7 @@ test('an answer it doesn\'t understand is asked again, without changing anything
 });
 
 test('Social Security is asked at full retirement age, and the start age sets what the form gets', () => {
-    const upToSs = [{ choice: 'start' }, { text: 'June 1980' }, { text: 'January 2045' }, { choice: 'single' }, { text: '900k' }, { text: '0' }, { text: '100k' }, { choice: 'none' }];
+    const upToSs = [{ choice: 'start' }, { text: 'June 1980' }, { text: 'January 2045' }, { choice: 'single' }, { text: '900k' }, { text: '0' }, { text: '100k' }, { choice: 'none' }, { choice: 'none' }];
     const claim = (age) => {
         const page = fakePage();
         const { turn } = converse(page, [...upToSs, { text: '4,800' }, age]);
@@ -261,7 +265,7 @@ test('Social Security is asked at full retirement age, and the start age sets wh
 
     // Not sure: the form's claim moved back to 67 (2,750 at 62 is 3,929 at 67), then to the start chosen
     const unsure = fakePage();
-    const { engine } = converse(unsure, [{ choice: 'start' }, { text: 'July 1969' }, { text: 'January 2027' }, { choice: 'single' }, { text: '900k' }, { text: '0' }, { text: '100k' }, { choice: 'none' }]);
+    const { engine } = converse(unsure, [{ choice: 'start' }, { text: 'July 1969' }, { text: 'January 2027' }, { choice: 'single' }, { text: '900k' }, { text: '0' }, { text: '100k' }, { choice: 'none' }, { choice: 'none' }]);
     unsure.state.birthdate = '1969-07-07';
     const ack = unsure.play(engine.reply({ choice: 'unknown' }));
     assert.equal(ack.say[0].values.amount, '$3,929');
@@ -279,7 +283,7 @@ test('a change from the summary asks that question, then goes back to the summar
     const page = fakePage();
     const { engine } = converse(page, [
         { choice: 'start' }, { text: 'June 1980' }, { text: 'January 2045' }, { choice: 'single' }, { text: '900k' }, { text: '0' },
-        { text: '100k' }, { choice: 'none' }, { text: '3000' }, { choice: 70 }, { choice: 'balanced' }, { text: '7000' },
+        { text: '100k' }, { choice: 'none' }, { choice: 'none' }, { text: '3000' }, { choice: 70 }, { choice: 'balanced' }, { text: '7000' },
     ]);
     page.play(engine.reply({ choice: 'change' }));
     page.play(engine.reply({ choice: 'spending' }));
@@ -297,13 +301,13 @@ test('a change from the summary asks that question, then goes back to the summar
     assert.equal(engine.step, 'confirm');
 });
 
-// The inheritance is the first money-arriving row: the amount, then the years after retiring (the page's own
+// The inheritance is the first money-arriving row: the amount, then the years after the plan starts (the page's own
 // wording), filled in as after-tax money
-test('an inheritance asks for the years after retiring, and fills the first money-arriving row as after-tax', () => {
+test('an inheritance asks for the years after the plan starts, and fills the first money-arriving row as after-tax', () => {
     const page = fakePage();
     const asked = converse(page, [
         { choice: 'start' }, { text: 'June 1980' }, { text: 'January 2045' }, { choice: 'single' }, { text: '900k' }, { text: '0' }, { text: '100k' },
-        { text: '500k' },
+        { choice: 'none' }, { text: '500k' },
     ]);
     assert.equal(asked.engine.step, 'inheritanceWhen');
     assert.ok(keys(asked.turn).includes('gordon.ask.inheritanceWhen'));
@@ -313,19 +317,79 @@ test('an inheritance asks for the years after retiring, and fills the first mone
 
     const en = JSON.parse(readFileSync(join(wwwroot, 'i18n', 'en.json'), 'utf8'));
     const es = JSON.parse(readFileSync(join(wwwroot, 'i18n', 'es.json'), 'utf8'));
-    assert.match(en['gordon.ask.inheritanceWhen'], /after you retire/);
-    assert.match(es['gordon.ask.inheritanceWhen'], /después de jubilarse/);
+    assert.match(en['gordon.ask.inheritanceWhen'], /after the plan starts/);
+    assert.match(es['gordon.ask.inheritanceWhen'], /después de que empiece el plan/);
     // gordon.js's page: the first row, after-tax, its years and amount
     const gordon = readFileSync(join(wwwroot, 'gordon.js'), 'utf8');
     assert.match(gordon, /case 'setInheritance':\s*setValue\('arrivalKind0', 'afterTax'\);\s*setValue\('arrivalYears0', value\.years\);\s*return setMoney\('arrivalAmount0', value\.amount\);/);
 });
 
-test('a Free visitor isn\'t asked about an inheritance', () => {
+test('a Free visitor isn\'t asked about an inheritance, but is asked about a job', () => {
     const page = fakePage({ plus: false });
     const { engine } = converse(page, [
         { choice: 'start' }, { text: 'June 1980' }, { text: 'January 2045' }, { choice: 'single' }, { text: '900k' }, { text: '0' }, { text: '100k' },
     ]);
+    assert.equal(engine.step, 'job');
+    page.play(engine.reply({ text: 'not working' }));
     assert.equal(engine.step, 'ssAmount');
+});
+
+test('a job asks for its pay, then its last day worked, and fills the Employment tab', () => {
+    const upToJob = [{ choice: 'start' }, { text: 'June 1980' }, { text: 'January 2027' }, { choice: 'single' }, { text: '900k' }, { text: '0' }, { text: '100k' }];
+    const page = fakePage();
+    const asked = converse(page, [...upToJob, { text: '$9,500 a month' }]);
+    assert.equal(asked.engine.step, 'jobEnd');
+    assert.deepEqual(keys(asked.turn), ['gordon.ack.job', 'gordon.ask.jobEnd']);
+    assert.equal(asked.turn.say[0].values.amount, '$9,500');
+    // Nothing filled until the last day is known
+    assert.ok(!page.actions.some((a) => a.name.startsWith('setJob')));
+    const answered = page.play(asked.engine.reply({ text: 'June 2031' }));
+    assert.deepEqual(keys(answered).slice(0, 1), ['gordon.ack.jobEnd']);
+    assert.deepEqual(page.actions.slice(-2), [{ name: 'setJobPay', value: 9500 }, { name: 'setJobEnd', value: '2031-06-30' }]);
+    assert.equal(asked.engine.step, 'inheritance');
+
+    // A yearly salary is read as a year's pay; an age is that birthday; a year alone is its last day; in N years counts
+    // from the plan start
+    const lastDay = (pay, end) => {
+        const p = fakePage();
+        const { engine, turn } = converse(p, [...upToJob, { text: pay }, { text: end }]);
+        return { state: p.state, step: engine.step, turn };
+    };
+    const salary = lastDay('120k a year', 'at 60').state;
+    assert.equal(salary.jobPay, 10000);
+    assert.equal(salary.jobEnd, '2040-06-01');
+    assert.equal(lastDay('9000', '2030').state.jobEnd, '2030-12-31');
+    assert.equal(lastDay('9000', 'in 4 years').state.jobEnd, '2031-01-01');
+    // A last day before the plan starts is asked again
+    const early = lastDay('9000', 'March 2026');
+    assert.equal(early.step, 'jobEnd');
+    assert.deepEqual(keys(early.turn), ['gordon.retry.jobEnd']);
+    // Words for no job, and an answer it can't read
+    for (const text of ['no', 'retired', 'not working', 'none']) {
+        const p = fakePage();
+        converse(p, [...upToJob, { text }]);
+        assert.deepEqual(p.actions.at(-1), { name: 'setJobPay', value: 0 }, text);
+    }
+    const unclear = converse(fakePage(), [...upToJob, { text: 'yes' }]);
+    assert.deepEqual(keys(unclear.turn), ['gordon.retry.job']);
+
+    // The summary says so, and Change something can change it
+    const summaryPage = fakePage();
+    const summary = converse(summaryPage, [...upToJob, { text: '9000' }, { text: 'June 2031' }, { choice: 'none' }, { choice: 'none' }, { choice: 'balanced' }, { text: '7000' }]);
+    const lines = plain(summary.turn.say.find((m) => m.kind === 'summary').lines());
+    assert.deepEqual(lines.find((line) => line.key === 'gordon.summary.job').values, { amount: '$9,000', date: '2031-06' });
+    summaryPage.play(summary.engine.reply({ choice: 'change' }));
+    summaryPage.play(summary.engine.reply({ choice: 'job' }));
+    summaryPage.play(summary.engine.reply({ text: '10k' }));
+    summaryPage.play(summary.engine.reply({ text: '2032' }));
+    assert.equal(summary.engine.step, 'confirm');
+    assert.equal(summaryPage.state.jobPay, 10000);
+    assert.equal(summaryPage.state.jobEnd, '2032-12-31');
+
+    // gordon.js's page: the pay starts on the plan start date, then the last day
+    const gordon = readFileSync(join(wwwroot, 'gordon.js'), 'utf8');
+    assert.ok(gordon.includes("Inputs.setEmployment(form, value > 0 ? { monthlyGross: value, startDate: el['retirementDate'].value"));
+    assert.ok(gordon.includes("case 'setJobEnd': return setValue('employmentEndDate', value);"));
 });
 
 test('"Show me an example" fills every input at once and optimizes, saying nothing until the run is done', () => {
@@ -341,7 +405,7 @@ test('"Show me an example" fills every input at once and optimizes, saying nothi
     assert.equal(engine.step, 'running');
     assert.deepEqual(page.actions.map((a) => a.name), [
         'setBirthdate', 'setRetirementDate', 'setHorizon', 'setRuns', 'setFilingStatus', 'setTaxDeferred', 'setRoth',
-        'setBrokerage', 'setInheritance', 'setSocialSecurityStart', 'setSocialSecurityAmount', 'setMix',
+        'setBrokerage', 'setJobPay', 'setInheritance', 'setSocialSecurityStart', 'setSocialSecurityAmount', 'setMix',
     ]);
     assert.equal(page.state.birthdate, '1967-06-01');
     assert.equal(page.state.taxDeferred, 900000);
@@ -398,7 +462,7 @@ test('the summary reads the form when it\'s shown, so it includes the last answe
     const page = fakePage();
     const { turn } = converse(page, [
         { choice: 'start' }, { text: 'June 1980' }, { text: 'January 2045' }, { choice: 'single' }, { text: '900k' }, { text: '0' },
-        { text: '100k' }, { choice: 'none' }, { text: '3000' }, { choice: 70 }, { choice: 'balanced' }, { text: '7,250' },
+        { text: '100k' }, { choice: 'none' }, { choice: 'none' }, { text: '3000' }, { choice: 70 }, { choice: 'balanced' }, { text: '7,250' },
     ]);
     const summary = turn.say.find((m) => m.kind === 'summary');
     const spending = plain(summary.lines()).find((line) => line.key === 'gordon.summary.spending');
@@ -423,7 +487,7 @@ test('a run whose typical market falls short says when and by how much, not that
 
 // --- The Plus offer, after a Free visitor's results ---
 
-const FREE_UP_TO_SPENDING = UP_TO_SPENDING.filter((_, i) => i !== 7);
+const FREE_UP_TO_SPENDING = UP_TO_SPENDING.filter((_, i) => i !== 8);
 const DONE = { ok: true, total: 99, survived: 85, rate: 85 / 99, years: 30, median: 1e6, lower: 1e5, endYear: '2075', endAge: 95, lowerShortYear: null, lowerShortAge: null, lowerShort: null, lowerShortShare: null, monthly: 6000 };
 
 function freeResult(page) {

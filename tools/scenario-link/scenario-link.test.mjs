@@ -1,6 +1,6 @@
 // Checks the Scenario runner's shared links (wwwroot/scenario-link.js; run by ci.yml: node --test): a request survives
 // the round trip, a damaged link is refused whole, each version's order never drifts (version 1 links still open, as
-// one row each), and the paid features a link's inputs use follow the server's Free-tier rules.
+// one row each, and version 1 and 2 links with no job), and the paid features a link's inputs use follow the server's Free-tier rules.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -26,7 +26,11 @@ const pageDefaults = {
     bondReturn: 0.045, bondStdDev: 0.04, cashReturn: 0.035, cashStdDev: 0.01, stockBondCorrelation: 0.1,
     moneyArrivals: [{ amount: 1000000, years: 10, kind: 'afterTax' }],
     annuities: [],
+    employment: null,
 };
+
+// A job: $9,500 a month from the plan start to the last day of June 2031
+const job = { monthlyGross: 9500, startDate: '2027-01-01', endDate: '2031-06-30' };
 
 const defaults = {
     standardDeduction: { single: 16000, married: 32000 },
@@ -58,11 +62,13 @@ const rows = {
 
 const toBase64Url = (text) => btoa(text).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 // Rebuilds a hash of a version from its values, so a test can damage one
-const hashOf = (values, version = 2) => `s=${version}.${toBase64Url(values.join('~'))}`;
+const hashOf = (values, version = 3) => `s=${version}.${toBase64Url(values.join('~'))}`;
 const valuesOf = (hash) => atob(hash.slice(4).replaceAll('-', '+').replaceAll('_', '/')).split('~');
 
 // The version-1 link of the page's defaults, made before version 2 (pinned: its order never changes)
 const PINNED_V1 = 's=1.NDB-MjB-ODAwMH4xOTY5MDcwN34yMDI3MDEwMX5zfjEwMDAwMDB-MTUwMDB-NTAwMH4xMDAwMDB-MzAwMDAwfjF-Mjc1MH4yMDMxMDcwN34xMDAwMDAwfjEwfjE2MDAwfjYwfjMwfjEwfjh-MTl-NC41fjR-My41fjF-MC4xfjA';
+// The version-3 link of rows with a job (pinned: its order never changes)
+const PINNED_V3 = 's=3.NDB-MjB-ODAwMH4xOTY5MDcwN34yMDI3MDEwMX5zfjEwMDAwMDB-MTUwMDB-NTAwMH4xMDAwMDB-MzAwMDAwfjF-Mjc1MH4yMDMxMDcwN34xNjAwMH42MH4zMH4xMH44fjE5fjQuNX40fjMuNX4xfjAuMX4yfjEwMDAwMDB-MTB-YX4zNTAwMDB-NH50fjJ-MjYwMH40MDAwMDB-c35-MX4wfjJ-b35-MTgwMC41fjI1MDAwMH5kfjIwMjkwMzE1fjB-MX4yfmJ-MjAyODA2MDF-OTUwMH4yMDI3MDEwMX4yMDMxMDYzMA';
 // Version 1 with its annuity: the flag set and the annuity's values after it
 const v1WithAnnuity = (annuityValues) => hashOf([...valuesOf(PINNED_V1).slice(0, -1), '1', ...annuityValues], 1);
 
@@ -79,20 +85,43 @@ test('a request survives the round trip, with 0 to 3 arrivals and 0 to 3 annuiti
         rows,
         { ...pageDefaults, filingStatus: 'married', annualStandardDeduction: 32000, withdrawal: 8000.5 * 12, stockReturn: 0.0725, stockBondCorrelation: -0.25 },
         ...[0, 1, 2, 3].flatMap((n) => [0, 1, 2, 3].map((m) => ({ ...pageDefaults, moneyArrivals: arrivals.slice(0, n), annuities: annuities.slice(0, m) }))),
+        { ...pageDefaults, employment: job },
+        { ...rows, employment: { ...job, monthlyGross: 12000.5 } },
+        { ...pageDefaults, moneyArrivals: [], employment: job },
     ]) {
         assert.deepEqual(plain(decode(encode(request))), request);
         assert.deepEqual(plain(decode(`#${encode(request)}`)), request);
     }
 });
 
-test('a link writes version 2', () => {
-    assert.match(encode(pageDefaults), /^s=2\.[A-Za-z0-9_-]+$/);
+test('a link writes version 3', () => {
+    assert.match(encode(pageDefaults), /^s=3\.[A-Za-z0-9_-]+$/);
 });
 
-test('version 2 keeps its order: a link made today still opens the same scenario', () => {
+test('a job with no pay writes no dates, and opens as no job', () => {
+    for (const employment of [null, { ...job, monthlyGross: 0 }, { monthlyGross: 0, startDate: '', endDate: '' }]) {
+        const values = valuesOf(encode({ ...pageDefaults, employment }));
+        assert.equal(values.at(-1), '0');
+        assert.equal(values.length, valuesOf(encode(pageDefaults)).length);
+        assert.equal(plain(decode(encode({ ...pageDefaults, employment }))).employment, null);
+    }
+    // A request without the field at all is no job too
+    const { employment, ...older } = pageDefaults;
+    assert.deepEqual(plain(decode(encode(older))), pageDefaults);
+    // With pay: the pay, then the dates
+    assert.deepEqual(valuesOf(encode({ ...pageDefaults, employment: job })).slice(-3), ['9500', '20270101', '20310630']);
+});
+
+test('version 3 keeps its order: a link made today still opens the same scenario', () => {
+    const scenario = { ...rows, employment: job };
+    assert.equal(encode(scenario), PINNED_V3);
+    assert.deepEqual(plain(decode(PINNED_V3)), scenario);
+});
+
+test('a version 2 link still opens, with no job', () => {
     const pinned = 's=2.NDB-MjB-ODAwMH4xOTY5MDcwN34yMDI3MDEwMX5zfjEwMDAwMDB-MTUwMDB-NTAwMH4xMDAwMDB-MzAwMDAwfjF-Mjc1MH4yMDMxMDcwN34xNjAwMH42MH4zMH4xMH44fjE5fjQuNX40fjMuNX4xfjAuMX4yfjEwMDAwMDB-MTB-YX4zNTAwMDB-NH50fjJ-MjYwMH40MDAwMDB-c35-MX4wfjJ-b35-MTgwMC41fjI1MDAwMH5kfjIwMjkwMzE1fjB-MX4yfmJ-MjAyODA2MDE';
-    assert.equal(encode(rows), pinned);
     assert.deepEqual(plain(decode(pinned)), rows);
+    assert.equal(plain(decode(pinned)).employment, null);
 });
 
 test('a version 1 link still opens: its inheritance and annuity as one row each', () => {
@@ -112,16 +141,16 @@ test('a version 1 link still opens: its inheritance and annuity as one row each'
 });
 
 test('the COLA has one rate: a link writes 2%, and any number still opens, at 2%', () => {
-    // The rate is the third value from the end, before what paid and the purchase date
+    // The rate is the fourth value from the end, before what paid, the purchase date and the job's 0
     const values = valuesOf(encode(withAnnuities(spia({ cola: true }))));
-    assert.equal(values.at(-3), '2');
-    assert.deepEqual(plain(decode(hashOf(values.map((v, i, all) => (i === all.length - 3 ? '3' : v))))), withAnnuities(spia({ cola: true })));
-    assert.equal(decode(hashOf(values.map((v, i, all) => (i === all.length - 3 ? 'x' : v)))), null);
+    assert.equal(values.at(-4), '2');
+    assert.deepEqual(plain(decode(hashOf(values.map((v, i, all) => (i === all.length - 4 ? '3' : v))))), withAnnuities(spia({ cola: true })));
+    assert.equal(decode(hashOf(values.map((v, i, all) => (i === all.length - 4 ? 'x' : v)))), null);
 });
 
 test('a SPIA leaves out the start date it does not use', () => {
     const values = valuesOf(encode(withAnnuities(spia({ startDate: '2030-01-01' }))));
-    assert.equal(values.at(-6), '');
+    assert.equal(values.at(-7), '');
 });
 
 test('a planned purchase keeps what pays for it, and a purchase date only for a balance', () => {
@@ -129,8 +158,8 @@ test('a planned purchase keeps what pays for it, and a purchase date only for a 
         const balance = ['taxDeferred', 'brokerage', 'roth'].includes(paidWith);
         const annuity = spia({ paidWith, purchaseDate: '2031-07-01' });
         const values = valuesOf(encode(withAnnuities(annuity)));
-        assert.equal(values.at(-2), letter, paidWith);
-        assert.equal(values.at(-1), balance ? '20310701' : '', paidWith);
+        assert.equal(values.at(-3), letter, paidWith);
+        assert.equal(values.at(-2), balance ? '20310701' : '', paidWith);
         assert.deepEqual(plain(decode(encode(withAnnuities(annuity)))), withAnnuities({ ...annuity, purchaseDate: balance ? '2031-07-01' : null }));
     }
     // A request without paidWith is owned
@@ -138,8 +167,8 @@ test('a planned purchase keeps what pays for it, and a purchase date only for a 
     assert.deepEqual(plain(decode(encode(withAnnuities(older)))), withAnnuities(spia({})));
     // An unknown source or a bad date is refused whole
     const values = valuesOf(encode(withAnnuities(spia({ paidWith: 'roth', purchaseDate: '2031-07-01' }))));
-    assert.equal(decode(hashOf(values.map((v, i, all) => (i === all.length - 2 ? 'x' : v)))), null);
-    assert.equal(decode(hashOf(values.map((v, i, all) => (i === all.length - 1 ? '20310231' : v)))), null);
+    assert.equal(decode(hashOf(values.map((v, i, all) => (i === all.length - 3 ? 'x' : v)))), null);
+    assert.equal(decode(hashOf(values.map((v, i, all) => (i === all.length - 2 ? '20310231' : v)))), null);
 });
 
 test('the default scenario makes a short link', () => {
@@ -154,7 +183,7 @@ test('a damaged link is refused whole', () => {
     const base = 25; // the fields before the arrival count
     const damaged = (index, value) => hashOf(good.map((v, i) => (i === index ? value : v)));
     for (const hash of [
-        '', '#', 's=2.', 's=3.' + encode(pageDefaults).slice(4), 'x=2.' + encode(pageDefaults).slice(4), 's=2.not*base64',
+        '', '#', 's=2.', 's=4.' + encode(pageDefaults).slice(4), 'x=2.' + encode(pageDefaults).slice(4), 's=2.not*base64',
         encode(pageDefaults) + '%',
         hashOf(good.slice(0, -1)),                 // a value missing
         hashOf([...good, '0']),                    // one too many
@@ -171,6 +200,21 @@ test('a damaged link is refused whole', () => {
     const second = base + 8 + 7; // the second annuity's values
     assert.equal(decode(damaged(second + 3, '')), null, 'a DIA needs its start date');
     assert.equal(decode(damaged(second + 4, 'yes')), null, 'a bad flag');
+    // The job: a bad or negative pay, pay without its dates, a bad date, dates after no pay
+    const withJob = valuesOf(encode({ ...rows, employment: job }));
+    const jobAt = withJob.length - 3;
+    for (const values of [
+        withJob.map((v, i) => (i === jobAt ? 'x' : v)),
+        withJob.map((v, i) => (i === jobAt ? '-1' : v)),
+        withJob.slice(0, -1),
+        withJob.slice(0, -2),
+        withJob.map((v, i) => (i === jobAt + 2 ? '20310631' : v)),
+        withJob.map((v, i) => (i === jobAt ? '0' : v)),
+    ]) {
+        assert.equal(decode(hashOf(values)), null, values.slice(jobAt).join('~'));
+    }
+    // A version 2 link is read without one
+    assert.equal(decode(hashOf(good, 2)), null, 'a version 2 link has no job value');
 });
 
 test('a row past the horizon still decodes: the form refuses it', () => {
