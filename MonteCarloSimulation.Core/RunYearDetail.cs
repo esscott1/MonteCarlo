@@ -47,8 +47,8 @@ namespace MonteCarloSimulation.Core
         // The part of the conversion withheld for its tax (ordinary, and any capital gains tax it caused): money that
         // left Tax Deferred to pay tax rather than reaching Roth. 0 when Brokerage paid it all.
         public required double RothConversionTaxWithheld { get; init; }
-        // Who paid the year's ordinary tax (reporting only; with SocialSecurityTax and AnnuityTax these sum to
-        // OrdinaryTaxAmount): the tax the Tax Deferred withdrawal adds on top of Social Security and the annuity
+        // Who paid the year's ordinary tax (reporting only; with WageTax, SocialSecurityTax and AnnuityTax these sum to
+        // OrdinaryTaxAmount): the tax the Tax Deferred withdrawal adds on top of wages, Social Security and the annuity
         // (withheld from that withdrawal), and the conversion's ordinary tax split between the Brokerage sale and the
         // converted amount itself.
         public required double TaxDeferredWithdrawalTax { get; init; }
@@ -87,7 +87,14 @@ namespace MonteCarloSimulation.Core
         public required double RequiredMinimumDistribution { get; init; }
         public required double? RmdDivisor { get; init; }
         public required double RmdSurplusToBrokerage { get; init; }
-        // After-tax Social Security and annuity income beyond the year's spending, saved to Brokerage.
+        // After-tax pay, Social Security and annuity income beyond the year's spending, saved to Brokerage.
         public required double IncomeSurplusToBrokerage { get; init; }
+        // The job's pay this year (Employment): gross wages, the paychecks, the federal income tax on them (stacked first,
+        // part of OrdinaryTaxAmount) and the employee's payroll tax (Social Security and Medicare; not income tax, so not in
+        // OrdinaryTaxAmount). All 0 without a job.
+        public required double WageIncome { get; init; }
+        public required int WageMonths { get; init; }
+        public required double WageTax { get; init; }
+        public required double PayrollTax { get; init; }
     }
 }

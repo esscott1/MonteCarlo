@@ -112,6 +112,7 @@ namespace MonteCarloSimulation.Core
         private readonly record struct YearStep(
             double Spending,
             double Irmaa,
+            WageYear Wage,
             SocialSecurityYear SocialSecurity,
             AnnuityYear Annuity,
             RequiredDistributionYear Rmd,
@@ -142,7 +143,12 @@ namespace MonteCarloSimulation.Core
             double socialSecurity = parameters.SocialSecurityMonthlyAmount * year.InflationFactor * year.SocialSecurityPayments;
             // Medicare IRMAA surcharges are a cost of the year on top of spending
             double irmaa = MedicareIrmaa.YearSurcharge(lookbackMagi, year);
-            var ss = SocialSecurityYear.Compute(socialSecurity, taxYear, spending + irmaa);
+            // A job's pay comes first: it's taxed at the bottom of the brackets, and its after-tax amount covers the year's
+            // spending before Social Security
+            var wage = year.WageIncome > 0
+                ? WageYear.Compute(year.WageIncome, year.PayrollTax, taxYear, spending + irmaa)
+                : WageYear.None(spending + irmaa);
+            var ss = SocialSecurityYear.Compute(socialSecurity, taxYear, wage.Need, wage.Gross);
             double periodRate = rate * year.Fraction;
             bool ageEligible = year.AgeEligible;
 
@@ -171,20 +177,20 @@ namespace MonteCarloSimulation.Core
                 }
             }
             var annuity = annuityIncome > 0
-                ? AnnuityYear.Compute(annuityIncome, annuityTaxable, taxYear, ss.Taxable, ss.Need)
+                ? AnnuityYear.Compute(annuityIncome, annuityTaxable, taxYear, wage.Gross + ss.Taxable, ss.Need)
                 : AnnuityYear.None(ss.Need);
 
-            // The required minimum distribution comes out first, stacked on taxable Social Security and the annuity: last year-end's
+            // The required minimum distribution comes out first, stacked on wages, taxable Social Security and the annuity: last year-end's
             // Tax Deferred balance over the year's divisor, prorated for a partial model year like spending. Its
             // after-tax amount covers spending before anything else is drawn. Money moved into an annuity this year no longer
             // counts: the annuity pays its own way.
             var rmd = year.RmdDivisor is double divisor
                 ? RequiredDistributionYear.Compute(
                     Math.Min(Math.Max(0, taxableStartOfYear - purchase.TaxDeferredPrice) / divisor * year.Fraction, Math.Max(0, accounts.Taxable)), taxYear,
-                    ss.Taxable + annuity.Taxable, annuity.Need)
+                    wage.Gross + ss.Taxable + annuity.Taxable, annuity.Need)
                 : RequiredDistributionYear.None(annuity.Need);
             accounts.WithdrawTaxable(rmd.Gross);
-            double baseOrdinaryIncome = ss.Taxable + annuity.Taxable + rmd.Gross;
+            double baseOrdinaryIncome = wage.Gross + ss.Taxable + annuity.Taxable + rmd.Gross;
 
             var plan = strategy.Plan(new WithdrawalContext(
                 rmd.Need, baseOrdinaryIncome, taxYear,
@@ -203,7 +209,7 @@ namespace MonteCarloSimulation.Core
                     new ConversionFunding(parameters.ConversionTaxFunding, ageEligible, bridgeNeed))
                 : RothConversion.None;
 
-            // The year's income totals: ordinary income (taxable Social Security and annuity, the RMD, Tax Deferred draws, the
+            // The year's income totals: ordinary income (wages, taxable Social Security and annuity, the RMD, Tax Deferred draws, the
             // conversion) with all realized gains stacked on top - so they include the conversion and the sale funding
             // its tax.
             double ordinaryIncome = baseOrdinaryIncome + plan.GrossTaxable + conversion.Amount;
@@ -222,16 +228,17 @@ namespace MonteCarloSimulation.Core
                 : 0;
 
             // Money arriving this year (MoneyArrival): after-tax money (an inheritance) into Brokerage as basis, Tax Deferred
-            // money (a rollover) into Tax Deferred. Then any Social Security, annuity income and RMD beyond this year's
+            // money (a rollover) into Tax Deferred. Then any pay, Social Security, annuity income and RMD beyond this year's
             // spending is saved as after-tax cash.
             accounts.DepositBrokerageCash(year.ArrivalAfterTax);
             accounts.DepositTaxable(year.ArrivalTaxDeferred);
+            accounts.DepositBrokerageCash(wage.Surplus);
             accounts.DepositBrokerageCash(ss.Surplus);
             accounts.DepositBrokerageCash(annuity.Surplus);
             accounts.DepositBrokerageCash(rmd.Surplus);
 
             return new YearStep(
-                spending, irmaa, ss, annuity, rmd, periodRate, taxableStartOfYear, plan, conversion, ordinaryIncome, realizedGains, harvestedGains,
+                spending, irmaa, wage, ss, annuity, rmd, periodRate, taxableStartOfYear, plan, conversion, ordinaryIncome, realizedGains, harvestedGains,
                 purchase, Failed: accounts.AnyNegative || plan.IsShortfall || purchase.Short);
         }
 
@@ -241,6 +248,7 @@ namespace MonteCarloSimulation.Core
             var taxYear = year.TaxYear;
             var plan = step.Plan;
             var conversion = step.Conversion;
+            var wage = step.Wage;
             var ss = step.SocialSecurity;
             var annuity = step.Annuity;
             var rmd = step.Rmd;
@@ -262,9 +270,9 @@ namespace MonteCarloSimulation.Core
             if (purchase.TaxFromRoth != 0) rothWithdrawal += purchase.TaxFromRoth;
             var purchases = Purchases.For(year, shares);
 
-            // Blended effective tax rate across all buckets (Roth always contributes 0)
-            double totalGross = taxDeferredWithdrawal + brokerageWithdrawal + rothWithdrawal + ss.Gross + annuity.Gross;
-            double taxRate = totalGross > 0 ? (ordinaryTax + capitalGainsTax) / totalGross : 0;
+            // Blended effective tax rate across all buckets and income (Roth always contributes 0), payroll tax included
+            double totalGross = taxDeferredWithdrawal + brokerageWithdrawal + rothWithdrawal + ss.Gross + annuity.Gross + wage.Gross;
+            double taxRate = totalGross > 0 ? (ordinaryTax + capitalGainsTax + wage.PayrollTax) / totalGross : 0;
 
             var (bracketRate, amountUntilNextBracket, nextBracketRate) = taxYear.BracketRoom(ordinaryIncome);
             var (gainsBracketRate, amountUntilNextGainsBracket, nextGainsBracketRate) =
@@ -329,7 +337,11 @@ namespace MonteCarloSimulation.Core
                 RequiredMinimumDistribution = rmd.Gross,
                 RmdDivisor = year.RmdDivisor,
                 RmdSurplusToBrokerage = rmd.Surplus,
-                IncomeSurplusToBrokerage = ss.Surplus + annuity.Surplus
+                WageIncome = wage.Gross,
+                WageMonths = year.WageMonths,
+                WageTax = wage.Tax,
+                PayrollTax = wage.PayrollTax,
+                IncomeSurplusToBrokerage = ss.Surplus + annuity.Surplus + wage.Surplus
             };
         }
 

@@ -49,9 +49,9 @@ namespace MonteCarloSimulation.Core.Tests
                 foreach (var y in run.Years)
                 {
                     if (run.FailureYear == y.Year) continue; // a shortfall year couldn't cover its need
-                    double withdrawals = y.SocialSecurityIncome + y.AnnuityIncome + y.TaxableWithdrawal + y.BrokerageWithdrawal
+                    double withdrawals = y.WageIncome + y.SocialSecurityIncome + y.AnnuityIncome + y.TaxableWithdrawal + y.BrokerageWithdrawal
                         + y.RothWithdrawal + y.RothConversionTaxWithheld;
-                    double taxes = y.OrdinaryTaxAmount + y.CapitalGainsTaxAmount;
+                    double taxes = y.OrdinaryTaxAmount + y.CapitalGainsTaxAmount + y.PayrollTax;
                     double used = y.Withdrawal + y.IrmaaSurcharge + y.IncomeSurplusToBrokerage + y.RmdSurplusToBrokerage;
                     Assert.Equal(used, withdrawals - taxes, 4);
                     years++;
@@ -107,15 +107,68 @@ namespace MonteCarloSimulation.Core.Tests
                 foreach (var y in run.Years)
                 {
                     if (run.FailureYear == y.Year) continue;
-                    double withdrawals = y.SocialSecurityIncome + y.AnnuityIncome + y.TaxableWithdrawal + y.BrokerageWithdrawal
+                    double withdrawals = y.WageIncome + y.SocialSecurityIncome + y.AnnuityIncome + y.TaxableWithdrawal + y.BrokerageWithdrawal
                         + y.RothWithdrawal + y.RothConversionTaxWithheld;
-                    double taxes = y.OrdinaryTaxAmount + y.CapitalGainsTaxAmount;
+                    double taxes = y.OrdinaryTaxAmount + y.CapitalGainsTaxAmount + y.PayrollTax;
                     double used = y.Withdrawal + y.IrmaaSurcharge + y.IncomeSurplusToBrokerage + y.RmdSurplusToBrokerage;
                     Assert.Equal(used, withdrawals - taxes, tolerance: 1e-6);
                     if (y.AnnuityPurchasedEach[0] > 0) purchaseYears++;
                 }
             }
             Assert.True(purchaseYears > 0);
+        }
+
+        public static TheoryData<WithdrawalStrategy, double, bool> Jobs()
+        {
+            var data = new TheoryData<WithdrawalStrategy, double, bool>();
+            foreach (var order in new[] { WithdrawalStrategy.TaxOptimized, WithdrawalStrategy.ProRata })
+                foreach (var pay in new[] { 15_000.0, 3_000.0 })
+                    foreach (var married in new[] { false, true })
+                        data.Add(order, pay, married);
+            return data;
+        }
+
+        [Theory]
+        [MemberData(nameof(Jobs))]
+        public void EveryYear_WithAJob_WagesLessAllTaxes_AreStillTheMoneyTheYearUsed(WithdrawalStrategy order, double monthlyPay, bool married)
+        {
+            // A job paid more (or less) than the spending, ending mid-plan in a partial year, overlapping Social Security
+            // and an annuity, with conversions to the top of 22%
+            var parameters = new SimulationParameters
+            {
+                Years = 30, Iterations = 1, Withdrawal = 75_000,
+                Birthdate = new DateOnly(1966, 3, 1), RetirementDate = new DateOnly(2027, 1, 1),
+                InitialTaxableBalance = 900_000, InitialRothBasis = 20_000, InitialRothUnrealizedGain = 10_000,
+                InitialBrokerageBasis = 100_000, InitialBrokerageUnrealizedGain = 300_000,
+                Mean = 0.07, StdDev = 0.12, MoneyArrivals = [new MoneyArrival(100_000, 5)],
+                SocialSecurityStartDate = new DateOnly(2030, 3, 1), SocialSecurityMonthlyAmount = 2_750,
+                AnnualStandardDeduction = married ? 32_000 : 16_000, EnableRothConversions = true,
+                FilingStatus = married ? FilingStatus.MarriedJoint : FilingStatus.Single,
+                WithdrawalStrategy = order,
+                Annuities = [new Annuity { MonthlyPayment = 1_500, FirstPayment = new DateOnly(2029, 6, 10), Basis = 250_000 }],
+                Employment = new Employment(monthlyPay, new DateOnly(2020, 4, 15), new DateOnly(2032, 8, 31)),
+                ScenarioDescription = "cash flow with a job"
+            };
+            var timeline = RetirementTimeline.Build(parameters);
+            var strategy = WithdrawalStrategies.For(order);
+            var ceiling = ConversionTargets.CeilingFor(RothConversionTarget.Bracket22);
+            int workingYears = 0;
+
+            for (int seed = 0; seed < 20; seed++)
+            {
+                var run = RunSimulator.Simulate(parameters, timeline, strategy, new Random(seed), ceiling, out _);
+                foreach (var y in run.Years)
+                {
+                    if (run.FailureYear == y.Year) continue;
+                    double withdrawals = y.WageIncome + y.SocialSecurityIncome + y.AnnuityIncome + y.TaxableWithdrawal + y.BrokerageWithdrawal
+                        + y.RothWithdrawal + y.RothConversionTaxWithheld;
+                    double taxes = y.OrdinaryTaxAmount + y.CapitalGainsTaxAmount + y.PayrollTax;
+                    double used = y.Withdrawal + y.IrmaaSurcharge + y.IncomeSurplusToBrokerage + y.RmdSurplusToBrokerage;
+                    Assert.Equal(used, withdrawals - taxes, 4);
+                    if (y.WageIncome > 0) workingYears++;
+                }
+            }
+            Assert.True(workingYears >= 20 * 6);
         }
     }
 }

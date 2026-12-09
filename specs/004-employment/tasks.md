@@ -80,10 +80,10 @@ description: "Task list for #118: an Employment tab, a W-2 job's pay as income"
 
 ### Tests for User Story 1 ⚠️ write first, see them fail
 
-- [ ] T010 [P] [US1] In `MonteCarloSimulation.Core.Tests/CashFlowTests.cs`, add households with a job: one paid more than its spending, one paid less, one ending mid-plan, single and married. Every non-failure year must satisfy: income (wages included) − (ordinary tax + capital gains tax + payroll tax) = spending + IRMAA + `IncomeSurplusToBrokerage` + `RmdSurplusToBrokerage`.
-- [ ] T011 [P] [US1] In `MonteCarloSimulation.Core.Tests/ComponentTests.cs`, extend `EveryYear_OrdinaryTaxSources_SumToOrdinaryTax` with `WageTax`, and add a household with a job.
-- [ ] T012 [P] [US1] In `MonteCarloSimulation.Core.Tests/LeanRunTests.cs`, add a `WithJob` household (a job that overlaps Social Security and an annuity), so lean and full runs agree for every order, target and funding rule.
-- [ ] T013 [P] [US1] Add a deterministic engine test (`StdDev = 0`) in `MonteCarloSimulation.Core.Tests/EmploymentTests.cs`:
+- [X] T010 [P] [US1] In `MonteCarloSimulation.Core.Tests/CashFlowTests.cs`, add households with a job: one paid more than its spending, one paid less, one ending mid-plan, single and married. Every non-failure year must satisfy: income (wages included) − (ordinary tax + capital gains tax + payroll tax) = spending + IRMAA + `IncomeSurplusToBrokerage` + `RmdSurplusToBrokerage`.
+- [X] T011 [P] [US1] In `MonteCarloSimulation.Core.Tests/ComponentTests.cs`, extend `EveryYear_OrdinaryTaxSources_SumToOrdinaryTax` with `WageTax`, and add a household with a job.
+- [X] T012 [P] [US1] In `MonteCarloSimulation.Core.Tests/LeanRunTests.cs`, add a `WithJob` household (a job that overlaps Social Security and an annuity), so lean and full runs agree for every order, target and funding rule.
+- [X] T013 [P] [US1] Add a deterministic engine test (`StdDev = 0`) in `MonteCarloSimulation.Core.Tests/EmploymentTests.cs`:
   - a working year with pay above spending draws nothing from the accounts and deposits the exact surplus into Brokerage, with its basis rising by the same amount;
   - Roth conversions in a working year are smaller than without the job;
   - `Magi` includes the wages;
@@ -105,17 +105,17 @@ description: "Task list for #118: an Employment tab, a W-2 job's pay as income"
 
 ### Implementation for User Story 1
 
-- [ ] T017 [US1] Add `WageYear` (`Compute`, `None`) in `MonteCarloSimulation.Core/WageYear.cs`, per data-model.md.
-- [ ] T018 [US1] Add `baseIncome` (default 0) to `SocialSecurityYear.Compute` in `MonteCarloSimulation.Core/SocialSecurityYear.cs`. The tax is `IncrementalOrdinaryTax(baseIncome, taxable)` when the base is above 0, and otherwise `OrdinaryTax(taxable)` as today.
-- [ ] T019 [US1] In `MonteCarloSimulation.Core/RunSimulator.cs`:
+- [X] T017 [US1] Add `WageYear` (`Compute`, `None`) in `MonteCarloSimulation.Core/WageYear.cs`, per data-model.md.
+- [X] T018 [US1] Add `baseIncome` (default 0) to `SocialSecurityYear.Compute` in `MonteCarloSimulation.Core/SocialSecurityYear.cs`. The tax is `IncrementalOrdinaryTax(baseIncome, taxable)` when the base is above 0, and otherwise `OrdinaryTax(taxable)` as today.
+- [X] T019 [US1] In `MonteCarloSimulation.Core/RunSimulator.cs`:
   - the wage step comes first in `SimulateYear` (`WageYear.Compute` when `year.WageIncome > 0`, else `None`);
   - Social Security gets `wage.Need` and `wage.Gross`;
   - the annuity's base, the RMD's base and `baseOrdinaryIncome` add `wage.Gross`;
   - `DepositBrokerageCash(wage.Surplus)`;
   - `YearStep.Wage`;
   - `Report` sets `WageIncome`, `WageMonths`, `WageTax` and `PayrollTax`, adds `wage.Surplus` to `IncomeSurplusToBrokerage`, and adds wages to the blended rate's gross.
-- [ ] T020 [US1] Add the four fields to `MonteCarloSimulation.Core/RunYearDetail.cs`, updating the who-paid comment. Add `PayrollTax` to `LifetimeTaxesPaid` in `MonteCarloSimulation.Core/RunSummary.cs`.
-- [ ] T021 [US1] Compare the T001 baselines: every engine output without a job is identical. Run the Core tests.
+- [X] T020 [US1] Add the four fields to `MonteCarloSimulation.Core/RunYearDetail.cs`, updating the who-paid comment. Add `PayrollTax` to `LifetimeTaxesPaid` in `MonteCarloSimulation.Core/RunSummary.cs`.
+- [X] T021 [US1] Compare the T001 baselines: every engine output without a job is identical. Run the Core tests.
 - [ ] T022 [P] [US1] Add `MonteCarloSimulation.Web/EmploymentRequest.cs`:
   - the properties, `Validate(planStart, years, planValid, errors)` per the contract, and `ToEmployment()` (null for 0 pay);
   - wire it into `RunRequest` (the property, `Validate`, `ToParameters`, the echo) and `OptimalRequest` (the property, `Validate`, `ToInputs`' template);

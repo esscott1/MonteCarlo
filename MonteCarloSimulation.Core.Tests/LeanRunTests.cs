@@ -102,6 +102,15 @@ namespace MonteCarloSimulation.Core.Tests
             return parameters;
         }
 
+        // A job for the first six years, its last partial, overlapping an early Social Security start and an annuity
+        private static SimulationParameters WithJob(SimulationParameters parameters)
+        {
+            WithAnnuity(parameters);
+            parameters.SocialSecurityStartDate = parameters.Birthdate.AddYears(62);
+            parameters.Employment = new Employment(11_000, parameters.RetirementDate.AddYears(-3), parameters.RetirementDate.AddYears(6).AddMonths(4));
+            return parameters;
+        }
+
         public static TheoryData<WithdrawalStrategy, RothConversionTarget, ConversionTaxFunding> Combinations()
         {
             var data = new TheoryData<WithdrawalStrategy, RothConversionTarget, ConversionTaxFunding>();
@@ -133,7 +142,9 @@ namespace MonteCarloSimulation.Core.Tests
                 WithTwoAnnuities(Parameters(new DateOnly(1961, 5, 2), new DateOnly(2027, 7, 1), 140_000)),
                 // Annuities bought during the plan, from each balance and from money arriving
                 WithPlannedPurchases(Parameters(new DateOnly(1975, 9, 30), new DateOnly(2027, 1, 1), 95_000)),
-                WithArrivalPurchase(Parameters(new DateOnly(1961, 5, 2), new DateOnly(2027, 7, 1), 130_000))
+                WithArrivalPurchase(Parameters(new DateOnly(1961, 5, 2), new DateOnly(2027, 7, 1), 130_000)),
+                // A job paying into the early years, overlapping Social Security and an annuity
+                WithJob(Parameters(new DateOnly(1966, 9, 30), new DateOnly(2027, 1, 1), 150_000))
             };
             var strategy = WithdrawalStrategies.For(order);
             var ceiling = ConversionTargets.CeilingFor(target);

@@ -92,5 +92,79 @@ namespace MonteCarloSimulation.Core.Tests
                 Assert.Equal(PayrollTax.For(year.WageIncome, year.InflationFactor, FilingStatus.MarriedJoint), year.PayrollTax, 9);
             }
         }
+
+        // --- The engine's wage step ---
+
+        private static IReadOnlyList<RunYearDetail> Run(SimulationParameters parameters) =>
+            RunSimulator.Simulate(parameters, RetirementTimeline.Build(parameters), WithdrawalStrategies.For(parameters.WithdrawalStrategy),
+                new Random(0)).Years;
+
+        [Fact]
+        public void AWorkingYearPaidMoreThanItSpends_DrawsNothing_AndSavesTheExactSurplusAsBasis()
+        {
+            var parameters = Household(new Employment(15_000, new DateOnly(2027, 1, 1), new DateOnly(2030, 12, 31)));
+            parameters.WithdrawalStrategy = WithdrawalStrategy.ProRata;
+            var first = Run(parameters)[0];
+            // 2027 is 2.5% above today's dollars
+            double wages = 15_000 * 1.025 * 12;
+
+            Assert.Equal(wages, first.WageIncome, 6);
+            Assert.Equal(12, first.WageMonths);
+            var taxYear = RetirementTimeline.Build(parameters)[0].TaxYear;
+            Assert.Equal(taxYear.OrdinaryTax(wages), first.WageTax, 6);
+            Assert.Equal(PayrollTax.For(wages, 1.025, FilingStatus.Single), first.PayrollTax, 6);
+            Assert.Equal(0, first.TaxableWithdrawal);
+            Assert.Equal(0, first.BrokerageWithdrawal);
+            Assert.Equal(0, first.RothWithdrawal);
+            double surplus = wages - first.WageTax - first.PayrollTax - first.Withdrawal;
+            Assert.Equal(surplus, first.IncomeSurplusToBrokerage, 6);
+            // Brokerage grew 5% and took the surplus at basis
+            Assert.Equal(400_000 * 1.05 + surplus, first.BrokerageBalance, 6);
+            // MAGI counts the wages
+            Assert.Equal(wages, first.Magi, 6);
+        }
+
+        [Fact]
+        public void WorkingYears_ConvertLess_ThanTheSameYearsWithoutTheJob()
+        {
+            var withJob = Household(new Employment(6_000, new DateOnly(2027, 1, 1), new DateOnly(2030, 12, 31)));
+            var without = Household(null);
+            foreach (var p in new[] { withJob, without })
+            {
+                p.EnableRothConversions = true;
+                p.RothConversionTarget = RothConversionTarget.Bracket12;
+                p.WithdrawalStrategy = WithdrawalStrategy.TaxOptimized;
+            }
+
+            var a = Run(withJob);
+            var b = Run(without);
+            for (int i = 0; i < 4; i++)
+                Assert.True(a[i].RothConversionAmount < b[i].RothConversionAmount,
+                    $"{a[i].CalendarYear}: {a[i].RothConversionAmount} with the job, {b[i].RothConversionAmount} without");
+        }
+
+        [Fact]
+        public void LifetimeTaxes_IncludePayrollTax()
+        {
+            var parameters = Household(new Employment(8_000, new DateOnly(2027, 1, 1), new DateOnly(2029, 6, 30)));
+            var run = RunSimulator.Simulate(parameters, RetirementTimeline.Build(parameters), WithdrawalStrategies.For(WithdrawalStrategy.ProRata), new Random(0));
+
+            Assert.True(run.Years.Sum(y => y.PayrollTax) > 0);
+            Assert.Equal(run.Years.Sum(y => y.OrdinaryTaxAmount) + run.Years.Sum(y => y.CapitalGainsTaxAmount) + run.Years.Sum(y => y.PayrollTax),
+                run.LifetimeTaxesPaid, 6);
+        }
+
+        [Fact]
+        public void SocialSecurityWhileWorking_IsTaxedOnTopOfTheWages()
+        {
+            var parameters = Household(new Employment(10_000, new DateOnly(2027, 1, 1), new DateOnly(2040, 12, 31)));
+            parameters.WithdrawalStrategy = WithdrawalStrategy.ProRata;
+            var year = Run(parameters).Single(y => y.CalendarYear == 2038);
+            var taxYear = RetirementTimeline.Build(parameters).Single(y => y.CalendarYear == 2038).TaxYear;
+
+            double ssTaxable = TaxAssumptions.SsTaxableFraction * year.SocialSecurityIncome;
+            Assert.Equal(taxYear.OrdinaryTax(year.WageIncome), year.WageTax, 6);
+            Assert.Equal(taxYear.IncrementalOrdinaryTax(year.WageIncome, ssTaxable), year.SocialSecurityTax, 6);
+        }
     }
 }
