@@ -650,6 +650,91 @@ namespace MonteCarloSimulation.Optimizer.Tests
             Assert.Equal(choice.Best.Survivors > choice.Current.Survivors, choice.Improves);
         }
 
+        // --- While a job pays: only the claiming ages after it ends, or at 67 or later ---
+
+        private static SimulationParameters Working(DateOnly lastDay, double monthlyGross = 10_000)
+        {
+            var template = Mixed();
+            template.Employment = new Employment(monthlyGross, template.RetirementDate, lastDay);
+            return template;
+        }
+
+        [Theory]
+        [InlineData(64, 0, 64)]   // the job ends on the 64th birthday: 64 is weighed
+        [InlineData(63, 1, 64)]   // a day after the 63rd birthday: 63 isn't
+        [InlineData(63, -1, 63)]  // a day before it: 63 is
+        [InlineData(69, 0, 67)]   // working past 67: 67 and later anyway
+        [InlineData(75, 0, 67)]   // past 70: the same
+        public void AgesWeighed_WhileWorking_AreTheBirthdaysOnOrAfterTheJobsEnd_Or67AndLater(int endAge, int days, int firstAge)
+        {
+            var template = Working(new DateOnly(1966, 1, 1).AddYears(endAge).AddDays(days));
+
+            Assert.Equal(Enumerable.Range(firstAge, 71 - firstAge), SpendingOptimizer.AgesWeighed(template));
+            Assert.Equal(Enumerable.Range(62, firstAge - 62), SpendingOptimizer.NotWeighed(template, Defaults).Select(a => a.Age));
+        }
+
+        [Fact]
+        public void AgesWeighed_WithoutAJob_AreEveryBirthdayFrom62To70()
+        {
+            Assert.Equal(SpendingOptimizer.ClaimingAges, SpendingOptimizer.AgesWeighed(Mixed()));
+            Assert.Empty(SpendingOptimizer.NotWeighed(Mixed(), Defaults));
+        }
+
+        [Fact]
+        public void WithAJob_TheOptimizerWeighsOnlyTheAgesAfterIt_AndCanSpendMore()
+        {
+            var template = Working(new DateOnly(2030, 1, 1)); // the 64th birthday
+            var inputs = new OptimizationInputs { Template = template, SocialSecurity = Defaults, Paths = 40 };
+            int completed = 0;
+            var gate = new object();
+            var listener = new OptimizationListener { StepDone = (done, _) => { lock (gate) completed = Math.Max(completed, done); } };
+
+            var optimum = SpendingOptimizer.Optimize(inputs, listener, CancellationToken.None).Optimum;
+            var without = SpendingOptimizer.Optimize(new OptimizationInputs { Template = Mixed(), SocialSecurity = Defaults, Paths = 40 }).Optimum;
+
+            Assert.Equal(Enumerable.Range(64, 7), optimum.ClaimingAges.Select(c => c.Age));
+            Assert.InRange(optimum.Recommended.Age, 64, 70);
+            Assert.Equal(new[] { 62, 63 }, optimum.NotWeighed.Select(a => a.Age));
+            Assert.All(optimum.NotWeighed, a => Assert.Equal(template.Birthdate.AddYears(a.Age), a.StartDate));
+            Assert.All(optimum.NotWeighed, a => Assert.Equal(Defaults.MonthlyBenefitAtAge(a.Age), a.MonthlyBenefit));
+            Assert.Equal(7, SpendingOptimizer.TotalSteps(inputs));
+            Assert.Equal(SpendingOptimizer.TotalSteps(inputs), completed);
+            // Four years of pay ($120,000 a year gross) leave more to spend over the plan
+            Assert.True(optimum.Recommended.SpendAtMidpoint > without.Recommended.SpendAtMidpoint,
+                $"{optimum.Recommended.SpendAtMidpoint} with the job, {without.Recommended.SpendAtMidpoint} without");
+            Assert.Empty(without.NotWeighed);
+        }
+
+        [Fact]
+        public void BestClaim_WhileWorking_NeverPicksAnAgeBeforeTheJobEnds()
+        {
+            var template = Working(new DateOnly(2031, 1, 1)); // the 65th birthday
+            template.SocialSecurityStartDate = template.Birthdate.AddYears(67);
+            template.SocialSecurityMonthlyAmount = Defaults.MonthlyBenefitAtAge(67);
+            double spend = SpendingOptimizer.Optimize(new OptimizationInputs { Template = template, SocialSecurity = Defaults, Paths = 40 }).Optimum.Recommended.SpendAtMidpoint;
+
+            var choice = SocialSecurityOptimizer.BestClaim(template, Defaults, spend, paths: 40);
+
+            Assert.Equal(Enumerable.Range(65, 6), choice.ByAge.Select(c => c.Age));
+            Assert.InRange(choice.Best.Age, 65, 70);
+        }
+
+        [Fact]
+        public void AnAfterTaxPurchase_InAWorkingYear_EstimatesTheSalesTaxOnTopOfTheWages()
+        {
+            var resting = Mixed();
+            var working = Working(new DateOnly(2030, 1, 1), monthlyGross: 15_000);
+
+            var withoutJob = AnnuityPurchase.Source(resting, 300_000, AnnuityFunding.AfterTax);
+            var withJob = AnnuityPurchase.Source(working, 300_000, AnnuityFunding.AfterTax);
+
+            // Without wages the sale's gains mostly fit the 0% band; on top of $180,000 of wages they're taxed at 15%
+            Assert.True(withJob.BrokerageSaleTax > withoutJob.BrokerageSaleTax,
+                $"{withJob.BrokerageSaleTax} with the job, {withoutJob.BrokerageSaleTax} without");
+            var options = new AnnuityPurchaseOptions(612, "2026-10-01", ConsiderAfterTax: true);
+            Assert.True(AnnuityPurchase.AfterTaxAmounts(working, options).Count <= AnnuityPurchase.AfterTaxAmounts(resting, options).Count);
+        }
+
         // --- Reporting progress and cancelling ---
 
         [Fact]

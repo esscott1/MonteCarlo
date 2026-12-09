@@ -105,6 +105,7 @@
   "optimal.table.spend80": "Al 80%",
   "optimal.table.order": "Orden",
   "optimal.table.convertsTo": "Convierte hasta",
+  "optimal.table.notWeighed": "No evaluada: antes de los 67 mientras aún trabaja",
   "optimal.bandNote": "Este escenario tiene tan poca volatilidad que casi todos los mercados simulados se comportan igual &mdash; la supervivencia pasa de casi todos a casi ninguno en unos pocos cientos de dólares, así que no se puede ajustar a la franja del 80&ndash;85%.",
   "optimal.spendAbout": "Gaste unos <strong>{amount}/mes</strong> (entre {at85} con 85% de supervivencia y {at80} con 80%).",
   "optimal.startSs": "Empiece a cobrar el Seguro Social a los <strong>{age}</strong> años ({date}), unos {benefit}/mes en dólares de hoy &mdash; <strong>{total}</strong> cobrados en total durante su jubilación.",

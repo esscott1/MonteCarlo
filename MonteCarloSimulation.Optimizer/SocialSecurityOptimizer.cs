@@ -3,7 +3,8 @@ using MonteCarloSimulation.Core;
 namespace MonteCarloSimulation.Optimizer
 {
     // The Scenario runner's Optimize Social Security: with everything else held - the spend, the balances, any owned
-    // annuity - which Social Security start lets the most simulated markets survive? Each birthday from 62 to 70 is
+    // annuity - which Social Security start lets the most simulated markets survive? Each birthday from 62 to 70 (while
+    // working, only those SpendingOptimizer.AgesWeighed allows) is
     // tried, at the curve's benefit for that age, as the Optimal page tries them, on the same seeded paths (path i =
     // new Random(i)), each path run once at the fixed spend. At each age the order and conversion line are the best of
     // the engine's own candidates (AutomaticStrategy.Candidates) by the same rule: the most survivors, then the most
@@ -17,7 +18,8 @@ namespace MonteCarloSimulation.Optimizer
         {
             var market = PathSimulator.SeededPaths(template, paths);
             var candidates = AutomaticStrategy.Candidates(template);
-            var ages = SpendingOptimizer.ClaimingAges;
+            // While a job pays, only the ages the Optimizer weighs (SpendingOptimizer.AgesWeighed)
+            var ages = SpendingOptimizer.AgesWeighed(template);
             var byAge = new ClaimSurvival[ages.Count];
 
             // Capped at one worker per core, as the Optimizer's own search is, so the web server keeps threads to answer with

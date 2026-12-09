@@ -37,6 +37,7 @@
   "optimal.table.spend80": "@ 80%",
   "optimal.table.order": "Order",
   "optimal.table.convertsTo": "Converts to",
+  "optimal.table.notWeighed": "Not weighed: before 67 while still working",
   "optimal.bandNote": "This scenario has so little volatility that nearly every simulated market behaves the same way &mdash; survival jumps from almost all to almost none within a few hundred dollars, so it can't be tuned into the 80&ndash;85% band.",
   "optimal.spendAbout": "Spend about <strong>{amount}/month</strong> (between {at85} at 85% survival and {at80} at 80%).",
   "optimal.startSs": "Start Social Security at <strong>{age}</strong> ({date}), about {benefit}/month in today's dollars &mdash; <strong>{total}</strong> collected in total over your retirement.",

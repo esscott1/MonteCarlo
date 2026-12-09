@@ -72,6 +72,9 @@ function readRequest() {
         initialBrokerageUnrealizedGain: cents(parseNumber(data.get('initialBrokerageUnrealizedGain')) + taken('initialBrokerageUnrealizedGain')),
         // Each row holds what's left after the last result's purchases with it, so what they took is added back too
         moneyArrivals: Inputs.readMoneyArrivals(optimalForm).map((a, i) => ({ ...a, amount: cents(a.amount + arrivalTaken(i)) })),
+        // The job (null with no pay): its after-tax pay covers spending while it lasts, and the Optimizer weighs only the
+        // Social Security starts after it ends, or at 67 or later
+        employment: Inputs.readEmployment(optimalForm),
         socialSecurityAt62: parseNumber(data.get('socialSecurityAt62')),
         socialSecurityAt67: parseNumber(data.get('socialSecurityAt67')),
         socialSecurityAt70: parseNumber(data.get('socialSecurityAt70')),
@@ -257,7 +260,19 @@ function renderErrors(errors) {
 }
 
 function renderClaimingTable(optimum) {
-    const rows = optimum.claimingAges.map((c) => {
+    // The ages not weighed while working (before 67 and before the job ends) keep their row, saying so
+    const skipped = (optimum.notWeighed ?? []).map((c) => ({ ...c, notWeighed: true }));
+    const ages = [...optimum.claimingAges, ...skipped].sort((a, b) => a.age - b.age);
+    const rows = ages.map((c) => {
+        if (c.notWeighed) {
+            return `
+            <tr class="not-weighed-row">
+                <td>${c.age}</td>
+                <td>${formatMonthYear(c.startDate)}</td>
+                <td>${formatCurrency(c.monthlyBenefit)}</td>
+                <td colspan="6"><em>${t('optimal.table.notWeighed')}</em></td>
+            </tr>`;
+        }
         const isRecommended = c.age === optimum.recommended.age;
         return `
             <tr${isRecommended ? ' class="recommended-row"' : ''}>
@@ -484,6 +499,8 @@ function simulatorHandoff(optimum) {
         initialBrokerageBasis: left('initialBrokerageBasis'),
         initialBrokerageUnrealizedGain: left('initialBrokerageUnrealizedGain'),
         moneyArrivals: q.moneyArrivals,
+        // The job, when there's one (missing means none)
+        ...(q.employment ? { employment: q.employment } : {}),
         annualStandardDeduction: q.annualStandardDeduction,
         filingStatus: q.filingStatus,
         enableRothConversions: q.enableRothConversions,
@@ -557,6 +574,7 @@ Inputs.initBalanceTotals(optimalForm);
 Inputs.initAccountTotals(optimalForm);
 Inputs.initFilingStatus(optimalForm);
 Inputs.initMoneyArrivals(optimalForm);
+Inputs.initEmployment(optimalForm);
 Inputs.sizeInputs(optimalForm);
 Inputs.initCollapsibleInputs(optimalForm);
 Inputs.initFormFootnotes(optimalForm);

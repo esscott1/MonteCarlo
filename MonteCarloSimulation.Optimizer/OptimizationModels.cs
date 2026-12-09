@@ -106,12 +106,20 @@ namespace MonteCarloSimulation.Optimizer
     {
         public IReadOnlyList<AnnuityPurchaseDecision> ArrivalPurchases { get; init; } = ArrivalPurchases ?? [];
 
+        // The claiming ages not weighed because a job still pays then (SpendingOptimizer.AgesWeighed), in age order:
+        // ClaimingAges holds only those weighed. Empty without a job.
+        public IReadOnlyList<NotWeighedAge> NotWeighed { get; init; } = [];
+
         // Every annuity bought, in date order: the Retire On purchase (when one helped), then those with money arriving
         public IReadOnlyList<AnnuityPurchaseDecision> Purchases =>
             Purchase is { Amount: > 0 } bought ? [bought, .. ArrivalPurchases] : ArrivalPurchases;
     }
 
     public sealed record BenefitAtAge(int Age, double MonthlyBenefit);
+
+    // A claiming age the Optimizer didn't weigh, because its birthday comes before the job's last day worked and before
+    // 67: its start date and monthly benefit (today's dollars)
+    public sealed record NotWeighedAge(int Age, DateOnly StartDate, double MonthlyBenefit);
 
     // What SpendingOptimizer.Optimize reports while it runs. Called from worker threads, possibly at the same time,
     // so it must be thread-safe: StepDone gets the steps finished so far and the total. A step is one claiming age's

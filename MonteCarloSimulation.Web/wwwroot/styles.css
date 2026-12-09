@@ -1483,6 +1483,11 @@ details.observe-section {
     font-weight: 600;
 }
 
+/* A claiming age the Optimizer didn't weigh while a job still pays */
+.not-weighed-row td {
+    color: var(--muted);
+}
+
 /* Superscript footnote with a hover/focus/tap tooltip (main page year tables, the Annuity tab) */
 .footnote {
     position: relative;

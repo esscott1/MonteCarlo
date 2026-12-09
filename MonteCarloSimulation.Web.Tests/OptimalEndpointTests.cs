@@ -134,6 +134,46 @@ namespace MonteCarloSimulation.Web.Tests
         }
 
         [Fact]
+        public async Task ABadJob_IsA400OnTheEmploymentKeys()
+        {
+            var request = DefaultRequest();
+            request.Employment = new EmploymentRequest { MonthlyGross = 9_000, StartDate = new DateOnly(2027, 1, 1) };
+
+            using var response = await PostAsync(request);
+
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            Assert.True(body.RootElement.GetProperty("errors").TryGetProperty("employment.endDate", out _));
+        }
+
+        [Fact]
+        public async Task AJob_IsTheTemplatesJob_AndOnlyTheAgesAfterItAreWeighed()
+        {
+            var request = DefaultRequest();
+            request.Paths = 167;
+            request.ConsiderAnnuities = false;
+            // Born 1969-07-07: the job's last day is the 64th birthday
+            request.Employment = new EmploymentRequest { MonthlyGross = 12_000, StartDate = new DateOnly(2027, 1, 1), EndDate = new DateOnly(2033, 7, 7) };
+
+            using var response = await PostAsync(request);
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var events = (await response.Content.ReadAsStringAsync()).Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                .Select(line => JsonDocument.Parse(line).RootElement.Clone()).ToList();
+            var inputs = request.ToInputs(); // considerAnnuities: false - no purchase weighed
+            Assert.Equal(new Core.Employment(12_000, new DateOnly(2027, 1, 1), new DateOnly(2033, 7, 7)), inputs.Template.Employment);
+            Assert.Equal(7, SpendingOptimizer.TotalSteps(inputs));
+            Assert.Equal(7, events[0].GetProperty("totalSteps").GetInt32());
+            var expected = SpendingOptimizer.Optimize(inputs);
+            var streamed = events[^2].GetProperty("optimum");
+            Assert.Equal(JsonSerializer.Serialize(expected.Optimum, AppJsonOptions), streamed.GetRawText());
+            Assert.Equal(new[] { 62, 63 }, streamed.GetProperty("notWeighed").EnumerateArray().Select(a => a.GetProperty("age").GetInt32()));
+            Assert.Equal(Enumerable.Range(64, 7), streamed.GetProperty("claimingAges").EnumerateArray().Select(a => a.GetProperty("age").GetInt32()));
+            // The benefit curve still shows every age
+            Assert.Equal(9, events[0].GetProperty("benefitByAge").GetArrayLength());
+        }
+
+        [Fact]
         public void MoneyArrivals_AreTheOptimizersArrivals()
         {
             var request = DefaultRequest();

@@ -792,6 +792,22 @@ namespace MonteCarloSimulation.Web.Tests
         }
 
         [Fact]
+        public async Task AFreeVisitorsOptimizer_WithAJob_StillStreamsATeaser_WeighingFewerAges()
+        {
+            using var app = App();
+            var request = FreeOptimalRequest();
+            request.Employment = new EmploymentRequest { MonthlyGross = 9_000, StartDate = new DateOnly(2027, 1, 1), EndDate = new DateOnly(2033, 7, 7) };
+
+            var events = await EventsAsync(await PostAsync(app, "/api/optimal", request));
+
+            var types = events.Select(e => e.GetProperty("type").GetString()).ToList();
+            Assert.Equal(new[] { "teaser", "done" }, types.TakeLast(2));
+            Assert.DoesNotContain("result", types);
+            var withoutJob = await EventsAsync(await PostAsync(app, "/api/optimal", FreeOptimalRequest()));
+            Assert.True(events[0].GetProperty("totalSteps").GetInt32() < withoutJob[0].GetProperty("totalSteps").GetInt32());
+        }
+
+        [Fact]
         public async Task AFreeVisitorsOptimizer_Streams_ATeaser_From167Markets_AndSocialSecurityAt67AloneWithSsaRules()
         {
             using var app = App();

@@ -164,7 +164,7 @@ description: "Task list for #118: an Employment tab, a W-2 job's pay as income"
 
 ### Tests for User Story 2 ⚠️ write first, see them fail
 
-- [ ] T031 [P] [US2] In `MonteCarloSimulation.Optimizer.Tests/OptimizerTests.cs`:
+- [X] T031 [P] [US2] In `MonteCarloSimulation.Optimizer.Tests/OptimizerTests.cs`:
   - `AgesWeighed`:
     - no job: all of 62–70;
     - a job ending on the 64th birthday: 64–70;
@@ -176,7 +176,7 @@ description: "Task list for #118: an Employment tab, a W-2 job's pay as income"
     - the 82.5% spend is higher than the same plan without the job;
     - without a job, `NotWeighed` is empty and the result equals the T001 baseline.
   - `SocialSecurityOptimizer.BestClaim` with a job never picks a skipped age.
-- [ ] T032 [P] [US2] In `MonteCarloSimulation.Web.Tests/OptimalEndpointTests.cs` and `RunOptimizeEndpointTests.cs`:
+- [X] T032 [P] [US2] In `MonteCarloSimulation.Web.Tests/OptimalEndpointTests.cs` and `RunOptimizeEndpointTests.cs`:
   - the employment object is validated on `/api/optimal`;
   - the streamed `result` has `notWeighed` and `start.totalSteps` matches;
   - `/api/run/optimize` and `/api/run/optimize-social-security` use the runner's job;
@@ -184,20 +184,20 @@ description: "Task list for #118: an Employment tab, a W-2 job's pay as income"
 
 ### Implementation for User Story 2
 
-- [ ] T033 [US2] In `MonteCarloSimulation.Optimizer/SpendingOptimizer.cs`:
+- [X] T033 [US2] In `MonteCarloSimulation.Optimizer/SpendingOptimizer.cs`:
   - add `AgesWeighed(template)`;
   - use it in `Plan`, `TotalSteps`, `ArrivalSteps` and `ScreenPurchases` (the screening already reads `basePlan.Optimum.ClaimingAges`);
   - fill `NotWeighed` in `OptimumFor`.
   Add `NotWeighedAge` and `SpendOptimum.NotWeighed` (default empty) in `MonteCarloSimulation.Optimizer/OptimizationModels.cs`.
-- [ ] T034 [US2] Weigh `SpendingOptimizer.AgesWeighed(template)` in `MonteCarloSimulation.Optimizer/SocialSecurityOptimizer.cs`.
-- [ ] T035 [P] [US2] Make the first upper bound add `Σ year.WageIncome` in `MonteCarloSimulation.Optimizer/PathSimulator.cs` and `MonteCarloSimulation.StrategyLab/PathRunner.cs`.
-- [ ] T036 [P] [US2] Gross up the Brokerage sale on top of year 0's wages (research R8) in `MonteCarloSimulation.Optimizer/AnnuityPurchase.cs` `AfterTaxAmounts`. Add a test that a working year 0 nets less from Brokerage.
-- [ ] T037 [US2] In `MonteCarloSimulation.Web/wwwroot/optimal.js`:
+- [X] T034 [US2] Weigh `SpendingOptimizer.AgesWeighed(template)` in `MonteCarloSimulation.Optimizer/SocialSecurityOptimizer.cs`.
+- [X] T035 [P] [US2] Make the first upper bound add `Σ year.WageIncome` in `MonteCarloSimulation.Optimizer/PathSimulator.cs` and `MonteCarloSimulation.StrategyLab/PathRunner.cs`.
+- [X] T036 [P] [US2] Gross up the Brokerage sale on top of year 0's wages (research R8) in `MonteCarloSimulation.Optimizer/AnnuityPurchase.cs` `AfterTaxAmounts`. Add a test that a working year 0 nets less from Brokerage.
+- [X] T037 [US2] In `MonteCarloSimulation.Web/wwwroot/optimal.js`:
   - `readRequest` sends `employment`;
   - `renderClaimingTable` merges `notWeighed` rows by age, showing the age, start, benefit and total Social Security, then `optimal.table.notWeighed` across the spend, order and conversion columns;
   - `simulatorHandoff` adds `employment` when there's a job.
   Add the keys and the Spanish.
-- [ ] T038 [US2] Compare the Optimal default result with the T001 baseline: without a job it is identical, apart from the new empty `notWeighed`. Run the Optimizer and Web tests.
+- [X] T038 [US2] Compare the Optimal default result with the T001 baseline: without a job it is identical, apart from the new empty `notWeighed`. Run the Optimizer and Web tests.
 
 **Checkpoint**: US1 and US2 work. The Optimizer's recommendation reflects the job and never claims early while working.
 
