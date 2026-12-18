@@ -9,10 +9,13 @@ should read it before choosing an approach.
 ### I. The goal decides
 
 The app exists to find the most spending that survives 80-85% of simulated markets for the inputs
-given. Model choices about which account pays for spending or taxes (the withdrawal order, the Roth
+given. That range is the default, and the one every model choice is measured at; on the Optimizer a Plus
+visitor may aim for another survival range, and the same choices then serve the spend at its midpoint.
+Model choices about which account pays for spending or taxes (the withdrawal order, the Roth
 conversion line, where a conversion's tax comes from) are the app's to make in service of that goal,
 measured with the Strategy Lab, not offered to users as settings. A change that touches those choices
-reruns the lab and lets its numbers decide.
+reruns the lab and lets its numbers decide; moving the target a user aims for changes no choice's rule,
+so it needs no rerun.
 
 ### II. One engine
 
@@ -74,4 +77,4 @@ This constitution and `CLAUDE.md` must agree; when they differ, fix whichever is
 Amendments are made by pull request, with the version raised (MAJOR for a removed or redefined
 principle, MINOR for a new one, PATCH for wording) and the dates updated.
 
-**Version**: 1.1.0 | **Ratified**: 2026-10-30 | **Last Amended**: 2026-10-31
+**Version**: 1.2.0 | **Ratified**: 2026-10-30 | **Last Amended**: 2026-12-18
