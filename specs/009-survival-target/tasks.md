@@ -48,9 +48,9 @@
 
 **Independent Test**: the tests below pass; quickstart.md step 5 behaves as written.
 
-- [ ] T015 [P] [US2] Tests in MonteCarloSimulation.Web.Tests/OptimalEndpointTests.cs: `Validate()` with neither → no survival error; (49, 85) and (90.5, 95) and (null, 85) → `survivalMin`; (80, 100) and (80, null) → `survivalMax`; (85, 85) and (90, 80) → `survivalMin` only; one `POST /api/optimal` with 90.5 → 400 whose `errors` has `survivalMin`
-- [ ] T016 [US2] In MonteCarloSimulation.Web/OptimalRequest.cs add `ValidateSurvival(errors)` called from `Validate` after the paths check: neither → nothing; each field null, not whole or outside `SurvivalRange.Lowest`-`Highest` → `errors["survivalMin"/"survivalMax"] = $"Survival must be a whole percent from {SurvivalRange.Lowest} to {SurvivalRange.Highest}."`; both fine and min ≥ max → `errors["survivalMin"] = "The minimum survival must be below the maximum."` (literal assignments, so the i18n test's scan finds them)
-- [ ] T017 [US2] In en.json and es.json add `field.survivalMin` ("Minimum survival"), `field.survivalMax` ("Maximum survival"), `server.survivalWhole` ("Survival must be a whole percent from {low} to {high}.") and `server.survivalOrder` ("The minimum survival must be below the maximum."), each with its Spanish
+- [X] T015 [P] [US2] Tests in MonteCarloSimulation.Web.Tests/OptimalEndpointTests.cs: `Validate()` with neither → no survival error; (49, 85) and (90.5, 95) and (null, 85) → `survivalMin`; (80, 100) and (80, null) → `survivalMax`; (85, 85) and (90, 80) → `survivalMin` only; one `POST /api/optimal` with 90.5 → 400 whose `errors` has `survivalMin`
+- [X] T016 [US2] In MonteCarloSimulation.Web/OptimalRequest.cs add `ValidateSurvival(errors)` called from `Validate` after the paths check: neither → nothing; each field null, not whole or outside `SurvivalRange.Lowest`-`Highest` → `errors["survivalMin"/"survivalMax"] = $"Survival must be a whole percent from {SurvivalRange.Lowest} to {SurvivalRange.Highest}."`; both fine and min ≥ max → `errors["survivalMin"] = "The minimum survival must be below the maximum."` (literal assignments, so the i18n test's scan finds them)
+- [X] T017 [US2] In en.json and es.json add `field.survivalMin` ("Minimum survival"), `field.survivalMax` ("Maximum survival"), `server.survivalWhole` ("Survival must be a whole percent from {low} to {high}.") and `server.survivalOrder` ("The minimum survival must be below the maximum."), each with its Spanish
 
 **Checkpoint**: commit `#126 The survival range is checked on the page and the server`
 

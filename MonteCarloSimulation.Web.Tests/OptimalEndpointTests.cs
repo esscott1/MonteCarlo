@@ -371,6 +371,62 @@ namespace MonteCarloSimulation.Web.Tests
             return (await response.Content.ReadAsStringAsync()).Split('\n', StringSplitOptions.RemoveEmptyEntries);
         }
 
+        // Both ends or neither, each a whole percent from 50 to 99, the minimum below the maximum; each error on its own end
+        [Theory]
+        [InlineData(null, null, null)]
+        [InlineData(80d, 85d, null)]
+        [InlineData(90d, 95d, null)]
+        [InlineData(50d, 51d, null)]
+        [InlineData(49d, 85d, "survivalMin")]
+        [InlineData(90.5, 95d, "survivalMin")]
+        [InlineData(null, 85d, "survivalMin")]
+        [InlineData(80d, 100d, "survivalMax")]
+        [InlineData(80d, 95.5, "survivalMax")]
+        [InlineData(80d, null, "survivalMax")]
+        [InlineData(85d, 85d, "survivalMin")]
+        [InlineData(90d, 80d, "survivalMin")]
+        public void TheSurvivalRange_IsCheckedOnTheEndAtFault(double? min, double? max, string? key)
+        {
+            var request = DefaultRequest();
+            request.SurvivalMin = min;
+            request.SurvivalMax = max;
+
+            var survivalErrors = request.Validate().Keys.Where(k => k.StartsWith("survival")).ToList();
+
+            if (key is null) Assert.Empty(survivalErrors);
+            else Assert.Equal([key], survivalErrors);
+        }
+
+        [Fact]
+        public void BothEndsOutOfRange_AreBothErrors()
+        {
+            var request = DefaultRequest();
+            request.SurvivalMin = 30;
+            request.SurvivalMax = 100;
+
+            var errors = request.Validate();
+
+            Assert.Equal("Survival must be a whole percent from 50 to 99.", errors["survivalMin"]);
+            Assert.Equal("Survival must be a whole percent from 50 to 99.", errors["survivalMax"]);
+        }
+
+        // A fraction reaches validation (the fields are numbers, not integers), so its 400 names the field
+        [Fact]
+        public async Task AFractionalSurvival_IsA400OnItsField()
+        {
+            var request = DefaultRequest();
+            request.SurvivalMin = 90.5;
+            request.SurvivalMax = 95;
+
+            using var response = await PostAsync(request);
+
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var errors = body.RootElement.GetProperty("errors");
+            Assert.Equal("Survival must be a whole percent from 50 to 99.", errors.GetProperty("survivalMin")[0].GetString());
+            Assert.False(errors.TryGetProperty("survivalMax", out _));
+        }
+
         [Fact]
         public void TheOptimizerRunsTheRangeSent_And80To85WithoutOne()
         {

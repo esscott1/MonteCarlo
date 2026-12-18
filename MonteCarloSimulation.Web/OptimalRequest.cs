@@ -67,11 +67,25 @@ namespace MonteCarloSimulation.Web
             FilingStatusInput.Validate(this, errors);
             if (Paths is int paths && !SpendingOptimizer.PathChoices.Contains(paths))
                 errors["paths"] = $"Simulated markets must be one of {string.Join(", ", SpendingOptimizer.PathChoices)}.";
+            ValidateSurvival(errors);
             ValidateAssetMix(errors);
             if (!string.IsNullOrWhiteSpace(AnnuitySex) && !AnnuitantIsFemale
                 && !string.Equals(AnnuitySex.Trim(), "male", StringComparison.OrdinalIgnoreCase))
                 errors["annuitySex"] = "Gender must be male or female.";
             return errors;
+        }
+
+        // The survival range: neither end (80-85), or both, each a whole percent from 50 to 99, the minimum below the
+        // maximum. A missing end is an error on that end.
+        private void ValidateSurvival(Dictionary<string, string> errors)
+        {
+            if (SurvivalMin is null && SurvivalMax is null) return;
+            static bool IsPercent(double? value) =>
+                value is double v && v == Math.Floor(v) && v >= SurvivalRange.Lowest && v <= SurvivalRange.Highest;
+            bool minValid = IsPercent(SurvivalMin), maxValid = IsPercent(SurvivalMax);
+            if (!minValid) errors["survivalMin"] = $"Survival must be a whole percent from {SurvivalRange.Lowest} to {SurvivalRange.Highest}.";
+            if (!maxValid) errors["survivalMax"] = $"Survival must be a whole percent from {SurvivalRange.Lowest} to {SurvivalRange.Highest}.";
+            if (minValid && maxValid && SurvivalMin >= SurvivalMax) errors["survivalMin"] = "The minimum survival must be below the maximum.";
         }
 
         // The age on the Retire On date, when a suggested annuity would be bought (as the SPIA rate takes it)
