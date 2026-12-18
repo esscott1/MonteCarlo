@@ -16,6 +16,7 @@
             const call = observeCall(token, denied);
             initSections();
             initFeatures(call);
+            initGordon(call);
             initVisits(call);
             return;
         }
@@ -43,7 +44,12 @@ function observeCall(token, denied) {
             denied();
             return null;
         }
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        if (!response.ok) {
+            const error = new Error(`HTTP ${response.status}`);
+            // A validation problem's messages, to show beside the field
+            error.body = await response.json().catch(() => null);
+            throw error;
+        }
         return response.json();
     };
 }
@@ -63,8 +69,8 @@ function initSections() {
     });
 }
 
-// The Features section: the Plus and Pro switches for the whole site, then Enable Gordon (the Scenario runner's chat
-// panel, for every tier) (GET/PUT /api/features, with the same token). Each flip saves at once; if saving fails the
+// The Features section: the Plus and Pro switches for the whole site, then Enable Gordon (the chat panel on the Scenario
+// runner and the Optimizer, for Plus and Pro) (GET/PUT /api/features, with the same token). Each flip saves at once; if saving fails the
 // switch goes back.
 function initFeatures(call) {
     const list = document.getElementById('features-list');
@@ -83,8 +89,8 @@ function initFeatures(call) {
     };
 
     const GORDON = [
-        'On: the Scenario runner shows Gordon, the guided setup that asks a few questions and fills in the inputs.',
-        'Off: no Gordon on the Scenario runner.',
+        'On: Plus and Pro visitors see Gordon on the Scenario runner and the Optimizer (the AI conversation, or the guided setup while the AI is off: see the Gordon section).',
+        'Off: no Gordon anywhere.',
     ];
 
     const when = (iso) => new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -112,7 +118,7 @@ function initFeatures(call) {
                     <label class="feature-switch-label">
                         <input type="checkbox" role="switch" data-tier="gordon"${view.gordon.on ? ' checked' : ''}>
                         <span class="feature-switch-track" aria-hidden="true"></span>
-                        <span><strong>Enable Gordon</strong> &middot; every tier</span>
+                        <span><strong>Enable Gordon</strong> &middot; Plus and Pro</span>
                     </label>
                     <p class="feature-meta">${escapeHtml(view.gordon.on ? GORDON[0] : GORDON[1])}</p>
                     <p class="feature-meta">${changedLine(view.gordon.changedAt)}</p>
@@ -141,6 +147,131 @@ function initFeatures(call) {
     call('GET', '/api/features')
         .then((view) => { if (view) render(view); })
         .catch((err) => { status.textContent = `Couldn't load the switches (${err.message}).`; });
+}
+
+// The Gordon section: the AI switch (PUT /api/features/gordon-ai), the five limits (GET/PUT /api/gordon/settings: each a
+// whole number within its range, saved or reset on its own) and the questions and tokens used each day
+function initGordon(call) {
+    const aiSwitch = document.getElementById('gordon-ai-switch');
+    const settingsBox = document.getElementById('gordon-settings');
+    const usageBox = document.getElementById('gordon-usage');
+    const status = document.getElementById('gordon-status');
+
+    const LABELS = {
+        questionsPerHour: ['Questions per visitor per hour', 'In any rolling hour; more are refused with the time they can ask again.'],
+        maxMessageChars: ['Longest message (characters)', 'A longer message is refused before it reaches the AI.'],
+        maxRunsPerQuestion: ['Most runs per question', 'Scenario runs, Optimize and Find optimal that one question may start.'],
+        maxReplyTokens: ['Longest reply (output tokens)', 'Each of Gordon\'s replies stops at this length.'],
+        maxTokensPerQuestion: ['Most tokens per question', 'Input, output and cache reads across all of a question\'s calls; older conversation is dropped to fit.'],
+    };
+    const AI = [
+        'On: Plus and Pro visitors talk with the AI Gordon.',
+        'Off: Plus and Pro visitors get the guided setup on the Scenario runner, and a note on the Optimizer.',
+    ];
+    const number = (value) => Number(value).toLocaleString('en-US');
+    const when = (iso) => new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+    function renderSwitch(gordonAi) {
+        aiSwitch.innerHTML = `
+            <div class="feature-switch gordon">
+                <label class="feature-switch-label">
+                    <input type="checkbox" role="switch" data-switch="gordon-ai"${gordonAi.on ? ' checked' : ''}>
+                    <span class="feature-switch-track" aria-hidden="true"></span>
+                    <span><strong>AI conversation</strong> &middot; Plus and Pro</span>
+                </label>
+                <p class="feature-meta">${escapeHtml(gordonAi.on ? AI[0] : AI[1])}</p>
+                <p class="feature-meta">${gordonAi.changedAt ? `Last changed ${escapeHtml(when(gordonAi.changedAt))}` : 'Default (never switched here)'}</p>
+            </div>`;
+    }
+
+    function renderSettings(settings) {
+        settingsBox.innerHTML = settings.map((s) => {
+            const [label, hint] = LABELS[s.name] ?? [s.name, ''];
+            return `
+                <form class="gordon-setting" data-name="${escapeHtml(s.name)}" novalidate>
+                    <label>
+                        <span class="gordon-setting-label">${escapeHtml(label)}</span>
+                        <input type="number" name="value" value="${s.value}" min="${s.min}" max="${s.max}" step="1" required>
+                    </label>
+                    <button type="submit">Save</button>
+                    <button type="button" class="secondary-button gordon-reset"${s.value === s.default && !s.changedAt ? ' disabled' : ''}>Reset to ${escapeHtml(number(s.default))}</button>
+                    <p class="feature-meta">${escapeHtml(hint)} From ${escapeHtml(number(s.min))} to ${escapeHtml(number(s.max))}. ${s.changedAt ? `Changed ${escapeHtml(when(s.changedAt))}.` : 'Default.'}</p>
+                    <p class="gordon-setting-error" role="alert"></p>
+                </form>`;
+        }).join('');
+    }
+
+    // Today, then the last 30 days, newest first
+    function renderUsage(usage) {
+        const row = (d, label) => `<tr><th scope="row">${escapeHtml(label ?? d.date)}</th><td>${number(d.questions)}</td><td>${number(d.inputTokens)}</td><td>${number(d.outputTokens)}</td><td>${number(d.cacheReadTokens)}</td></tr>`;
+        const days = [...usage.days].reverse().filter((d) => d.date !== usage.today.date);
+        usageBox.innerHTML = `
+            <div class="table-scroll">
+                <table class="run-table gordon-usage">
+                    <thead><tr><th scope="col">Day</th><th scope="col">Questions</th><th scope="col">Input tokens</th><th scope="col">Output tokens</th><th scope="col">Cache reads</th></tr></thead>
+                    <tbody>${row(usage.today, `Today (${usage.today.date})`)}${days.map((d) => row(d)).join('')}</tbody>
+                </table>
+            </div>`;
+    }
+
+    function render(view) {
+        renderSettings(view.settings);
+        renderUsage(view.usage);
+    }
+
+    async function save(form, body) {
+        const error = form.querySelector('.gordon-setting-error');
+        error.textContent = '';
+        form.querySelectorAll('button, input').forEach((c) => { c.disabled = true; });
+        status.textContent = 'Saving…';
+        try {
+            const view = await call('PUT', `/api/gordon/settings/${form.dataset.name}`, body);
+            if (!view) return;
+            render(view);
+            const saved = view.settings.find((s) => s.name === form.dataset.name);
+            status.textContent = `Saved: ${LABELS[form.dataset.name]?.[0] ?? form.dataset.name} is now ${number(saved.value)}.`;
+        } catch (err) {
+            form.querySelectorAll('button, input').forEach((c) => { c.disabled = false; });
+            error.textContent = err.body?.errors?.value?.[0] ?? `Couldn't save (${err.message}).`;
+            status.textContent = '';
+        }
+    }
+
+    settingsBox.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const form = e.target.closest('.gordon-setting');
+        const raw = form.elements['value'].value.trim();
+        // Sent as typed, so the server's range message answers anything that isn't a whole number in range
+        save(form, { value: raw === '' || Number.isNaN(Number(raw)) ? raw : Number(raw) });
+    });
+    settingsBox.addEventListener('click', (e) => {
+        const reset = e.target.closest('.gordon-reset');
+        if (reset) save(reset.closest('.gordon-setting'), { reset: true });
+    });
+
+    aiSwitch.addEventListener('change', async (e) => {
+        const input = e.target.closest('input[data-switch="gordon-ai"]');
+        if (!input) return;
+        input.disabled = true;
+        status.textContent = 'Saving…';
+        try {
+            const view = await call('PUT', '/api/features/gordon-ai', { on: input.checked });
+            if (!view) return;
+            renderSwitch(view.gordonAi);
+            status.textContent = `Saved: the AI conversation is now ${view.gordonAi.on ? 'on' : 'off'}.`;
+        } catch (err) {
+            input.checked = !input.checked;
+            input.disabled = false;
+            status.textContent = `Couldn't save (${err.message}); the switch is back where it was.`;
+        }
+    });
+
+    call('GET', '/api/features')
+        .then((view) => { if (view) renderSwitch(view.gordonAi); })
+        .catch((err) => { status.textContent = `Couldn't load the AI switch (${err.message}).`; });
+    call('GET', '/api/gordon/settings')
+        .then((view) => { if (view) render(view); })
+        .catch((err) => { status.textContent = `Couldn't load Gordon's limits (${err.message}).`; });
 }
 
 // The Visits section (GET /api/visits): a bar a day for the last 7, 30 or 90 days, each range's total on its button, and

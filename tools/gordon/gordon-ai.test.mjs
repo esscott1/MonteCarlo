@@ -11,7 +11,7 @@ import vm from 'node:vm';
 const wwwroot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'MonteCarloSimulation.Web', 'wwwroot');
 const context = { window: {}, TextDecoder, JSON };
 vm.runInNewContext(readFileSync(join(wwwroot, 'gordon-ai.js'), 'utf8'), context);
-const { create, format, changes, KEY } = context.window.GordonAi;
+const { create, format, changes, LEAVING, KEY } = context.window.GordonAi;
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 function fakeStorage() {
@@ -269,4 +269,35 @@ test('changes compares two runs figure by figure, so Gordon never subtracts', ()
     assert.equal(result.medianShort, undefined);
     assert.equal(changes(null, after), null);
     assert.equal(changes(before, { ok: false, message: 'Birthdate is required.' }), null);
+});
+
+test('a tool that changes the page waits across it, and the next page resumes the question with its result', async () => {
+    const storage = fakeStorage();
+    const optimizer = engine({
+        storage,
+        responses: [stream(
+            { type: 'question', id: 'q3', remaining: 20 },
+            { type: 'text', delta: 'Opening it in the Scenario runner.' },
+            { type: 'tool', id: 'h1', name: 'open_in_scenario_runner', input: {} },
+            { type: 'done', stop: 'tool' },
+        )],
+        tools: { open_in_scenario_runner: () => LEAVING },
+    });
+
+    assert.deepEqual(plain(await optimizer.gordon.ask('Show me that year by year', {})), { leaving: true });
+    assert.deepEqual(plain(JSON.parse(storage.getItem(KEY)).pending), { questionId: 'q3', toolUseId: 'h1', name: 'open_in_scenario_runner', before: 0, results: [] });
+
+    // The Scenario runner, after the hand-off's run
+    const runner = engine({ storage, responses: [stream({ type: 'text', delta: '83 of 99 lasted.' }, { type: 'done', stop: 'end' })] });
+    assert.equal(runner.gordon.pending.name, 'open_in_scenario_runner');
+    const outcome = await runner.gordon.resume({ ok: true, digest: { survived: 83, total: 99 } }, {});
+
+    assert.deepEqual(plain(outcome), { ok: true });
+    assert.equal(runner.requests[0].body.questionId, 'q3');
+    assert.deepEqual(runner.requests[0].body.messages.at(-1), {
+        role: 'user', content: [{ type: 'tool_result', tool_use_id: 'h1', content: JSON.stringify({ ok: true, digest: { survived: 83, total: 99 } }) }],
+    });
+    const kept = JSON.parse(storage.getItem(KEY));
+    assert.equal(kept.pending, null);
+    assert.deepEqual(kept.messages.map((m) => m.role), ['user', 'assistant', 'user', 'assistant']);
 });

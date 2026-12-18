@@ -103,6 +103,10 @@ window.GordonAi = (() => {
         return result;
     }
 
+    // What a tool returns when it changes the page (the Optimizer's Run in Scenario runner): its result is sent from the
+    // next page with resume
+    const LEAVING = Object.freeze({ leaving: true });
+
     // page: { tools: { name: async (input) => result } }; pageName: 'runner' | 'optimizer'; language: () => 'en' | 'es',
     // read at each send, so a language switch applies from the next reply on
     function create({ page, pageName, language, fetch: send = (...args) => fetch(...args), storage }) {
@@ -145,16 +149,13 @@ window.GordonAi = (() => {
             }
         }
 
-        // One visitor message through to Gordon's complete reply. on: { question({ remaining }), text(delta),
-        // tool(name, input), toolDone(name, result) }. Resolves to { ok }, { questionLimit } or why it didn't get an
-        // answer ({ fallback: 'script' }, { limited, retryAt }, { expired }, { tooLong, limit }, { invalid, message });
-        // a question that got no answer leaves the transcript as it was, so it can be asked again.
-        async function ask(text, on = {}) {
-            const before = conversation.messages.length;
-            conversation.messages.push({ role: 'user', content: text });
-            let questionId = null;
+        // A question through to Gordon's complete reply, from wherever it stands: questionId null for a new one (the
+        // visitor's text already last in the transcript). before: the transcript's length before the question, which a
+        // question that gets no answer goes back to, so it can be asked again.
+        async function carryOn(questionId, before, on) {
             const fail = (outcome) => {
                 conversation.messages.length = before;
+                conversation.pending = null;
                 persist();
                 return outcome;
             };
@@ -225,18 +226,64 @@ window.GordonAi = (() => {
 
                 const results = [];
                 for (const tool of tools) {
+                    if (conversation.pending) {
+                        // The page is changing: a later tool in the same turn isn't run
+                        results.push(toolResult(tool.id, { ok: false, error: 'Not run: the page changed.' }));
+                        continue;
+                    }
                     on.tool?.(tool.name, tool.input ?? {});
                     const result = await runTool(tool);
+                    if (result === LEAVING) {
+                        // Its result comes from the next page (resume): kept with the question, across the page change
+                        conversation.pending = { questionId, toolUseId: tool.id, name: tool.name, before, results: null };
+                        continue;
+                    }
                     on.toolDone?.(tool.name, result);
-                    results.push({ type: 'tool_result', tool_use_id: tool.id, content: JSON.stringify(result) });
+                    results.push(toolResult(tool.id, result));
+                }
+                if (conversation.pending) {
+                    conversation.pending.results = results;
+                    persist();
+                    return { leaving: true };
                 }
                 conversation.messages.push({ role: 'user', content: results });
                 persist();
             }
         }
 
+        const toolResult = (id, result) => ({ type: 'tool_result', tool_use_id: id, content: JSON.stringify(result) });
+
+        // One visitor message through to Gordon's complete reply. on: { question({ remaining }), text(delta),
+        // tool(name, input), toolDone(name, result) }. Resolves to { ok }, { questionLimit }, { leaving } (a tool is
+        // changing the page; the next page resumes) or why it didn't get an answer ({ fallback: 'script' },
+        // { limited, retryAt }, { expired }, { tooLong, limit }, { invalid, message }); a question that got no answer
+        // leaves the transcript as it was, so it can be asked again.
+        async function ask(text, on = {}) {
+            const before = conversation.messages.length;
+            conversation.messages.push({ role: 'user', content: text });
+            return carryOn(null, before, on);
+        }
+
+        // The tool that changed the page, answered on the new one: the question carries on from there
+        async function resume(result, on = {}) {
+            const pending = conversation.pending;
+            if (!pending) return { ok: false };
+            conversation.pending = null;
+            on.toolDone?.(pending.name, result);
+            const results = [...pending.results];
+            // In the order Gordon asked for them
+            const asked = conversation.messages[conversation.messages.length - 1].content.filter((c) => c.type === 'tool_use').map((c) => c.id);
+            const at = asked.indexOf(pending.toolUseId);
+            results.splice(at < 0 ? results.length : at, 0, toolResult(pending.toolUseId, result));
+            conversation.messages.push({ role: 'user', content: results });
+            persist();
+            return carryOn(pending.questionId, pending.before, on);
+        }
+
         return {
             ask,
+            resume,
+            get pending() { return conversation.pending; },
             get entries() { return conversation.entries; },
             get mode() { return conversation.mode; },
             set mode(value) {
@@ -255,5 +302,5 @@ window.GordonAi = (() => {
         };
     }
 
-    return { create, format, changes, load, clear, readEvents, KEY };
+    return { create, format, changes, load, clear, readEvents, LEAVING, KEY };
 })();
