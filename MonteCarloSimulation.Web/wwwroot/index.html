@@ -283,7 +283,7 @@
                                 <input type="text" inputmode="decimal" class="money-input" name="annuityInvestment" pattern="[0-9,]*\.?[0-9]*" value="400,000" data-i18n-title="runner.annuity.investmentTitle" title="What you paid, or will pay, for the annuity: its tax basis, returned tax-free over its first 26 years of payments. Ignored when it's in a tax-deferred account." required data-requires="annuity">
                             </label>
                             <label><span data-i18n="runner.annuity.paidWith">Paid with</span>
-                                <select name="annuityPaidWith" data-requires="annuity" data-i18n-title="runner.annuity.paidWithTitle" title="Already owned, or bought later with Tax Deferred, Brokerage or Roth money, or with money arriving.">
+                                <select name="annuityPaidWith" data-requires="annuity" data-i18n-title="runner.annuity.paidWithTitle" title="Already owned, or bought later with Tax Deferred, Brokerage or Roth money.">
                                     <option value="owned" selected data-i18n="runner.annuity.paidWith.owned">Already owned</option>
                                     <option value="taxDeferred" data-i18n="runner.annuity.paidWith.taxDeferred">Tax Deferred</option>
                                     <option value="brokerage" data-i18n="runner.annuity.paidWith.brokerage">Brokerage</option>
@@ -293,7 +293,6 @@
                             <label class="annuity-purchase" hidden><span data-i18n="runner.annuity.purchaseDate">Purchase date</span>
                                 <input type="date" name="annuityPurchaseDate" data-i18n-title="runner.annuity.purchaseDateTitle" title="The day it's bought: on or after your plan start date, before the plan ends." required disabled data-requires="annuity">
                             </label>
-                            <p class="annuity-arrival-date subgroup-hint" hidden></p>
                             <div class="annuity-rate span-all" aria-live="polite" hidden>
                                 <p class="annuity-rate-text"></p>
                                 <button type="button" class="secondary-button annuity-rate-use" data-i18n="runner.rate.use">Use this rate</button>

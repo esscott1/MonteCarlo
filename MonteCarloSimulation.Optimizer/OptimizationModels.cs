@@ -102,8 +102,8 @@ namespace MonteCarloSimulation.Optimizer
 
     // The recommendation: the claiming age with the highest midpoint (82.5%) spend, the share of paths that actually
     // survive at that spend, and every claiming age for comparison. When purchases were considered, Purchase says what
-    // was decided on the Retire On date (Amount 0 when none helped), ArrivalPurchases each purchase kept with money
-    // arriving (in date order), and the rest describes the plan with every kept purchase. Purchases lists them all.
+    // was decided on the Retire On date (Amount 0 when none helped), ArrivalPurchases each purchase kept after money
+    // arrives (in date order), and the rest describes the plan with every kept purchase. Purchases lists them all.
     public sealed record SpendOptimum(
         ClaimingAgeResult Recommended,
         double VerifiedSurvivalRate,
@@ -117,7 +117,7 @@ namespace MonteCarloSimulation.Optimizer
         // ClaimingAges holds only those weighed. Empty without a job.
         public IReadOnlyList<NotWeighedAge> NotWeighed { get; init; } = [];
 
-        // Every annuity bought, in date order: the Retire On purchase (when one helped), then those with money arriving
+        // Every annuity bought, in date order: the Retire On purchase (when one helped), then those after money arrives
         public IReadOnlyList<AnnuityPurchaseDecision> Purchases =>
             Purchase is { Amount: > 0 } bought ? [bought, .. ArrivalPurchases] : ArrivalPurchases;
     }
