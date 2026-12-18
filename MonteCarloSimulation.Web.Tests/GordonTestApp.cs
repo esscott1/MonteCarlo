@@ -11,13 +11,15 @@ using Microsoft.Extensions.Logging;
 
 namespace MonteCarloSimulation.Web.Tests
 {
-    // The web app with Gordon wired to a scripted model (never Azure), a visitor of a fixed tier (or, with tier null, the
-    // app's own access cookie), temporary switch, settings and usage files, and every log line collected
+    // The web app with Gordon wired to a scripted model (never Azure, unless liveModel: then the real model, configured from
+    // the Gordon__Endpoint and Gordon__Deployment environment variables, for GordonLiveTests), a visitor of a fixed tier (or,
+    // with tier null, the app's own access cookie), temporary switch, settings and usage files, and every log line collected
     public sealed class GordonTestApp : IDisposable
     {
         public const string Passphrase = "observe-test-passphrase";
 
-        public GordonTestApp(Tier? tier = Tier.Plus, bool configured = true, Dictionary<string, string?>? settings = null)
+        public GordonTestApp(Tier? tier = Tier.Plus, bool configured = true, Dictionary<string, string?>? settings = null,
+            bool liveModel = false)
         {
             string folder = Path.Combine(Path.GetTempPath(), "montecarlo-tests", $"gordon-{Guid.NewGuid():N}");
             SettingsPath = Path.Combine(folder, "gordon-settings.json");
@@ -29,7 +31,7 @@ namespace MonteCarloSimulation.Web.Tests
                 builder.UseSetting("ChangeRequest:Passphrase", Passphrase);
                 builder.ConfigureAppConfiguration((_, config) =>
                 {
-                    var values = new Dictionary<string, string?>
+                    var values = liveModel ? new Dictionary<string, string?>() : new Dictionary<string, string?>
                     {
                         ["Gordon:Endpoint"] = configured ? "https://example.invalid/anthropic" : "",
                         ["Gordon:Deployment"] = configured ? "test-model" : "",
@@ -41,7 +43,7 @@ namespace MonteCarloSimulation.Web.Tests
                 builder.ConfigureTestServices(services =>
                 {
                     if (tier is Tier fixedTier) services.AddSingleton<IEntitlements>(new FixedEntitlements(fixedTier));
-                    services.AddSingleton<GordonModel>(Model);
+                    if (!liveModel) services.AddSingleton<GordonModel>(Model);
                 });
             });
         }

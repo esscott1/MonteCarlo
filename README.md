@@ -242,6 +242,37 @@ instead.
   tier, and open Observe from the home page's menu to switch modes. Local switches are kept in `App_Data`, separately
   from the live site's.
 
+## Gordon, the AI conversation
+
+Plus and Pro visitors get **Gordon**, a chat panel on the Scenario runner and the Optimizer (the launcher in the
+bottom-right corner). Free visitors see no launcher, and the server refuses them too (the `gordon` feature). Gordon is
+Claude (the Haiku model) on Microsoft Foundry in the app's own Azure subscription: a visitor describes their situation
+in their own words, and Gordon fills in the inputs, runs the scenario, Optimize, Optimize Social Security or the
+Optimizer straight away, and explains the results, answering follow-up questions. **Every number comes from the app's
+engine:** Gordon presses the pages' own buttons and reads their results; it never does financial math of its own. One
+conversation carries across both pages in a browser tab's session ("Run in Scenario runner" continues it there), in
+English or Spanish.
+
+- **How it works.** The browser keeps the conversation and runs Gordon's tools with the page's controls; the server
+  ([Gordon/](MonteCarloSimulation.Web/Gordon/)) relays each model turn (`POST /api/gordon/turn`, newline-delimited
+  JSON) and stores no conversation text, only daily counts of questions and tokens. Its instructions are
+  [GordonPrompt.md](MonteCarloSimulation.Web/Gordon/GordonPrompt.md).
+- **Limits**, each adjustable on Observe's **Gordon** section (behind the passphrase), with its default: 50 questions
+  an hour per visitor, 2,000 characters a message, 3 runs a question, 800 tokens a reply and 40,000 tokens a question.
+  The same section shows the last 30 days' usage and has the **AI conversation** switch.
+- **The scripted Gordon** is the fallback: while the AI is switched off, not configured or unreachable, the Scenario
+  runner's panel becomes the guided setup with fixed questions, and the Optimizer's says the conversation is
+  unavailable. Observe's **Enable Gordon** switch hides the panel altogether.
+- **The infrastructure** is Terraform in [infra/foundry/](infra/foundry/): the Foundry account and project, the Haiku
+  deployment, and the Web App's managed identity allowed to call it, so there's no key. The owner runs
+  `terraform apply`, then its `next_step` output, which sets `Gordon__Endpoint` and `Gordon__Deployment` on the Web
+  App (neither is a secret).
+- **Tests.** The web tests use a scripted model and never call Azure. A live evaluation of 20 recorded conversations
+  (`GordonLiveTests`: every number Gordon quotes must come from the conversation, off-topic and injection attempts are
+  declined without a tool, and the reply starts within 3 seconds) runs only on demand: after `az login`, set
+  `Gordon__Endpoint` and `Gordon__Deployment` and run `dotnet test MonteCarloSimulation.Web.Tests --filter Category=Live`.
+  CI leaves it out.
+
 ## Deployment
 
 Every pull request runs the full test suite through [.github/workflows/ci.yml](.github/workflows/ci.yml), so it shows a pass/fail check before it's merged. That includes the pull requests opened by the change-request agent.
@@ -278,6 +309,8 @@ No secret is committed to this repo. Each one lives in exactly one of the four p
 **How the web app finds its settings:** the app reads configuration keys like `Anthropic:ApiKey`. On Azure's Linux App Service, the colon becomes a double underscore in the environment variable's name, so that key is set as `Anthropic__ApiKey`. Non-secret Jira settings (`BaseUrl`, `ProjectKey`, `IssueType`) are committed in [appsettings.json](MonteCarloSimulation.Web/appsettings.json). If `Anthropic__ApiKey` or `Jira__ApiToken` is missing, the change-request form answers "Change requests are not configured on this server". If either is set but invalid or expired, it answers "The change request could not be completed".
 
 **Running locally:** keep the same web-app values in .NET user secrets (the project's `UserSecretsId` is in [MonteCarloSimulation.Web.csproj](MonteCarloSimulation.Web/MonteCarloSimulation.Web.csproj)), using the colon form, for example `dotnet user-secrets set "Anthropic:ApiKey" "<key>" --project MonteCarloSimulation.Web`.
+
+**Gordon needs no key:** the Web App signs in to its Foundry deployment with its managed identity, and locally `az login` does the same ([Gordon, the AI conversation](#gordon-the-ai-conversation)).
 
 **Separate from the app:** the Claude Code `jira-commit` skill reaches Jira through the Atlassian MCP connector, signed in through Claude, not through any of the secrets above.
 

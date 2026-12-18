@@ -139,7 +139,7 @@ description: "Tasks for Gordon, an AI conversation for Plus"
 - [ ] T045 [US6] Read-only check that Azure matches the state before planning: the Foundry account, project and both role assignments exist and no deployment does (Azure CLI or `Invoke-RestMethod` with `az account get-access-token`); report any drift to the owner instead of planning over it
 - [ ] T046 [US6] `terraform init` and `terraform plan -out gordon.tfplan` in `infra/foundry/` with the owner's untracked `terraform.tfvars`; report the plan to the owner (expected: 1 to add, 0 to change, 0 to destroy). **Stop**: the owner reads it, runs `apply` (which accepts the Anthropic Marketplace terms) and the `next_step` command
 - [ ] T047 [US6] Implement the real call in `MonteCarloSimulation.Web/Gordon/GordonModel.cs` and `FoundryTokenHandler.cs`: an `AnthropicClient` with `BaseUrl` = `Gordon:Endpoint`, the handler adding `Authorization: Bearer` from `DefaultAzureCredential` (scope `https://ai.azure.com/.default`, token cached until near expiry), `model` = `Gordon:Deployment`, streaming, the system prompt marked for caching, `max_tokens` = `maxReplyTokens`, a 30-second timeout; first confirm with a short spike against the deployment that the SDK sends the bearer header unchanged, else implement the same contract over `HttpClient` (research R5)
-- [ ] T048 [US6] Create `MonteCarloSimulation.Web.Tests/GordonLiveTests.cs` (`[Trait("Category", "Live")]`, skipped unless `Gordon__Endpoint` is set): 20 recorded conversations (descriptions, what-ifs, Optimizer, Spanish, two off-topic requests and two attempts to make Gordon ignore its instructions or reveal them), each with recorded tool results; the off-topic and injection replies must decline and call no tool; every number in Gordon's replies must appear in that conversation's tool results or page state (SC-002); also checks the first text arrives within 3 seconds (SC-003); make sure `ci.yml` excludes the category
+- [X] T048 [US6] Create `MonteCarloSimulation.Web.Tests/GordonLiveTests.cs` (`[Trait("Category", "Live")]`, skipped unless `Gordon__Endpoint` is set): 20 recorded conversations (descriptions, what-ifs, Optimizer, Spanish, two off-topic requests and two attempts to make Gordon ignore its instructions or reveal them), each with recorded tool results; the off-topic and injection replies must decline and call no tool; every number in Gordon's replies must appear in that conversation's tool results or page state (SC-002); also checks the first text arrives within 3 seconds (SC-003); make sure `ci.yml` excludes the category
 
 **Checkpoint**: The live site can reach Claude on Azure without keys.
 
@@ -147,9 +147,9 @@ description: "Tasks for Gordon, an AI conversation for Plus"
 
 ## Phase 9: Polish & cross-cutting
 
-- [ ] T049 [P] Regenerate the review sheet (`node tools/i18n/review-sheet.mjs`) and check every new `gordon.*` key has Spanish
-- [ ] T050 [P] Update `README.md` (Gordon is a Plus AI conversation on two pages; the scripted guide is its fallback; Observe's Gordon section) and `CLAUDE.md` (Gordon's spec is `specs/006-gordon-ai/`, replacing the `specs/002-gordon/` line; the architecture notes for `Gordon/`, the new scripts, the `gordon` feature and `GordonAi` switch, the settings and usage files)
-- [ ] T051 Run `dotnet test MonteCarlo.sln` and, from Git Bash, `node --test .github/scripts/*.test.mjs tools/*/*.test.mjs`; fix failures
+- [X] T049 [P] Regenerate the review sheet (`node tools/i18n/review-sheet.mjs`) and check every new `gordon.*` key has Spanish
+- [X] T050 [P] Update `README.md` (Gordon is a Plus AI conversation on two pages; the scripted guide is its fallback; Observe's Gordon section) and `CLAUDE.md` (Gordon's spec is `specs/006-gordon-ai/`, replacing the `specs/002-gordon/` line; the architecture notes for `Gordon/`, the new scripts, the `gordon` feature and `GordonAi` switch, the settings and usage files)
+- [X] T051 Run `dotnet test MonteCarlo.sln` and, from Git Bash, `node --test .github/scripts/*.test.mjs tools/*/*.test.mjs`; fix failures
 - [ ] T052 Walk through `quickstart.md`'s by-hand steps in a browser (Free, Plus on both pages, Observe limits and the AI switch, Spanish), then run the live evaluation (T048) against the deployment
 
 ---

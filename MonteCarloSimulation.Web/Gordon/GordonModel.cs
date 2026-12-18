@@ -91,7 +91,7 @@ namespace MonteCarloSimulation.Web
 
         // The Messages API's server-sent events, as Gordon's model events: text as it comes, each tool call once its input
         // is complete, the usage and the stop reason at the end
-        internal static async IAsyncEnumerable<GordonModelEvent> ReadEventsAsync(
+        public static async IAsyncEnumerable<GordonModelEvent> ReadEventsAsync(
             Stream stream, [EnumeratorCancellation] CancellationToken cancellationToken)
         {
             using var reader = new StreamReader(stream, Encoding.UTF8);
