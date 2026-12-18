@@ -81,12 +81,12 @@
 
 ## Phase 7: Polish & cross-cutting
 
-- [ ] T025 Run `node tools/i18n/review-sheet.mjs` and commit docs/i18n-review.csv with the text
-- [ ] T026 [P] Update CLAUDE.md (the Goal; the Optimizer paragraph: `SurvivalRange`, `OptimizationInputs.Survival`, the spend fields' meaning, `survivalMin`/`survivalMax`, `FreeTier.LockedSurvivalRange`; the Optimal page paragraph; the hand-off's fields and `{target}`; the results summary's comparison sentence) and README.md (the Optimizer paragraph)
-- [ ] T027 [P] Amend .specify/memory/constitution.md principle I (80-85% the default and the range every model choice was measured at; a Plus visitor may aim the Optimizer at another range; moving the target isn't a change to the choices' rules); Version 1.2.0, Last Amended 2026-12-18 (FR-014)
-- [ ] T028 Rerun the scratch "before" program (T001) against the finished code: every hash and step count must match; note the figures for the PR
-- [ ] T029 Run `dotnet test MonteCarlo.sln -c Release` and, from Git Bash, `node --test .github/scripts/*.test.mjs tools/*/*.test.mjs`; fix whatever is wrong (code or test) until both pass
-- [ ] T030 Browser check per quickstart.md as a Plus visitor (a throwaway `Tiers__Plus__AccessCode` in the environment) and as Free, in English and Spanish; record the default household's 90-95 result and run time; stop every process started
+- [X] T025 Run `node tools/i18n/review-sheet.mjs` and commit docs/i18n-review.csv with the text
+- [X] T026 [P] Update CLAUDE.md (the Goal; the Optimizer paragraph: `SurvivalRange`, `OptimizationInputs.Survival`, the spend fields' meaning, `survivalMin`/`survivalMax`, `FreeTier.LockedSurvivalRange`; the Optimal page paragraph; the hand-off's fields and `{target}`; the results summary's comparison sentence) and README.md (the Optimizer paragraph)
+- [X] T027 [P] Amend .specify/memory/constitution.md principle I (80-85% the default and the range every model choice was measured at; a Plus visitor may aim the Optimizer at another range; moving the target isn't a change to the choices' rules); Version 1.2.0, Last Amended 2026-12-18 (FR-014)
+- [X] T028 Rerun the scratch "before" program (T001) against the finished code: every hash and step count must match; note the figures for the PR
+- [X] T029 Run `dotnet test MonteCarlo.sln -c Release` and, from Git Bash, `node --test .github/scripts/*.test.mjs tools/*/*.test.mjs`; fix whatever is wrong (code or test) until both pass
+- [X] T030 Browser check per quickstart.md as a Plus visitor (a throwaway `Tiers__Plus__AccessCode` in the environment) and as Free, in English and Spanish; record the default household's 90-95 result and run time; stop every process started
 
 **Checkpoint**: commit `#126 Docs and constitution`; push; open the PR
 
