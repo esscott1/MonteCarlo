@@ -60,9 +60,9 @@
 
 **Independent Test**: the tests below pass; quickstart.md step 7 behaves as written.
 
-- [ ] T018 [P] [US3] Tests in MonteCarloSimulation.Web.Tests/TierAccessTests.cs: a Free visitor's 90/95 → 403 with `survivalMin` and `survivalMax`; 80/95 → 403 with only `survivalMax`; 95/90 → 400 (validation first); 80/85 sent → the same `teaser` line as neither sent; a Plus visitor's 90/95 streams a `result`
-- [ ] T019 [US3] In MonteCarloSimulation.Web/FreeTier.cs add `LockedSurvivalRange(OptimalRequest request, Access access)` (without `Features.OptimizerFull`, each end that differs from `SurvivalRange.Default` → `"Choosing the survival range is a Plus feature."` on its key), and call it in `/api/optimal` in MonteCarloSimulation.Web/Program.cs beside `LockedOptimizerAnnuity`
-- [ ] T020 [US3] In en.json and es.json add `server.plusSurvival` ("Choosing the survival range is a Plus feature.") with its Spanish
+- [X] T018 [P] [US3] Tests in MonteCarloSimulation.Web.Tests/TierAccessTests.cs: a Free visitor's 90/95 → 403 with `survivalMin` and `survivalMax`; 80/95 → 403 with only `survivalMax`; 95/90 → 400 (validation first); 80/85 sent → the same `teaser` line as neither sent; a Plus visitor's 90/95 streams a `result`
+- [X] T019 [US3] In MonteCarloSimulation.Web/FreeTier.cs add `LockedSurvivalRange(OptimalRequest request, Access access)` (without `Features.OptimizerFull`, each end that differs from `SurvivalRange.Default` → `"Choosing the survival range is a Plus feature."` on its key), and call it in `/api/optimal` in MonteCarloSimulation.Web/Program.cs beside `LockedOptimizerAnnuity`
+- [X] T020 [US3] In en.json and es.json add `server.plusSurvival` ("Choosing the survival range is a Plus feature.") with its Spanish
 
 **Checkpoint**: commit `#126 Free keeps 80-85: the server refuses another range`
 

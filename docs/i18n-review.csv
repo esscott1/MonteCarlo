@@ -583,6 +583,7 @@
 "server.plusAnnuityCola","server messages and field names","An annuity COLA is a Plus feature.","El COLA de una anualidad es una función de Plus.",""
 "server.plusOptimizeSocialSecurity","server messages and field names","Optimizing Social Security is a Plus feature.","Optimizar el Seguro Social es una función de Plus.",""
 "server.plusAnnuity","server messages and field names","Annuities are a Plus feature.","Las anualidades son una función de Plus.",""
+"server.plusSurvival","server messages and field names","Choosing the survival range is a Plus feature.","Elegir la franja de supervivencia es una función de Plus.",""
 "server.proAnnuityGender","server messages and field names","Choosing the annuitant's gender is a Pro feature.","Elegir el género del titular de la anualidad es una función de Pro.",""
 "server.spiaAge","server messages and field names","Age must be between 0 and 120.","La edad debe estar entre 0 y 120.",""
 "server.spiaSex","server messages and field names","Gender must be male or female.","El género debe ser masculino o femenino.",""

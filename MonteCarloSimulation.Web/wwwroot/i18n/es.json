@@ -578,6 +578,7 @@
   "server.plusAnnuityCola": "El COLA de una anualidad es una función de Plus.",
   "server.plusOptimizeSocialSecurity": "Optimizar el Seguro Social es una función de Plus.",
   "server.plusAnnuity": "Las anualidades son una función de Plus.",
+  "server.plusSurvival": "Elegir la franja de supervivencia es una función de Plus.",
   "server.proAnnuityGender": "Elegir el género del titular de la anualidad es una función de Pro.",
   "server.spiaAge": "La edad debe estar entre 0 y 120.",
   "server.spiaSex": "El género debe ser masculino o femenino.",

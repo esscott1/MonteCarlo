@@ -402,6 +402,7 @@
   "server.plusAnnuityCola": "An annuity COLA is a Plus feature.",
   "server.plusOptimizeSocialSecurity": "Optimizing Social Security is a Plus feature.",
   "server.plusAnnuity": "Annuities are a Plus feature.",
+  "server.plusSurvival": "Choosing the survival range is a Plus feature.",
   "server.proAnnuityGender": "Choosing the annuitant's gender is a Pro feature.",
   "server.spiaAge": "Age must be between 0 and 120.",
   "server.spiaSex": "Gender must be male or female.",

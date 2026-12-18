@@ -1006,6 +1006,53 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Equal("teaser", teaser[^2].GetProperty("type").GetString());
         }
 
+        // The survival range is the full Optimizer's: a Free visitor's other range is refused on each end that differs, after
+        // validation; 80-85 sent is the teaser leaving it out gives; a Plus visitor's range runs
+        [Fact]
+        public async Task AFreeVisitorsSurvivalRange_IsRefused_Unless80To85()
+        {
+            using var app = App();
+            var request = FreeOptimalRequest();
+            request.Paths = 167;
+
+            request.SurvivalMin = 90;
+            request.SurvivalMax = 95;
+            var both = await ErrorsAsync(await PostAsync(app, "/api/optimal", request), HttpStatusCode.Forbidden);
+            Assert.Equal("Choosing the survival range is a Plus feature.", both.GetProperty("survivalMin")[0].GetString());
+            Assert.Equal("Choosing the survival range is a Plus feature.", both.GetProperty("survivalMax")[0].GetString());
+
+            request.SurvivalMin = 80;
+            var one = await ErrorsAsync(await PostAsync(app, "/api/optimal", request), HttpStatusCode.Forbidden);
+            Assert.False(one.TryGetProperty("survivalMin", out _));
+            Assert.True(one.TryGetProperty("survivalMax", out _));
+
+            // An invalid range is a 400 first, as for every input
+            request.SurvivalMin = 95;
+            request.SurvivalMax = 90;
+            var invalid = await ErrorsAsync(await PostAsync(app, "/api/optimal", request), HttpStatusCode.BadRequest);
+            Assert.True(invalid.TryGetProperty("survivalMin", out _));
+
+            // The page sends a Free visitor's locked 80 and 85: exactly the teaser of a request without them
+            var without = FreeOptimalRequest();
+            without.Paths = 167;
+            var withDefault = FreeOptimalRequest();
+            withDefault.Paths = 167;
+            withDefault.SurvivalMin = 80;
+            withDefault.SurvivalMax = 85;
+            var expected = await EventsAsync(await PostAsync(app, "/api/optimal", without));
+            var sent = await EventsAsync(await PostAsync(app, "/api/optimal", withDefault));
+            Assert.Equal("teaser", sent[^2].GetProperty("type").GetString());
+            Assert.Equal(expected[^2].GetRawText(), sent[^2].GetRawText());
+            Assert.Equal(expected[0].GetRawText(), sent[0].GetRawText());
+
+            // Plus may choose it
+            string plus = await UnlockAsync(Client(app), "plus", PlusCode);
+            request.SurvivalMin = 90;
+            request.SurvivalMax = 95;
+            var events = await EventsAsync(await PostAsync(app, "/api/optimal", request, plus));
+            Assert.Equal("result", events[^2].GetProperty("type").GetString());
+        }
+
         [Fact]
         public async Task AnUnknownAnnuitantGender_IsA400()
         {
