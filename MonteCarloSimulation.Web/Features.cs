@@ -16,9 +16,11 @@ namespace MonteCarloSimulation.Web
         public const string AnnuityCola = "annuity-cola";
         // The annuitant's sex for the Annuity tab's suggested SPIA rate (without it, the male rate)
         public const string AnnuityGender = "annuity-gender";
+        // Gordon, the chat panel on the Scenario runner and the Optimizer (the AI conversation, or its scripted fallback)
+        public const string Gordon = "gordon";
 
         public static IReadOnlyList<string> All { get; } =
-            [AccountBasisSplit, RothConversions, CustomReturns, StandardDeduction, Inheritance, TaxDetail, OptimizerFull, Annuity, AnnuityCola, AnnuityGender];
+            [AccountBasisSplit, RothConversions, CustomReturns, StandardDeduction, Inheritance, TaxDetail, OptimizerFull, Annuity, AnnuityCola, AnnuityGender, Gordon];
     }
 
     public enum Tier { Free, Plus, Pro }
@@ -41,16 +43,18 @@ namespace MonteCarloSimulation.Web
         }
     }
 
-    // The site-wide switches: whether Plus is offered, whether Pro is, and whether Gordon (the Scenario runner's chat
-    // panel) shows. Flipped on the Observe page (SiteFlags); until then each is its default from the "FeatureManagement"
-    // section, read by Microsoft.FeatureManagement (an App Service setting such as FeatureManagement__TierPro overrides
-    // it). Their names have no dots, so they work as setting names. A tier that's off isn't offered: no badges for it, and
-    // its code is refused. Both tiers off is Free Only. Gordon is for every tier, so it doesn't change the site's mode.
+    // The site-wide switches: whether Plus is offered, whether Pro is, whether Gordon (the chat panel, a Plus feature)
+    // shows at all, and whether it's the AI conversation or the scripted guide (GordonAi). Flipped on the Observe page
+    // (SiteFlags); until then each is its default from the "FeatureManagement" section, read by
+    // Microsoft.FeatureManagement (an App Service setting such as FeatureManagement__TierPro overrides it). Their names
+    // have no dots, so they work as setting names. A tier that's off isn't offered: no badges for it, and its code is
+    // refused. Both tiers off is Free Only. The Gordon switches don't change the site's mode.
     public static class Flags
     {
         public const string TierPlus = "TierPlus";
         public const string TierPro = "TierPro";
         public const string Gordon = "Gordon";
+        public const string GordonAi = "GordonAi";
 
         public static string For(Tier tier) => tier == Tier.Pro ? TierPro : TierPlus;
     }

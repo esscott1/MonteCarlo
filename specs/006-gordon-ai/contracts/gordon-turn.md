@@ -24,7 +24,7 @@ One model turn of Gordon's conversation. Plus feature `gordon`; the site switche
 |---|---|---|
 | 403 | Visitor lacks `gordon` | `{ message }` (`FreeTier.Refused` shape) |
 | 503 | `Gordon` or `GordonAi` off, or `Gordon:Endpoint` unset | `{ message, fallback: "script" }` |
-| 400 | Malformed body, unknown page or language, last message too long (`maxMessageChars`), or a `questionId` that is unknown, expired, another visitor's or out of model calls | validation problem, keyed by field |
+| 400 | Malformed body, unknown page or language, last message too long (`maxMessageChars`), or a `questionId` that is unknown, expired or another visitor's, or whose tool results don't answer exactly the tools Gordon is waiting on (each continuation is accepted once) | validation problem, keyed by field. A question out of model calls or tokens isn't an error: its next turn is a 200 whose stream is `done` with `stop: limit` |
 | 429 | New question past `questionsPerHour` | `{ message, retryAt, limit }` with `Retry-After` and the `X-Quota-*` headers, as `QuotaFilter` sends |
 
 ## Response: `application/x-ndjson`, one flushed line per event

@@ -18,7 +18,11 @@ namespace MonteCarloSimulation.Web
 
         public int Limit => limit;
 
-        public QuotaDecision TryAcquire(string address)
+        public QuotaDecision TryAcquire(string address) => TryAcquire(address, limit);
+
+        // The same with a limit that can change between calls (Gordon's questions per hour, an Observe setting): the
+        // requests already counted stay counted, judged against the limit as it is now
+        public QuotaDecision TryAcquire(string address, int currentLimit)
         {
             if (Interlocked.Increment(ref _acquires) % SweepEvery == 0) Sweep();
 
@@ -27,11 +31,24 @@ namespace MonteCarloSimulation.Web
             lock (requests)
             {
                 DropExpired(requests, now);
-                if (requests.Count >= limit)
-                    return new QuotaDecision(false, 0, requests.Peek() + window, requests.Peek() + window - now);
+                if (requests.Count >= currentLimit)
+                    return new QuotaDecision(false, 0, requests.Peek() + window, requests.Peek() + window - now, now);
 
                 requests.Enqueue(now);
-                return new QuotaDecision(true, limit - requests.Count, requests.Peek() + window, TimeSpan.Zero);
+                return new QuotaDecision(true, currentLimit - requests.Count, requests.Peek() + window, TimeSpan.Zero, now);
+            }
+        }
+
+        // Gives back a slot taken at that moment (a Gordon question the model failed to answer doesn't count)
+        public void Release(string address, DateTimeOffset takenAt)
+        {
+            if (!_requests.TryGetValue(address, out var requests)) return;
+            lock (requests)
+            {
+                var kept = requests.ToList();
+                if (!kept.Remove(takenAt)) return;
+                requests.Clear();
+                foreach (var at in kept) requests.Enqueue(at);
             }
         }
 
@@ -58,6 +75,6 @@ namespace MonteCarloSimulation.Web
 
     // Allowed: whether the request may proceed. Remaining: how many more are allowed in the window after this one.
     // NextSlotAt: when the oldest counted request ages out and frees a slot - for a refused request, the earliest
-    // retry. RetryAfter: how long until then (zero when allowed).
-    public readonly record struct QuotaDecision(bool Allowed, int Remaining, DateTimeOffset NextSlotAt, TimeSpan RetryAfter);
+    // retry. RetryAfter: how long until then (zero when allowed). At: when this request was counted (for Release).
+    public readonly record struct QuotaDecision(bool Allowed, int Remaining, DateTimeOffset NextSlotAt, TimeSpan RetryAfter, DateTimeOffset At = default);
 }
