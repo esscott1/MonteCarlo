@@ -8,12 +8,12 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Build the solution once in the worktree (`dotnet build MonteCarlo.sln -c Release`) and run the Optimal page's default once in Release to note today's default purchase, step count (65) and run time, for comparison later. There's no console for it: run the web app in Release (`dotnet run -c Release --project MonteCarloSimulation.Web`), unlock Plus on `/access.html`, and press Find optimal on the defaults (or post the page's default request to `/api/optimal` with the `tier-access` cookie); note the figures, commit nothing
+- [X] T001 Build the solution once in the worktree (`dotnet build MonteCarlo.sln -c Release`) and run the Optimal page's default once in Release to note today's default purchase, step count (65) and run time, for comparison later. There's no console for it: run the web app in Release (`dotnet run -c Release --project MonteCarloSimulation.Web`), unlock Plus on `/access.html`, and press Find optimal on the defaults (or post the page's default request to `/api/optimal` with the `tier-access` cookie); note the figures, commit nothing
 
 ## Phase 2: Foundational (blocks both stories)
 
-- [ ] T002 [P] Add tests for `Annuity.FiftyNineAndAHalf` and `Annuity.ColaAllowedFromTaxDeferred` (ordinary date, month-end clamping in leap and common years, day before vs the day itself) in MonteCarloSimulation.Core.Tests (a new `AnnuityRuleTests.cs`, no BOM, CRLF)
-- [ ] T003 Add `FiftyNineAndAHalf(DateOnly birthdate)` and `ColaAllowedFromTaxDeferred(DateOnly birthdate, DateOnly purchaseDate)` with their section 72(t)/72(q) comment to MonteCarloSimulation.Core/Annuity.cs; T002 passes
+- [X] T002 [P] Add tests for `Annuity.FiftyNineAndAHalf` and `Annuity.ColaAllowedFromTaxDeferred` (ordinary date, month-end clamping in leap and common years, day before vs the day itself) in MonteCarloSimulation.Core.Tests (a new `AnnuityRuleTests.cs`, no BOM, CRLF)
+- [X] T003 Add `FiftyNineAndAHalf(DateOnly birthdate)` and `ColaAllowedFromTaxDeferred(DateOnly birthdate, DateOnly purchaseDate)` with their section 72(t)/72(q) comment to MonteCarloSimulation.Core/Annuity.cs; T002 passes
 
 **Checkpoint**: commit `#124 Core: the date a household is 59½`
 
