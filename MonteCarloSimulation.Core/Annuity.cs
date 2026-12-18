@@ -23,13 +23,14 @@ namespace MonteCarloSimulation.Core
         // to the month's last day, so a birthday on August 31 gives the last day of February).
         public static DateOnly FiftyNineAndAHalf(DateOnly birthdate) => birthdate.AddYears(59).AddMonths(6);
 
-        // Whether an annuity bought with Tax Deferred money on `purchaseDate` may have the COLA. Before 59½, payments out
-        // of a Tax Deferred account avoid the 10% early-withdrawal penalty only as substantially equal periodic payments
-        // (section 72(t)): a level life annuity qualifies, a COLA's rising payments don't. An annuity bought with after-tax
-        // money (non-qualified) is exempt under section 72(q)(2)(I), so it isn't limited. The engine's own 59½ gate
-        // (RetirementYear.AgeEligible, judged at each model year's start) is a separate, yearly approximation.
-        public static bool ColaAllowedFromTaxDeferred(DateOnly birthdate, DateOnly purchaseDate) =>
-            purchaseDate >= FiftyNineAndAHalf(birthdate);
+        // Whether an annuity bought with Tax Deferred money whose payments start on `firstPayment` (a SPIA's purchase date,
+        // a DIA's start date) may have the COLA. Before 59½, payments out of a Tax Deferred account avoid the 10%
+        // early-withdrawal penalty only as substantially equal periodic payments (section 72(t)): a level life annuity
+        // qualifies, a COLA's rising payments don't. An annuity bought with after-tax money (non-qualified) is exempt under
+        // section 72(q)(2)(I), so it isn't limited. The engine's own 59½ gate (RetirementYear.AgeEligible, judged at each
+        // model year's start) is a separate, yearly approximation.
+        public static bool ColaAllowedFromTaxDeferred(DateOnly birthdate, DateOnly firstPayment) =>
+            firstPayment >= FiftyNineAndAHalf(birthdate);
 
         // The first payment's amount, in actual (nominal) dollars.
         public double MonthlyPayment { get; init; }
