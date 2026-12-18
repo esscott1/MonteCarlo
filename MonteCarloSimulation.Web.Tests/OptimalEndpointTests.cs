@@ -361,5 +361,124 @@ namespace MonteCarloSimulation.Web.Tests
             var checkedValue = Assert.Single(radios, m => m.Groups[2].Success);
             Assert.Equal(SpendingOptimizer.DefaultPaths, int.Parse(checkedValue.Groups[1].Value));
         }
+
+        // --- The survival range ---
+
+        private async Task<string[]> StreamAsync(OptimalRequest request)
+        {
+            using var response = await PostAsync(request);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return (await response.Content.ReadAsStringAsync()).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        }
+
+        // Both ends or neither, each a whole percent from 50 to 99, the minimum below the maximum; each error on its own end
+        [Theory]
+        [InlineData(null, null, null)]
+        [InlineData(80d, 85d, null)]
+        [InlineData(90d, 95d, null)]
+        [InlineData(50d, 51d, null)]
+        [InlineData(49d, 85d, "survivalMin")]
+        [InlineData(90.5, 95d, "survivalMin")]
+        [InlineData(null, 85d, "survivalMin")]
+        [InlineData(80d, 100d, "survivalMax")]
+        [InlineData(80d, 95.5, "survivalMax")]
+        [InlineData(80d, null, "survivalMax")]
+        [InlineData(85d, 85d, "survivalMin")]
+        [InlineData(90d, 80d, "survivalMin")]
+        public void TheSurvivalRange_IsCheckedOnTheEndAtFault(double? min, double? max, string? key)
+        {
+            var request = DefaultRequest();
+            request.SurvivalMin = min;
+            request.SurvivalMax = max;
+
+            var survivalErrors = request.Validate().Keys.Where(k => k.StartsWith("survival")).ToList();
+
+            if (key is null) Assert.Empty(survivalErrors);
+            else Assert.Equal([key], survivalErrors);
+        }
+
+        [Fact]
+        public void BothEndsOutOfRange_AreBothErrors()
+        {
+            var request = DefaultRequest();
+            request.SurvivalMin = 30;
+            request.SurvivalMax = 100;
+
+            var errors = request.Validate();
+
+            Assert.Equal("Survival must be a whole percent from 50 to 99.", errors["survivalMin"]);
+            Assert.Equal("Survival must be a whole percent from 50 to 99.", errors["survivalMax"]);
+        }
+
+        // A fraction reaches validation (the fields are numbers, not integers), so its 400 names the field
+        [Fact]
+        public async Task AFractionalSurvival_IsA400OnItsField()
+        {
+            var request = DefaultRequest();
+            request.SurvivalMin = 90.5;
+            request.SurvivalMax = 95;
+
+            using var response = await PostAsync(request);
+
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var errors = body.RootElement.GetProperty("errors");
+            Assert.Equal("Survival must be a whole percent from 50 to 99.", errors.GetProperty("survivalMin")[0].GetString());
+            Assert.False(errors.TryGetProperty("survivalMax", out _));
+        }
+
+        [Fact]
+        public void TheOptimizerRunsTheRangeSent_And80To85WithoutOne()
+        {
+            var request = DefaultRequest();
+            Assert.Equal(SurvivalRange.Default, request.ToInputs().Survival);
+
+            request.SurvivalMin = 90;
+            request.SurvivalMax = 95;
+            Assert.Equal(new SurvivalRange(90, 95), request.ToInputs().Survival);
+        }
+
+        // Sending 80 and 85 streams exactly what leaving the range out does: the start, the result and every progress event
+        // (in whatever order the worker threads report them)
+        [Fact]
+        public async Task SendingTheDefaultRange_StreamsExactlyWhatLeavingItOutDoes()
+        {
+            var without = DefaultRequest();
+            var with = DefaultRequest();
+            with.SurvivalMin = 80;
+            with.SurvivalMax = 85;
+
+            var expected = await StreamAsync(without);
+            var streamed = await StreamAsync(with);
+
+            Assert.Equal(expected[0], streamed[0]);
+            Assert.Equal(expected[^2], streamed[^2]);
+            Assert.Equal(expected[^1], streamed[^1]);
+            Assert.Equal(expected.Skip(1).SkipLast(2).Order(), streamed.Skip(1).SkipLast(2).Order());
+        }
+
+        // 90-95: the streamed result is the Optimizer's for that range, in as many steps as 80-85 takes
+        [Fact]
+        public async Task A90To95Range_StreamsTheOptimizersResultForIt_InTheSameSteps()
+        {
+            var request = DefaultRequest();
+            request.Paths = 167;
+            request.SurvivalMin = 90;
+            request.SurvivalMax = 95;
+
+            var events = (await StreamAsync(request)).Select(line => JsonDocument.Parse(line).RootElement).ToList();
+
+            var purchase = await TestSpiaRates.PurchaseFor(factory, request);
+            var inputs = request.ToInputs(purchase);
+            Assert.Equal(new SurvivalRange(90, 95), inputs.Survival);
+            var expected = SpendingOptimizer.Optimize(inputs);
+            Assert.Equal("result", events[^2].GetProperty("type").GetString());
+            Assert.Equal(JsonSerializer.Serialize(expected.Optimum, AppJsonOptions), events[^2].GetProperty("optimum").GetRawText());
+            Assert.InRange(expected.Optimum.VerifiedSurvivalRate, 0.90, 0.95);
+
+            var usual = DefaultRequest();
+            usual.Paths = 167;
+            Assert.Equal(SpendingOptimizer.TotalSteps(usual.ToInputs(purchase)), events[0].GetProperty("totalSteps").GetInt32());
+        }
     }
 }

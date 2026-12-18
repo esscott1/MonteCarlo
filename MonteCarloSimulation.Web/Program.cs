@@ -138,6 +138,7 @@ app.MapPost("/api/optimal", async (
 
     var locked = FreeTier.LockedInputs(request, access, freeDefaults.CurrentValue);
     foreach (var (key, message) in FreeTier.LockedOptimizerAnnuity(request, access)) locked[key] = message;
+    foreach (var (key, message) in FreeTier.LockedSurvivalRange(request, access)) locked[key] = message;
     if (locked.Count > 0) return FreeTier.Refused(locked);
     FreeTier.SplitAccounts(request, access, freeDefaults.CurrentValue);
 

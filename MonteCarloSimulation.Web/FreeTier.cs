@@ -102,6 +102,19 @@ namespace MonteCarloSimulation.Web
             return errors;
         }
 
+        // The Optimizer's survival range is the full Optimizer's (Plus): a Free visitor's page holds it at 80-85, so another
+        // range is refused, each end that differs on its own key. /api/optimal's own check: the Scenario runner's
+        // endpoints have no range. Asked after validation, so the range is whole and in order.
+        public static Dictionary<string, string> LockedSurvivalRange(OptimalRequest request, Access access)
+        {
+            var errors = new Dictionary<string, string>();
+            if (access.Can(Features.OptimizerFull)) return errors;
+            var range = request.ToSurvivalRange();
+            if (range.MinPercent != SurvivalRange.Default.MinPercent) errors["survivalMin"] = "Choosing the survival range is a Plus feature.";
+            if (range.MaxPercent != SurvivalRange.Default.MaxPercent) errors["survivalMax"] = "Choosing the survival range is a Plus feature.";
+            return errors;
+        }
+
         public const string CustomReturnsMessage = "Changing returns, std. devs and the correlation is a Plus feature.";
 
         // A Free visitor enters one total per account, so whatever split the request carries, the server splits each total

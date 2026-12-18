@@ -102,11 +102,19 @@ window.RunStory = (() => {
         ];
     }
 
-    // Against the 80-85% range the app aims for. It follows the percent as shown, so 79.8% reads "80%" and is in range.
-    function tip(f) {
+    // Against the 80-85% range the app aims for, or the range chosen on the Optimizer for the run its hand-off started
+    // (`range`: { min, max } in whole percents; none, or 80-85, reads exactly as always). Below the minimum is below the
+    // range; from it to under 5 points above the maximum, close to it; above that, above it. It follows the percent as
+    // shown, so 79.8% reads "80%" and is in range.
+    function tip(f, range) {
+        const min = range?.min ?? 80;
+        const max = range?.max ?? 85;
         const percent = Math.round(f.rate * 100);
-        const key = percent < 80 ? 'story.tip.lower' : percent < 90 ? 'story.tip.inRange' : 'story.tip.more';
-        return say(key, { amount: money(f.monthly) });
+        const level = percent < min ? 0 : percent < max + 5 ? 1 : 2;
+        if (min === 80 && max === 85) {
+            return say(['story.tip.lower', 'story.tip.inRange', 'story.tip.more'][level], { amount: money(f.monthly) });
+        }
+        return say(['story.tip.lowerChosen', 'story.tip.inRangeChosen', 'story.tip.moreChosen'][level], { amount: money(f.monthly), min, max });
     }
 
     return { yearShortfall, facts, survival, markets, tip };

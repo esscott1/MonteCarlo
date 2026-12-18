@@ -109,6 +109,122 @@ namespace MonteCarloSimulation.Optimizer.Tests
             Assert.Equal(21, SpendingOptimizer.SpendAtSurvival(breakEvens, 0.80));   // 80 paths have >= 21
         }
 
+        // --- The survival range ---
+
+        // 80-85 gives exactly the fractions the Optimizer always read at, so its results stay bit-identical
+        [Fact]
+        public void SurvivalRange_DefaultIsExactlyTheOldFractions_AndOtherRangesAreTheirPercents()
+        {
+            var range = SurvivalRange.Default;
+            Assert.Equal((80, 85), (range.MinPercent, range.MaxPercent));
+            Assert.True(range.High == 0.85);
+            Assert.True(range.Midpoint == 0.825);
+            Assert.True(range.Low == 0.80);
+
+            var certain = new SurvivalRange(90, 95);
+            Assert.True(certain.High == 0.95);
+            Assert.True(certain.Midpoint == 0.925);
+            Assert.True(certain.Low == 0.90);
+            Assert.Equal(0.505, new SurvivalRange(50, 51).Midpoint, 12);
+        }
+
+        [Theory]
+        [InlineData(49, 85)]
+        [InlineData(80, 100)]
+        [InlineData(85, 85)]
+        [InlineData(90, 80)]
+        public void SurvivalRange_RefusesPercentsOutside50To99_OrAMinimumNotBelowTheMaximum(int min, int max)
+        {
+            Assert.False(SurvivalRange.IsValid(min, max));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new SurvivalRange(min, max));
+        }
+
+        [Theory]
+        [InlineData(50, 51)]
+        [InlineData(80, 85)]
+        [InlineData(98, 99)]
+        public void SurvivalRange_AcceptsWholePercentsFrom50To99_TheMinimumBelow(int min, int max) =>
+            Assert.True(SurvivalRange.IsValid(min, max));
+
+        private static string Json(OptimizationResult result) => System.Text.Json.JsonSerializer.Serialize(result);
+
+        // Leaving the range out and asking for 80-85 are the same search, purchases included
+        [Fact]
+        public void TheDefaultRange_IsExactlyTheSearchWithoutOne()
+        {
+            var inputs = WithPurchase(700, paths: 40);
+            var explicitDefault = new OptimizationInputs
+            {
+                Template = inputs.Template, SocialSecurity = inputs.SocialSecurity, Paths = inputs.Paths, Purchase = inputs.Purchase,
+                Survival = new SurvivalRange(80, 85)
+            };
+
+            Assert.Equal(Json(SpendingOptimizer.Optimize(inputs)), Json(SpendingOptimizer.Optimize(explicitDefault)));
+        }
+
+        // With one candidate (Tax-optimized, no conversions), each claiming age's three spends are read off that age's own
+        // break-evens at the range's maximum, midpoint and minimum, whatever the range
+        [Fact]
+        public void TheRangesSpends_AreReadOffEachAgesOwnBreakEvens()
+        {
+            var template = Mixed();
+            template.EnableRothConversions = false;
+            const int n = 60;
+            var paths = PathSimulator.SeededPaths(template, n);
+
+            foreach (var range in new[] { SurvivalRange.Default, new SurvivalRange(90, 95) })
+            {
+                var optimum = SpendingOptimizer.Optimize(new OptimizationInputs { Template = template, SocialSecurity = Defaults, Paths = n, Survival = range }).Optimum;
+                Assert.Equal(9, optimum.ClaimingAges.Count);
+                foreach (var age in optimum.ClaimingAges)
+                {
+                    var simulator = new PathSimulator(template, age.StartDate, age.MonthlyBenefit, WithdrawalStrategy.TaxOptimized, RothConversionTarget.None, paths);
+                    var sorted = Enumerable.Range(0, n).Select(path => simulator.BreakEven(path)).Order().ToArray();
+                    Assert.Equal(SpendingOptimizer.SpendAtSurvival(sorted, range.High), age.SpendAt85);
+                    Assert.Equal(SpendingOptimizer.SpendAtSurvival(sorted, range.Midpoint), age.SpendAtMidpoint);
+                    Assert.Equal(SpendingOptimizer.SpendAtSurvival(sorted, range.Low), age.SpendAt80);
+                }
+            }
+        }
+
+        // More certainty costs spending: 90-95 recommends less than 80-85, and its spend really survives 90-95% of the paths
+        [Fact]
+        public void A90To95Range_RecommendsLess_AndItsSpendSurvivesBetween90And95Percent()
+        {
+            var usual = SpendingOptimizer.Optimize(new OptimizationInputs { Template = Mixed(), SocialSecurity = Defaults, Paths = 200 }).Optimum;
+            var certain = SpendingOptimizer.Optimize(new OptimizationInputs
+            {
+                Template = Mixed(), SocialSecurity = Defaults, Paths = 200, Survival = new SurvivalRange(90, 95)
+            }).Optimum;
+
+            Assert.InRange(certain.VerifiedSurvivalRate, 0.90, 0.95);
+            Assert.True(certain.Recommended.SpendAtMidpoint < usual.Recommended.SpendAtMidpoint);
+            Assert.True(certain.Recommended.SpendAt85 <= certain.Recommended.SpendAtMidpoint);
+            Assert.True(certain.Recommended.SpendAtMidpoint <= certain.Recommended.SpendAt80);
+        }
+
+        // The range moves where the spends are read, never how many steps the search takes
+        [Fact]
+        public void TheRange_DoesntChangeTheSteps()
+        {
+            var usual = WithPurchase(700, paths: 40);
+            var certain = new OptimizationInputs
+            {
+                Template = usual.Template, SocialSecurity = usual.SocialSecurity, Paths = usual.Paths, Purchase = usual.Purchase,
+                Survival = new SurvivalRange(90, 95)
+            };
+            int StepsHeard(OptimizationInputs inputs)
+            {
+                int heard = 0;
+                SpendingOptimizer.Optimize(inputs, new OptimizationListener { StepDone = (_, _) => Interlocked.Increment(ref heard) }, CancellationToken.None);
+                return heard;
+            }
+
+            Assert.Equal(SpendingOptimizer.TotalSteps(usual), SpendingOptimizer.TotalSteps(certain));
+            Assert.Equal(SpendingOptimizer.TotalSteps(usual), StepsHeard(certain));
+            Assert.Equal(StepsHeard(usual), StepsHeard(certain));
+        }
+
         // --- Break-even search ---
 
         [Fact]

@@ -82,6 +82,9 @@ function readRequest() {
         annuitySex: Paywall.can('annuity-gender') ? optimalForm.elements['annuitySex'].value : 'male',
         // Unticked (Plus), the Optimizer skips the purchase search; a Free visitor's stays ticked
         considerAnnuities: optimalForm.elements['considerAnnuities'].checked,
+        // The survival range aimed for (a Free visitor's fields are locked at 80 and 85, and still sent)
+        survivalMin: Number(data.get('survivalMin')),
+        survivalMax: Number(data.get('survivalMax')),
         ...Inputs.readAssetMix(optimalForm),
     };
 }
@@ -243,8 +246,11 @@ function renderClaimingTable(optimum) {
                 <td>${t(`target.short.${c.rothConversionTarget}`)}</td>
             </tr>`;
     }).join('');
+    // The three spends are read at the range the result was found with: its maximum, midpoint and minimum
+    const range = Inputs.survivalRange(lastRequest);
+    const values = { max: range.max, mid: Inputs.survivalTarget(range), min: range.min };
     const headings = ['startAt', 'firstPayment', 'monthlyBenefit', 'totalSs', 'spend85', 'spend825', 'spend80', 'order', 'convertsTo']
-        .map((key) => `<th>${t(`optimal.table.${key}`)}</th>`).join('');
+        .map((key) => `<th>${t(`optimal.table.${key}`, values)}</th>`).join('');
     return `
         <div class="table-scroll">
             <table class="run-table">
@@ -277,14 +283,16 @@ function annuityTeaserLine(teaser) {
     return `${text} <span class="paid-badge" data-feature="annuity" hidden></span>`;
 }
 
-// The recommendation card in the tile beside the inputs
+// The recommendation card in the tile beside the inputs, judged against the range the result was found with (the
+// request behind it), not the fields as edited since
 function renderCard(optimum) {
     const r = optimum.recommended;
-    const inBand = optimum.verifiedSurvivalRate >= 0.8 && optimum.verifiedSurvivalRate <= 0.85;
-    const bandNote = inBand ? '' : `<p><em>${t('optimal.bandNote')}</em></p>`;
+    const range = Inputs.survivalRange(lastRequest);
+    const inBand = optimum.verifiedSurvivalRate >= range.min / 100 && optimum.verifiedSurvivalRate <= range.max / 100;
+    const bandNote = inBand ? '' : `<p><em>${t('optimal.bandNote', range)}</em></p>`;
     return `
         <div class="summary-box ${inBand ? 'ok' : 'warn'}">
-            <p>${t('optimal.spendAbout', { amount: perMonth(r.spendAtMidpoint), at85: perMonth(r.spendAt85), at80: perMonth(r.spendAt80) })}</p>
+            <p>${t('optimal.spendAbout', { amount: perMonth(r.spendAtMidpoint), atMax: perMonth(r.spendAt85), atMin: perMonth(r.spendAt80), max: range.max, min: range.min })}</p>
             ${purchaseLine(optimum.purchase, optimum.arrivalPurchases?.length > 0)}
             ${(optimum.arrivalPurchases ?? []).map((a) => `<p>${arrivalPurchaseText(a)}</p>`).join('')}
             <p>${t('optimal.startSs', { age: r.age, date: formatMonthYear(r.startDate), benefit: formatCurrency(r.monthlyBenefit), total: formatCurrency(r.totalSocialSecurity) })}</p>
@@ -431,6 +439,44 @@ optimalForm.addEventListener('submit', async (e) => {
     }
 });
 
+// The survival range (Plus): whole percents from 50 to 99, the minimum below the maximum. The fields say what's wrong in
+// the page's language (a locked field is readonly, so the browser never checks it), and the introduction and the
+// Simulated markets hint name the range as entered: the last valid one while a field isn't.
+const SURVIVAL_LOWEST = 50;
+const SURVIVAL_HIGHEST = 99;
+let lastValidRange = { min: 80, max: 85 };
+
+function checkSurvivalRange() {
+    const minField = optimalForm.elements['survivalMin'];
+    const maxField = optimalForm.elements['survivalMax'];
+    const whole = (field) => {
+        const value = field.value.trim() === '' ? NaN : Number(field.value);
+        return Number.isInteger(value) && value >= SURVIVAL_LOWEST && value <= SURVIVAL_HIGHEST ? value : null;
+    };
+    const min = whole(minField);
+    const max = whole(maxField);
+    const message = (field, ok) => (field.readOnly || ok ? '' : t('optimal.survivalInvalid'));
+    minField.setCustomValidity(message(minField, min !== null));
+    maxField.setCustomValidity(message(maxField, max !== null));
+    if (min !== null && max !== null) {
+        if (min < max) lastValidRange = { min, max };
+        else if (!minField.readOnly) minField.setCustomValidity(t('optimal.survivalOrder'));
+    }
+    renderRangeText();
+}
+
+function renderRangeText() {
+    document.getElementById('optimal-intro').innerHTML = t('optimal.intro', lastValidRange);
+    document.getElementById('paths-hint').innerHTML = t('optimal.pathsHint', lastValidRange);
+}
+
+function initSurvivalRange() {
+    ['survivalMin', 'survivalMax'].forEach((name) => optimalForm.elements[name].addEventListener('input', checkSurvivalRange));
+    // Once the page's text has loaded, so the introduction is in its language; a lock or unlock changes readOnly
+    I18n.ready.then(checkSurvivalRange);
+    document.addEventListener('paywall:change', checkSurvivalRange);
+}
+
 // "Run in Scenario runner": hand the recommendation and the inputs behind it (the asset mix included) to the Scenario
 // runner (index.html), which fills its form and runs. It re-picks the withdrawal order and conversion line with its own test.
 function simulatorHandoff(optimum) {
@@ -439,6 +485,7 @@ function simulatorHandoff(optimum) {
     // A suggested annuity was paid for from the balances: the runner starts with what's left, and the annuity
     const bought = optimum.purchase?.amount > 0 ? optimum.purchase : null;
     const left = (field) => cents(q[field] - taken(field, bought));
+    const range = Inputs.survivalRange(q);
     return {
         version: 3,
         recommendedAge: r.age,
@@ -460,6 +507,10 @@ function simulatorHandoff(optimum) {
         annualStandardDeduction: q.annualStandardDeduction,
         filingStatus: q.filingStatus,
         enableRothConversions: q.enableRothConversions,
+        // The survival range the result was found with (missing in older hand-offs, meaning 80-85): the runner's note names
+        // its midpoint, and the run it starts compares its survival with it
+        survivalMin: range.min,
+        survivalMax: range.max,
         // The Retire On purchase first: cola, bought with the app's COLA (its monthlyPayment is the first year's); missing
         // in older hand-offs, meaning none. taxDeferred: false when bought with after-tax money (missing means true), and
         // saleTax the estimated tax on the Brokerage sold for it, already out of the Brokerage balance. Then each one
@@ -520,6 +571,7 @@ document.addEventListener('paywall:change', render);
 // Switching language redraws what's on screen; nothing re-runs
 document.addEventListener('i18n:change', () => {
     Inputs.updateAllocation(optimalForm);
+    checkSurvivalRange();
     Inputs.updateBalanceTotals(optimalForm);
     render();
     renderPurchaseNotes();
@@ -538,3 +590,4 @@ Inputs.initCollapsibleInputs(optimalForm);
 Inputs.initFormFootnotes(optimalForm);
 optimalForm.elements['considerAnnuities'].addEventListener('change', renderPurchaseNotes);
 initRunInSimulator();
+initSurvivalRange();

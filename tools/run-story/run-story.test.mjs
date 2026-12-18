@@ -89,6 +89,26 @@ test('the tip compares the survival, as shown, with the 80-85% range', () => {
     assert.deepEqual(plain(tip({ rate: 0.5, monthly: 6000 }).values), { amount: '$6,000' });
 });
 
+test('the 80-85% range passed in reads exactly as none', () => {
+    for (const rate of [0.79, 0.795, 0.89, 0.9, 0.5]) {
+        assert.deepEqual(plain(tip({ rate, monthly: 6000 }, { min: 80, max: 85 })), plain(tip({ rate, monthly: 6000 })));
+        assert.deepEqual(plain(tip({ rate, monthly: 6000 }, null)), plain(tip({ rate, monthly: 6000 })));
+    }
+});
+
+test('after a hand-off with another range, the tip compares with the range chosen on the Optimizer', () => {
+    const range = { min: 90, max: 95 };
+    const at = (rate) => tip({ rate, monthly: 6000 }, range).key;
+    assert.equal(at(0.89), 'story.tip.lowerChosen');
+    assert.equal(at(0.895), 'story.tip.inRangeChosen');
+    assert.equal(at(0.99), 'story.tip.inRangeChosen');
+    assert.equal(at(1), 'story.tip.moreChosen');
+    assert.deepEqual(plain(tip({ rate: 0.5, monthly: 6000 }, range).values), { amount: '$6,000', min: 90, max: 95 });
+    // Close runs to under 5 points above the maximum: for 60-70, below 75%
+    assert.equal(tip({ rate: 0.74, monthly: 6000 }, { min: 60, max: 70 }).key, 'story.tip.inRangeChosen');
+    assert.equal(tip({ rate: 0.75, monthly: 6000 }, { min: 60, max: 70 }).key, 'story.tip.moreChosen');
+});
+
 test('a run that didn\'t happen is reported as such, with the server\'s first message translated', () => {
     assert.deepEqual(plain(facts({ kind: 'errors', errors: { years: ['Years must be positive.'] } })), { ok: false, message: 'translated: Years must be positive.' });
     assert.deepEqual(plain(facts({ kind: 'failed', message: 'offline' })), { ok: false, message: 'offline' });
