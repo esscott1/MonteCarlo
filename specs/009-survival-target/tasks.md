@@ -72,10 +72,10 @@
 
 **Independent Test**: the Node test below passes; quickstart.md step 6 behaves as written.
 
-- [ ] T021 [P] [US4] Tests in tools/run-story/run-story.test.mjs: `tip(f)` and `tip(f, { min: 80, max: 85 })` give `story.tip.lower` at 79%, `inRange` at 80% and 89%, `more` at 90%; `tip(f, { min: 90, max: 95 })` gives `story.tip.lowerChosen` at 89%, `inRangeChosen` at 90% and 99%, `moreChosen` at 100%, with `min` 90 and `max` 95 in its values
-- [ ] T022 [US4] In MonteCarloSimulation.Web/wwwroot/run-story.js: `tip(f, range)` with the range's thresholds (below min; below max + 5; else) on the rounded percent, today's keys for 80-85 and the `…Chosen` keys otherwise (quoted strings), values `{ amount, min, max }`
-- [ ] T023 [US4] In MonteCarloSimulation.Web/wwwroot/optimal.js `simulatorHandoff` adds `survivalMin`/`survivalMax` (from `Inputs.survivalRange(lastRequest)`); in MonteCarloSimulation.Web/wwwroot/app.js `handoffText` passes `target: Inputs.survivalTarget(Inputs.survivalRange(handoff))` to `runner.handoff`, the results view adds `survivalRange` for the run an Optimal-page hand-off started (`handoff && !handoff.kind`), and `storyLines` passes it to `RunStory.tip`; update the comments there
-- [ ] T024 [US4] In en.json and es.json: `runner.handoff` says `{target}%` where it said 82.5%; add `story.tip.lowerChosen`, `story.tip.inRangeChosen`, `story.tip.moreChosen` ("… the {min}–{max}% range you chose on the Optimizer …") with their Spanish
+- [X] T021 [P] [US4] Tests in tools/run-story/run-story.test.mjs: `tip(f)` and `tip(f, { min: 80, max: 85 })` give `story.tip.lower` at 79%, `inRange` at 80% and 89%, `more` at 90%; `tip(f, { min: 90, max: 95 })` gives `story.tip.lowerChosen` at 89%, `inRangeChosen` at 90% and 99%, `moreChosen` at 100%, with `min` 90 and `max` 95 in its values
+- [X] T022 [US4] In MonteCarloSimulation.Web/wwwroot/run-story.js: `tip(f, range)` with the range's thresholds (below min; below max + 5; else) on the rounded percent, today's keys for 80-85 and the `…Chosen` keys otherwise (quoted strings), values `{ amount, min, max }`
+- [X] T023 [US4] In MonteCarloSimulation.Web/wwwroot/optimal.js `simulatorHandoff` adds `survivalMin`/`survivalMax` (from `Inputs.survivalRange(lastRequest)`); in MonteCarloSimulation.Web/wwwroot/app.js `handoffText` passes `target: Inputs.survivalTarget(Inputs.survivalRange(handoff))` to `runner.handoff`, the results view adds `survivalRange` for the run an Optimal-page hand-off started (`handoff && !handoff.kind`), and `storyLines` passes it to `RunStory.tip`; update the comments there
+- [X] T024 [US4] In en.json and es.json: `runner.handoff` says `{target}%` where it said 82.5%; add `story.tip.lowerChosen`, `story.tip.inRangeChosen`, `story.tip.moreChosen` ("… the {min}–{max}% range you chose on the Optimizer …") with their Spanish
 
 **Checkpoint**: commit `#126 The hand-off carries the range to the Scenario runner`
 

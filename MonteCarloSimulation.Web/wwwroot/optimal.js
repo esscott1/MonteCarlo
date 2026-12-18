@@ -529,6 +529,7 @@ function simulatorHandoff(optimum) {
     // A suggested annuity was paid for from the balances: the runner starts with what's left, and the annuity
     const bought = optimum.purchase?.amount > 0 ? optimum.purchase : null;
     const left = (field) => cents(q[field] - taken(field, bought));
+    const range = Inputs.survivalRange(q);
     return {
         version: 3,
         recommendedAge: r.age,
@@ -550,6 +551,10 @@ function simulatorHandoff(optimum) {
         annualStandardDeduction: q.annualStandardDeduction,
         filingStatus: q.filingStatus,
         enableRothConversions: q.enableRothConversions,
+        // The survival range the result was found with (missing in older hand-offs, meaning 80-85): the runner's note names
+        // its midpoint, and the run it starts compares its survival with it
+        survivalMin: range.min,
+        survivalMax: range.max,
         // The Retire On purchase first: cola, bought with the app's COLA (its monthlyPayment is the first year's); missing
         // in older hand-offs, meaning none. taxDeferred: false when bought with after-tax money (missing means true), and
         // saleTax the estimated tax on the Brokerage sold for it, already out of the Brokerage balance. Then each one

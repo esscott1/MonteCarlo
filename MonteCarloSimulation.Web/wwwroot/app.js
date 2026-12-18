@@ -1066,10 +1066,11 @@ function survivalFace(survival) {
 }
 
 // The run in plain words, as Gordon says it: a typical market and the weakest 10%, then how the survival compares with
-// the 80-85% range - left out after Optimize, whose spend already aims for it (its note above the results says so)
+// the 80-85% range (or, for the run an Optimal-page hand-off started, the range the Optimizer aimed for) - left out after
+// Optimize, whose spend already aims for it (its note above the results says so)
 function storyLines(view) {
     const facts = RunStory.facts(view);
-    return [...RunStory.markets(facts), ...(view.fromOptimize ? [] : [RunStory.tip(facts)])];
+    return [...RunStory.markets(facts), ...(view.fromOptimize ? [] : [RunStory.tip(facts, view.survivalRange)])];
 }
 
 function renderSummary(view) {
@@ -1482,10 +1483,13 @@ form.addEventListener('submit', async (e) => {
             const data = await response.json();
             // taxDetail is false when the server left out the year-by-year tax detail (FreeRunView)
             // fromOptimize: the run Optimize started (its hand-off note is still up)
+            // survivalRange: the run an Optimal-page hand-off started (its handoff has no kind) compares its survival with
+            // the range the Optimizer aimed for; every other run with 80-85
             view = {
                 kind: 'results', parameters: data.parameters, output: data.output, taxDetail: data.taxDetail !== false,
                 taxDetailYears: data.taxDetailYears ?? 0, request: payload,
                 fromOptimize: handoff?.kind === 'optimized' || handoff?.kind === 'optimizedTeaser',
+                survivalRange: handoff && !handoff.kind ? Inputs.survivalRange(handoff) : null,
             };
             chartData = { points: data.output.balanceBands, runs: data.output.result.runs.length };
         }
@@ -1699,10 +1703,12 @@ function handoffText() {
             + saleTax(a)
             + arrivalAnnuitiesText(handoff.annuities);
     }
+    // The Optimal page's hand-off: the spend survived the midpoint of the range it was found with (82.5% without one)
     return t('runner.handoff', {
         age: handoff.recommendedAge,
         amount: formatCurrency(handoff.withdrawalMonthly),
         iterations: handoff.iterations,
+        target: Inputs.survivalTarget(Inputs.survivalRange(handoff)),
     }) + saleTax(handoff.annuity) + arrivalAnnuitiesText(handoff.annuities);
 }
 
