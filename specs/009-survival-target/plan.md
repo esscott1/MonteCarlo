@@ -32,7 +32,7 @@ The Optimizer reads three spends off each claiming age's sorted break-evens at f
 
 | Principle | How this plan meets it |
 |---|---|
-| I. The goal decides | The rules that choose the withdrawal order, conversion line and purchases are unchanged; only the survival they're judged at moves, and only when a Plus visitor moves it. 80-85% stays the default and the range the Strategy Lab measured at. FR-014 amends principle I's wording in this PR (MINOR, 1.1.0 → 1.2.0, the owner's call), so the constitution describes the feature; the lab-rerun rule is read as not applying, since no choice's rule changes. |
+| I. The goal decides | The rules that choose the withdrawal order, conversion line and purchases are unchanged; only the survival they're judged at moves, and only when a Plus visitor moves it. 80-85% stays the default and the range the Strategy Lab measured at. FR-014 amends principle I's wording in this PR (MAJOR, 1.1.0 → 2.0.0, the owner's call: the goal is redefined), so the constitution describes the feature; the lab-rerun rule is read as not applying, since no choice's rule changes. |
 | II. One engine | No financial math changes: Core is untouched, and the Optimizer still reads its spends with `SpendAtSurvival`. The page's percent formatting is presentation only. |
 | III. Tested before it ships | Optimizer and Web tests pin the range (exact fractions, the spends read off the same break-evens, unchanged step counts, the default bit-identical, validation, the Free 403); a Node test pins the comparison sentence; both suites run; the page is checked in a browser. |
 | IV. English and Spanish | Every new or reworded string is in `en.json`/`es.json` or a `data-i18n` key with its Spanish; server messages get `server.*` templates and the fields `field.*` names; the review sheet is regenerated. |
@@ -198,8 +198,8 @@ Then `node tools/i18n/review-sheet.mjs`.
 
 - `CLAUDE.md`: the Goal (80-85% the default and the range every choice was measured at; the Optimizer's range for Plus); the Optimizer paragraph (`SurvivalRange`, `OptimizationInputs.Survival`, what the three spend fields mean, `survivalMin`/`survivalMax`, `FreeTier.LockedSurvivalRange`); the Optimal page paragraph (the fieldset; the intro, hint, card and table follow the range); the hand-off (`survivalMin`/`survivalMax`, the note's `{target}`); the results summary's comparison sentence (`view.survivalRange`, the "Chosen" keys).
 - README: the Optimizer paragraph (the range, Plus, default 80-85).
-- `.specify/memory/constitution.md`: principle I (80-85% the default and the measuring range; a Plus visitor may aim the Optimizer elsewhere; moving the target isn't a change to the choices), version 1.2.0 (MINOR: new guidance added to a principle, the owner's decision), Last Amended 2026-12-18. The speckit-constitution skill's Sync Impact Report is scratch material removed before commit, and the file carries none, so the report is recorded here instead:
-  - Version: 1.1.0 → 1.2.0. Modified principle: I. The goal decides (title unchanged). Added or removed sections: none. Templates needing updates: none (`.specify/templates/*` don't quote principle I's range). Follow-ups: none.
+- `.specify/memory/constitution.md`: principle I (80-85% the default and the measuring range; a Plus visitor may aim the Optimizer elsewhere; moving the target isn't a change to the choices), version 2.0.0 (MAJOR: the principle is redefined, the owner's decision), Last Amended 2026-12-18. The speckit-constitution skill's Sync Impact Report is scratch material removed before commit, and the file carries none, so the report is recorded here instead:
+  - Version: 1.1.0 → 2.0.0. Modified principle: I. The goal decides (title unchanged). Added or removed sections: none. Templates needing updates: none (`.specify/templates/*` don't quote principle I's range). Follow-ups: none.
 
 ## Complexity Tracking
 
@@ -210,7 +210,7 @@ None.
 A consistency pass over spec.md, plan.md and tasks.md before implementation:
 
 - **Coverage**: every FR (001-014) and buildable SC (001-005) maps to at least one task; no task lacks a requirement. FR-009's "a hand-off without a range reads as 80-85" rests on `Inputs.survivalRange`'s defaults, checked in the browser (T030), since the hand-off code is DOM-bound and has no Node test.
-- **Fixed**: FR-014 said the plan would propose PATCH or MAJOR for the constitution; the owner decided MINOR (1.1.0 → 1.2.0). spec.md now says so, in FR-014 and the review notes.
+- **Fixed**: FR-014 said the plan would propose PATCH or MAJOR for the constitution; the owner decided MAJOR (1.1.0 → 2.0.0). spec.md now says so, in FR-014 and the review notes.
 - **Fixed**: the first clarification (the asset mix stays the user's input) is confirmed by the owner (2026-12-18); spec.md marks it confirmed.
 - **Noted, not a conflict**: `optimal.bandNote` is reworded for every range, 80-85 included (FR-005 asks for wording that holds for both causes). FR-010's bit-identical promise covers results and the stream, not page text, so this is consistent.
 - **Constitution**: principle I's current wording (80-85% as the goal) conflicts with the feature until T027 amends it in the same PR, as its governance requires; no other principle is affected.

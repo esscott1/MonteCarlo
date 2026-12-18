@@ -134,7 +134,7 @@ A Plus visitor who found the 90-95 answer presses Run in Scenario runner. The ru
 - **FR-011**: The number of steps the Optimizer reports MUST NOT depend on the range.
 - **FR-012**: The runner's Optimize button, Optimize Social Security, Gordon, the splash page, the Strategy Lab and Model Info MUST keep 80-85%.
 - **FR-013**: Every new or changed visible string, and the server's new messages, MUST be in English and Spanish, the server's messages translated on the page like the other server messages (`server.*` templates, and `field.*` names for the two fields).
-- **FR-014**: The same PR MUST bring principle I of the constitution and CLAUDE.md's Goal into agreement with the feature: 80-85% stays the app's default and the range every model choice was measured at, and the Optimal page lets a Plus visitor aim for another range. The constitution's version and dates are raised per its governance (a MINOR raise, 1.1.0 to 1.2.0: the owner's decision, 2026-12-18, since the principle gains guidance rather than being redefined). CLAUDE.md's Optimizer and hand-off descriptions are updated likewise.
+- **FR-014**: The same PR MUST bring principle I of the constitution and CLAUDE.md's Goal into agreement with the feature: 80-85% stays the app's default and the range every model choice was measured at, and the Optimal page lets a Plus visitor aim for another range. The constitution's version and dates are raised per its governance (a MAJOR raise, 1.1.0 to 2.0.0: the owner's decision, 2026-12-18, since the goal is no longer fixed at 80-85%). CLAUDE.md's Optimizer and hand-off descriptions are updated likewise.
 
 ### Key Entities
 
@@ -180,7 +180,7 @@ A Plus visitor who found the 90-95 answer presses Run in Scenario runner. The ru
 **For the owner to decide or confirm** (none blocks planning; each has a default):
 - The first clarification: "allocation" read as the Optimizer's recommendations, not the asset mix. (Confirmed by the owner, 2026-12-18: the asset mix stays the user's input.)
 - The other clarifications' defaults (50-99, Plus only, Free refused with a 403, scope limited to the Optimal page and its hand-off).
-- The constitution change (FR-014): decided by the owner as a MINOR raise (2026-12-18). The goal becomes "80-85% by default, the user's range on the Optimizer".
+- The constitution change (FR-014): decided by the owner as a MAJOR raise, 2.0.0 (2026-12-18). The goal becomes "80-85% by default, the user's range on the Optimizer".
 - No Strategy Lab rerun: the order and conversion choices were measured only at 82.5%.
 - Whether to require a minimum width (for example 2 points) so a range is always reachable at 167 markets. The spec allows one-point ranges and relies on the note.
 

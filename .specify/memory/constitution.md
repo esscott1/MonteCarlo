@@ -77,4 +77,4 @@ This constitution and `CLAUDE.md` must agree; when they differ, fix whichever is
 Amendments are made by pull request, with the version raised (MAJOR for a removed or redefined
 principle, MINOR for a new one, PATCH for wording) and the dates updated.
 
-**Version**: 1.2.0 | **Ratified**: 2026-10-30 | **Last Amended**: 2026-12-18
+**Version**: 2.0.0 | **Ratified**: 2026-10-30 | **Last Amended**: 2026-12-18
