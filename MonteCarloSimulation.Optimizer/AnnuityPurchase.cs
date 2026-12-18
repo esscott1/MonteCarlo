@@ -15,6 +15,9 @@ namespace MonteCarloSimulation.Optimizer
     //     the sale takes basis and gain in proportion, as Accounts.SellBrokerage does. Roth pays the rest, tax-free:
     //     its basis (contributions) first, then its gains, which are reachable only at 59.5 or older on the Retire On
     //     date (Accounts.EligibleRoth).
+    // Before 59½ on the purchase date, a Tax Deferred purchase is weighed level only: payments from a Tax Deferred account
+    // before 59½ must stay equal to avoid the early-withdrawal penalty (section 72(t)), and a COLA's payments rise each year.
+    // After-tax purchases may have the COLA at any age (Annuity.ColaAllowedFromTaxDeferred).
     // Pure: it changes a copy of the template.
     public static class AnnuityPurchase
     {
@@ -53,25 +56,28 @@ namespace MonteCarloSimulation.Optimizer
             return Enumerable.Range(1, Math.Max(0, count)).Select(k => k * step).ToList();
         }
 
-        // What to try: every Tax Deferred size as a level SPIA, each again with a COLA when the options say to, then the
-        // same for the after-tax sizes when the options weigh those
+        // What to try: every Tax Deferred size as a level SPIA, each again with a COLA when the options say to and the
+        // household is 59½ on the Retire On date, then the same for the after-tax sizes when the options weigh those (with
+        // the COLA at any age)
         public static IReadOnlyList<AnnuityCandidate> Candidates(SimulationParameters template, AnnuityPurchaseOptions options)
         {
             var candidates = new List<AnnuityCandidate>();
-            void Add(IReadOnlyList<double> amounts, AnnuityFunding funding)
+            void Add(IReadOnlyList<double> amounts, AnnuityFunding funding, bool cola)
             {
                 candidates.AddRange(amounts.Select(amount => new AnnuityCandidate(amount, Cola: false, funding)));
-                if (options.ConsiderCola) candidates.AddRange(amounts.Select(amount => new AnnuityCandidate(amount, Cola: true, funding)));
+                if (cola) candidates.AddRange(amounts.Select(amount => new AnnuityCandidate(amount, Cola: true, funding)));
             }
-            Add(Amounts(template, options), AnnuityFunding.TaxDeferred);
-            if (options.ConsiderAfterTax) Add(AfterTaxAmounts(template, options), AnnuityFunding.AfterTax);
+            Add(Amounts(template, options), AnnuityFunding.TaxDeferred,
+                options.ConsiderCola && Annuity.ColaAllowedFromTaxDeferred(template.Birthdate, template.RetirementDate));
+            if (options.ConsiderAfterTax) Add(AfterTaxAmounts(template, options), AnnuityFunding.AfterTax, options.ConsiderCola);
             return candidates;
         }
 
         // The chances to buy with money arriving (AnnuityPurchaseOptions.ArrivalRates), by date and then index: each
         // money-arriving row with a positive rate, on January 1 after it arrives (MoneyArrival.PurchaseDate) when that's
         // before the plan ends, with at least one Step of it left after the template's own planned purchases with it.
-        // None once the template holds MaxAnnuities annuities.
+        // None once the template holds MaxAnnuities annuities. Tax Deferred money may buy a COLA only from 59½ on that
+        // date (ArrivalOpportunity.ColaAllowed).
         public static IReadOnlyList<ArrivalOpportunity> ArrivalOpportunities(SimulationParameters template, AnnuityPurchaseOptions options)
         {
             var rates = options.ArrivalRates;
@@ -86,7 +92,8 @@ namespace MonteCarloSimulation.Optimizer
                 double available = arrival.Amount - PlannedWith(template, i);
                 if (date >= end || StepsUpTo(available, options.Step).Count == 0) continue;
                 var funding = arrival.Kind == MoneyKind.TaxDeferred ? AnnuityFunding.TaxDeferred : AnnuityFunding.AfterTax;
-                opportunities.Add(new ArrivalOpportunity(i, date, rate, available, funding));
+                bool colaAllowed = funding == AnnuityFunding.AfterTax || Annuity.ColaAllowedFromTaxDeferred(template.Birthdate, date);
+                opportunities.Add(new ArrivalOpportunity(i, date, rate, available, funding, colaAllowed));
             }
             return opportunities.OrderBy(o => o.Date).ThenBy(o => o.ArrivalIndex).ToList();
         }
@@ -98,12 +105,13 @@ namespace MonteCarloSimulation.Optimizer
                 .Sum(a => a.Purchase!.Price);
 
         // What to try with one arrival's money: every Step up to what's left of it, level, then each again with the COLA
-        // when the options weigh COLAs, paid the arrival's way
+        // when the options weigh COLAs and the opportunity allows one (ArrivalOpportunity.ColaAllowed), paid the arrival's way
         public static IReadOnlyList<AnnuityCandidate> ArrivalCandidates(ArrivalOpportunity opportunity, AnnuityPurchaseOptions options)
         {
             var amounts = StepsUpTo(opportunity.Available, options.Step);
             var candidates = amounts.Select(amount => new AnnuityCandidate(amount, Cola: false, opportunity.Funding)).ToList();
-            if (options.ConsiderCola) candidates.AddRange(amounts.Select(amount => new AnnuityCandidate(amount, Cola: true, opportunity.Funding)));
+            if (options.ConsiderCola && opportunity.ColaAllowed)
+                candidates.AddRange(amounts.Select(amount => new AnnuityCandidate(amount, Cola: true, opportunity.Funding)));
             return candidates;
         }
 

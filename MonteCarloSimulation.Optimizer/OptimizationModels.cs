@@ -19,21 +19,26 @@ namespace MonteCarloSimulation.Optimizer
     // A SPIA bought on the Retire On date with Tax Deferred money (a qualified annuity: no tax at purchase, every payment
     // ordinary income), in multiples of Step up to the whole Tax Deferred balance. MonthlyPer100k is the current best
     // payout per $100,000 for the household's age then, as of RateAsOf. ConsiderCola also weighs each size with the app's
-    // COLA (2% a year, starting 10% lower); ConsiderAfterTax also weighs a non-qualified one bought with Brokerage and
+    // COLA (2% a year, starting 10% lower), except a Tax Deferred purchase before 59½ on its purchase date
+    // (Annuity.ColaAllowedFromTaxDeferred); ConsiderAfterTax also weighs a non-qualified one bought with Brokerage and
     // then Roth money (AnnuityPurchase).
     //
     // ArrivalRates prices a SPIA bought with money arriving (Template.MoneyArrivals, by index), on January 1 after it
     // arrives: today's payout per $100,000 at the household's age on that date. A null list, a missing index, a null
     // entry or a rate of 0 or less means no purchase with that money. Purchases with it are weighed level and, with
-    // ConsiderCola, with the COLA; Tax Deferred money buys a qualified annuity, after-tax money a non-qualified one.
+    // ConsiderCola, with the COLA (Tax Deferred money only from 59½ on the purchase date); Tax Deferred money buys a
+    // qualified annuity, after-tax money a non-qualified one.
     public sealed record AnnuityPurchaseOptions(
         double MonthlyPer100k, string RateAsOf, double Step = AnnuityPurchase.DefaultStep, bool ConsiderCola = false, bool ConsiderAfterTax = false,
         IReadOnlyList<double?>? ArrivalRates = null);
 
     // A chance to buy with money arriving: Template.MoneyArrivals[ArrivalIndex], on Date (January 1 after it arrives), at
     // MonthlyPer100k, with up to Available of it (what the template's own planned purchases leave), Funding saying how
-    // the annuity is taxed (Tax Deferred money: qualified; after-tax money: its price is its basis)
-    public sealed record ArrivalOpportunity(int ArrivalIndex, DateOnly Date, double MonthlyPer100k, double Available, AnnuityFunding Funding);
+    // the annuity is taxed (Tax Deferred money: qualified; after-tax money: its price is its basis). ColaAllowed: whether a
+    // purchase with it may have the COLA - always for after-tax money, for Tax Deferred money only when Date is on or
+    // after the household's 59½ date (Annuity.ColaAllowedFromTaxDeferred)
+    public sealed record ArrivalOpportunity(
+        int ArrivalIndex, DateOnly Date, double MonthlyPer100k, double Available, AnnuityFunding Funding, bool ColaAllowed = true);
 
     // Where a purchase's money comes from: Tax Deferred (a qualified annuity) or after-tax money, Brokerage then Roth
     // (a non-qualified one)
