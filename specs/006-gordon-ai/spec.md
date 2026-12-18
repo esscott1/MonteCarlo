@@ -134,6 +134,7 @@ The model deployment and the app's keyless access to it are defined in the repo'
 - **The visitor switches language** mid-conversation: Gordon answers from then on in the new language; earlier messages stay as they were.
 - **Off-topic requests** (unrelated to retirement planning or the app) and attempts to make Gordon ignore its role: Gordon declines briefly and steers back. Nothing a visitor types can make Gordon change inputs the app doesn't allow, act for another visitor, or reveal its instructions.
 - **Requests for personal financial advice** beyond what the app models (specific funds, tax filing, legal questions): Gordon explains what the app's results show and that it isn't a financial advisor.
+- **The AI is off or failing on the Optimizer**: the scripted guide exists only on the Scenario runner, so the Optimizer's panel shows a note that the full conversation is unavailable, with a link to the Scenario runner's guided setup.
 - **The AI takes too long or errors mid-reply**: the visitor sees a message saying so within a bounded time, the question doesn't count against their 50, and the scripted guide is offered.
 - **A Plus visitor's access expires** mid-conversation: the next message is refused like a Free visitor's, with a link to enter a code again; the conversation so far stays visible until the session ends.
 - **The hourly limit resets**: a visitor refused at the 51st question can ask again once the oldest of their 50 questions is more than an hour old.
@@ -218,7 +219,7 @@ The model deployment and the app's keyless access to it are defined in the repo'
 - **Two switches.** Enable Gordon (existing) shows or hides Gordon entirely; a new AI switch chooses the AI conversation or the scripted fallback for Plus visitors. Both are on Observe.
 - **A "visitor" for the limit** is one browser with paid access; the plan decides how to identify it (the access cookie, the caller's address, or both).
 - **"Straight away" means no confirmation step**, but Gordon still says what it filled in and assumed, so the visitor can correct it in the next message.
-- **The scripted Gordon's Plus offer** (aimed at Free visitors) no longer has an audience and is removed with Free's access to the script.
+- **The scripted Gordon's Plus offer** (aimed at Free visitors) no longer has an audience: Free visitors don't see Gordon. Its code stays, unreachable, for a later Free Gordon.
 - **Model:** the Haiku model the earlier Terraform planned, hosted on Azure in the Web App's subscription and region pair the earlier attempt chose. A newer Haiku version may be used if it is what Azure offers when the plan is made.
 - **Limits are the owner's Observe settings.** Their starting values (50 questions an hour, 2,000 characters, 3 runs per question) and the token caps' defaults and every limit's allowed range are set in the plan.
 - **Gordon isn't a financial advisor.** It explains what the app models and its results; it doesn't recommend specific investments or give tax-filing or legal advice.
