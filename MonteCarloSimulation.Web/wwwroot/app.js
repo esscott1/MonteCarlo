@@ -323,7 +323,8 @@ function initAnnuityCola(row) {
 
 // A row's values, as given (an annuity from a hand-off or a link), into a new row. Its payment already is what was
 // paid, COLA or not. Returns true when an owned DIA's start date had passed the earliest allowed and was moved to it.
-// Fill the money-arriving rows first: Paid with lists only the rows there are.
+// A Paid with it doesn't know (an older money-arriving purchase not yet mapped by ScenarioLink.mapArrivalPurchase) opens
+// as already owned.
 function fillAnnuityRow(row, annuity) {
     const set = (field, value) => {
         const input = annuityInput(row, field);
@@ -1527,8 +1528,11 @@ function applySimulatorHandoff() {
     const h = readSimulatorHandoff();
     if (!h) return;
     // Version 3 carries what the Optimizer bought as a list: the Retire On purchase (no paidWith), then each one bought
-    // with money arriving (paidWith arrivalN); version 2 one annuity or null. The note reads the Retire On one.
-    h.annuities = h.version === 3 ? (h.annuities ?? []) : (h.annuity ? [h.annuity] : []);
+    // after money arrives (paidWith brokerage or taxDeferred, with arrival, the row it follows); version 2 one annuity or
+    // null. An older hand-off's purchase paid with money arriving (paidWith arrivalN) becomes one from the account that
+    // money lands in, as an older shared link's does. The note reads the Retire On one.
+    h.annuities = (h.version === 3 ? (h.annuities ?? []) : (h.annuity ? [h.annuity] : []))
+        .map((annuity) => ScenarioLink.mapArrivalPurchase(annuity, { retirementDate: h.retirementDate, moneyArrivals: arrivalsOf(h) }));
     h.annuity = h.annuities.find((a) => !a.paidWith) ?? null;
 
     const set = (name, value) => { form.elements[name].value = value; };
@@ -1549,7 +1553,6 @@ function applySimulatorHandoff() {
     setMoney('annualStandardDeduction', h.annualStandardDeduction);
     ['initialTaxableBalance', 'initialRothBasis', 'initialRothUnrealizedGain', 'initialBrokerageBasis', 'initialBrokerageUnrealizedGain']
         .forEach((name) => setMoney(name, h[name]));
-    // The rows first, so each annuity bought with money arriving finds its Paid with option
     Inputs.setMoneyArrivals(form, arrivalsOf(h));
     // A job, if the Optimizer's inputs had one (missing in an older hand-off: none)
     Inputs.setEmployment(form, h.employment ?? null);
@@ -1574,8 +1577,8 @@ function applySimulatorHandoff() {
 // The annuities the Optimizer decided to buy, each as a row after those already there: SPIAs, with the app's COLA when
 // it chose one (its payment is then the COLA's first year). The Retire On purchase is this page's own (the balances it
 // was paid from are already what's left), in a tax-deferred account unless bought with after-tax money (Brokerage,
-// Roth), whose price is its basis. One bought with money arriving is a planned purchase paid with that row
-// (paidWith arrivalN): the money keeps its full amount, and the purchase takes its price on purchaseDate.
+// Roth), whose price is its basis. One bought after money arrives is a planned purchase from the account that money
+// landed in (paidWith brokerage or taxDeferred) on purchaseDate: the money keeps its full amount.
 function addHandoffAnnuities(annuities) {
     (annuities ?? []).slice(0, MAX_ANNUITIES - annuityRows().length).forEach((annuity) => {
         fillAnnuityRow(addAnnuityRow(), {
@@ -1669,7 +1672,7 @@ function renderHandoffNote() {
 // every claiming age through the entered Social Security claim, and annuity purchases while the plan holds fewer than
 // three annuities). Its answer goes into the form - the 82.5% spend, the best Social Security start and its amount, and
 // each annuity bought, added after the rows already there: one bought at retirement with the balances it was paid from
-// lowered, one bought with money arriving as a planned purchase paid with that row - and then runs, with a note. Free gets the teaser: the low end of its $500 range,
+// lowered, one bought after money arrives as a planned purchase from the account it landed in - and then runs, with a note. Free gets the teaser: the low end of its $500 range,
 // and a note that the rest is Plus. Run and Optimize wait while it works; its progress shows beside Run (`optimizing`).
 
 function setOptimizing(state) {

@@ -176,7 +176,7 @@ function renderPurchaseNotes() {
             : t('optimal.annuity.statusBought', values))
             + (decision.annualIncrease > 0 ? ` ${t('optimal.annuity.statusCola')}` : '');
     } else {
-        // With a purchase from money arriving below, this says only that none at retirement helped
+        // With a purchase after money arrives below, this says only that none at retirement helped
         status.innerHTML = t(arrivals.length ? 'optimal.annuity.statusNoneAtRetirement' : 'optimal.annuity.statusNone',
             { count: decision.amountsConsidered, asOf });
     }
@@ -298,7 +298,7 @@ function renderCard(optimum) {
 }
 
 // What the Optimizer decided about buying an annuity at retirement (Plus), with Tax Deferred or after-tax money, when it
-// weighed one. `laterPurchases`: it bought one with money arriving, so "none" is said of retirement only.
+// weighed one. `laterPurchases`: it bought one after money arrives, so "none" is said of retirement only.
 function purchaseLine(purchase, laterPurchases = false) {
     if (!purchase) return '';
     const asOf = formatAsOf(purchase.rateAsOf);

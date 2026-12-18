@@ -42,9 +42,9 @@
 
 ## Phase 5: User Story 3 - Old links and hand-offs still open (P2)
 
-- [ ] T015 [US3] Tests in tools/scenario-link/scenario-link.test.mjs (plan section 6): old `s=2.` and `s=3.` links with `1`/`2`/`3` (after-tax row → Brokerage on 2038-01-01, Tax Deferred row → Tax Deferred, missing row → owned, `arrival` set when mapped); change the round-trip test's `arrival2` annuity to a balance purchase and the "planned purchase keeps what pays for it" test (an `arrivalN` request encodes as `o`); the pinned links still decode unchanged
-- [ ] T016 [US3] In MonteCarloSimulation.Web/wwwroot/scenario-link.js: `mapArrivalPurchase(annuity, request)` (exported), applied by `decodeV2`; `annuityValue` writes only owned/taxDeferred/brokerage/roth while `PAID_WITH` still reads `1`-`3`; header comment; T015 passes
-- [ ] T017 [US3] In MonteCarloSimulation.Web/wwwroot/app.js: `applySimulatorHandoff` maps every annuity with `ScenarioLink.mapArrivalPurchase(annuity, { retirementDate: h.retirementDate, moneyArrivals: arrivalsOf(h) })` before reading `h.annuities`; update the comments in `applySimulatorHandoff`, `addHandoffAnnuities` and `fillAnnuityRow`
+- [X] T015 [US3] Tests in tools/scenario-link/scenario-link.test.mjs (plan section 6): old `s=2.` and `s=3.` links with `1`/`2`/`3` (after-tax row → Brokerage on 2038-01-01, Tax Deferred row → Tax Deferred, missing row → owned, `arrival` set when mapped); change the round-trip test's `arrival2` annuity to a balance purchase and the "planned purchase keeps what pays for it" test (an `arrivalN` request encodes as `o`); the pinned links still decode unchanged
+- [X] T016 [US3] In MonteCarloSimulation.Web/wwwroot/scenario-link.js: `mapArrivalPurchase(annuity, request)` (exported), applied by `decodeV2`; `annuityValue` writes only owned/taxDeferred/brokerage/roth while `PAID_WITH` still reads `1`-`3`; header comment; T015 passes
+- [X] T017 [US3] In MonteCarloSimulation.Web/wwwroot/app.js: `applySimulatorHandoff` maps every annuity with `ScenarioLink.mapArrivalPurchase(annuity, { retirementDate: h.retirementDate, moneyArrivals: arrivalsOf(h) })` before reading `h.annuities`; update the comments in `applySimulatorHandoff`, `addHandoffAnnuities` and `fillAnnuityRow`
 
 **Checkpoint**: commit `#125 Old links and hand-offs map a money-arriving purchase to its account`
 

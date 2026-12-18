@@ -11,7 +11,7 @@ import vm from 'node:vm';
 const script = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'MonteCarloSimulation.Web', 'wwwroot', 'scenario-link.js');
 const context = { window: {}, btoa, atob };
 vm.runInNewContext(readFileSync(script, 'utf8'), context);
-const { encode, decode, featuresNeeded } = context.window.ScenarioLink;
+const { encode, decode, featuresNeeded, mapArrivalPurchase } = context.window.ScenarioLink;
 // Objects made in the script's context have their own prototypes, so compare them as plain data
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
@@ -77,7 +77,7 @@ test('a request survives the round trip, with 0 to 3 arrivals and 0 to 3 annuiti
     const annuities = [
         spia({}),
         dia({ taxDeferred: true, paidWith: 'roth', purchaseDate: '2028-01-01' }),
-        spia({ cola: true, monthlyAmount: 2340, paidWith: 'arrival2' }),
+        spia({ cola: true, monthlyAmount: 2340, paidWith: 'taxDeferred', purchaseDate: '2033-01-01' }),
     ];
     for (const request of [
         pageDefaults,
@@ -154,13 +154,19 @@ test('a SPIA leaves out the start date it does not use', () => {
 });
 
 test('a planned purchase keeps what pays for it, and a purchase date only for a balance', () => {
-    for (const [paidWith, letter] of [['owned', 'o'], ['taxDeferred', 't'], ['brokerage', 'b'], ['roth', 'r'], ['arrival1', '1'], ['arrival2', '2'], ['arrival3', '3']]) {
-        const balance = ['taxDeferred', 'brokerage', 'roth'].includes(paidWith);
+    for (const [paidWith, letter] of [['owned', 'o'], ['taxDeferred', 't'], ['brokerage', 'b'], ['roth', 'r']]) {
+        const balance = paidWith !== 'owned';
         const annuity = spia({ paidWith, purchaseDate: '2031-07-01' });
         const values = valuesOf(encode(withAnnuities(annuity)));
         assert.equal(values.at(-3), letter, paidWith);
         assert.equal(values.at(-2), balance ? '20310701' : '', paidWith);
         assert.deepEqual(plain(decode(encode(withAnnuities(annuity)))), withAnnuities({ ...annuity, purchaseDate: balance ? '2031-07-01' : null }));
+    }
+    // Money arriving no longer pays for an annuity: a request that still says so is written as already owned
+    for (const paidWith of ['arrival1', 'arrival2', 'arrival3']) {
+        const values = valuesOf(encode(withAnnuities(spia({ paidWith, purchaseDate: '2031-07-01' }))));
+        assert.equal(values.at(-3), 'o', paidWith);
+        assert.equal(values.at(-2), '', paidWith);
     }
     // A request without paidWith is owned
     const { paidWith, purchaseDate, ...older } = spia({});
@@ -169,6 +175,54 @@ test('a planned purchase keeps what pays for it, and a purchase date only for a 
     const values = valuesOf(encode(withAnnuities(spia({ paidWith: 'roth', purchaseDate: '2031-07-01' }))));
     assert.equal(decode(hashOf(values.map((v, i, all) => (i === all.length - 3 ? 'x' : v)))), null);
     assert.equal(decode(hashOf(values.map((v, i, all) => (i === all.length - 2 ? '20310231' : v)))), null);
+});
+
+// An older link whose annuity was paid with a money-arriving row ('1'-'3'): rows' after-tax year-10 row and Tax Deferred
+// year-4 row, the plan starting 2027-01-01. The annuity's values are written as a Brokerage purchase, then the letter is
+// swapped in and the purchase date left empty, as those links had it.
+function oldArrivalLink(annuity, letter, version) {
+    const request = { ...rows, annuities: [{ ...annuity, paidWith: 'brokerage', purchaseDate: '2030-01-01' }] };
+    const values = valuesOf(encode(request));
+    const job = values.length - 1; // no job: one 0 at the end
+    values[job - 2] = letter;
+    values[job - 1] = '';
+    return hashOf(version === 2 ? values.slice(0, job) : values, version);
+}
+
+test('an older link paid with money arriving opens as a purchase from the account the money lands in', () => {
+    const level = spia({ monthlyAmount: 2100, investment: 300000 });
+    const colaDia = dia({ monthlyAmount: 1800.5, investment: 250000, cola: true });
+    for (const version of [2, 3]) {
+        for (const annuity of [level, colaDia]) {
+            // After-tax money arriving in year 10 lands in Brokerage; it buys on January 1, 2038
+            assert.deepEqual(plain(decode(oldArrivalLink(annuity, '1', version))).annuities,
+                [{ ...annuity, paidWith: 'brokerage', purchaseDate: '2038-01-01', arrival: 1 }], `v${version} row 1`);
+            // Tax Deferred money arriving in year 4 lands in Tax Deferred; it buys on January 1, 2032
+            assert.deepEqual(plain(decode(oldArrivalLink(annuity, '2', version))).annuities,
+                [{ ...annuity, paidWith: 'taxDeferred', purchaseDate: '2032-01-01', arrival: 2 }], `v${version} row 2`);
+            // A row the link doesn't have: already owned
+            assert.deepEqual(plain(decode(oldArrivalLink(annuity, '3', version))).annuities,
+                [{ ...annuity, paidWith: 'owned', purchaseDate: null }], `v${version} row 3`);
+            // The rest of the scenario is unchanged, its rows keeping their amounts
+            assert.deepEqual(plain(decode(oldArrivalLink(annuity, '1', version))).moneyArrivals, rows.moneyArrivals);
+        }
+    }
+    // Opened and shared again, it's written as the Brokerage purchase it became
+    const reopened = plain(decode(oldArrivalLink(level, '1', 3)));
+    const { arrival, ...written } = reopened.annuities[0];
+    assert.deepEqual(plain(decode(encode(reopened))).annuities, [written]);
+});
+
+test('mapArrivalPurchase maps only a money-arriving purchase, as MoneyArrival.PurchaseDate dates it', () => {
+    const request = { retirementDate: '2027-07-01', moneyArrivals: [{ amount: 500000, years: 0, kind: 'afterTax' }, { amount: 1, years: 2.5, kind: 'taxDeferred' }] };
+    // Year 0 is 2027: it buys on January 1, 2028
+    assert.deepEqual(plain(mapArrivalPurchase(spia({ paidWith: 'arrival1' }), request)),
+        spia({ paidWith: 'brokerage', purchaseDate: '2028-01-01', arrival: 1 }));
+    // A row with no whole number of years can't be dated: already owned
+    assert.deepEqual(plain(mapArrivalPurchase(spia({ paidWith: 'arrival2' }), request)), spia({}));
+    // Every other annuity is left as it is
+    for (const annuity of [spia({}), spia({ paidWith: 'roth', purchaseDate: '2030-01-01' })])
+        assert.equal(mapArrivalPurchase(annuity, request), annuity);
 });
 
 test('the default scenario makes a short link', () => {
