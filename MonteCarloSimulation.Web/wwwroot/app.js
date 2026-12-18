@@ -37,6 +37,19 @@ function addYears(isoDate, years) {
     return date.toISOString().slice(0, 10);
 }
 
+// Adds whole months to a yyyy-mm-dd date, clamping to the month's last day when the day doesn't exist (like
+// DateOnly.AddMonths: August 31 plus six months is the last day of February).
+function addMonths(isoDate, months) {
+    const [y, m, d] = isoDate.split('-').map(Number);
+    const last = new Date(Date.UTC(y, m - 1 + months + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(y, m - 1 + months, Math.min(d, last))).toISOString().slice(0, 10);
+}
+
+// The date a household is 59½: six months after the 59th birthday, years first, as Core's Annuity.FiftyNineAndAHalf
+function fiftyNineAndAHalf(birthdate) {
+    return addMonths(addYears(birthdate, 59), 6);
+}
+
 // The Social Security start date defaults to the 62nd birthday and follows the birthdate until the user picks
 // a start date of their own.
 function initSocialSecurityDefault() {
@@ -207,6 +220,31 @@ function updateAnnuityRow(row) {
         if (start.min && start.value < start.min) start.value = start.min;
         else if (start.max && start.value > start.max) start.value = start.max;
     }
+    updateColaRule(row);
+}
+
+// A COLA annuity bought with Tax Deferred money (the balance, or a Tax Deferred money-arriving row) that starts paying
+// before 59½ isn't allowed: payments from Tax Deferred money before 59½ must stay equal (section 72(t)). It starts
+// paying on its purchase date (a SPIA) or its Payments start date (a DIA). The server refuses it too
+// (AnnuityRequest.Validate, the same message); here the COLA box carries it as its validity, so Run opens the Annuity
+// tab and points at it, and the row shows it at once. An annuity already owned is never refused.
+function updateColaRule(row) {
+    const cola = annuityInput(row, 'Cola');
+    const hint = row.querySelector('.annuity-cola-rule');
+    const arrival = arrivalSource(row);
+    const taxDeferredMoney = paidWith(row) === 'taxDeferred'
+        || (arrival >= 0 && Inputs.readMoneyArrivals(form)[arrival]?.kind === 'taxDeferred');
+    const start = annuityInput(row, 'StartDate').value;
+    const firstPayment = !taxDeferredMoney ? null
+        : annuityType(row) === 'dia' ? (isIsoDate(start) ? start : null)
+        : purchaseDateOf(row);
+    const birthdate = form.elements['birthdate'].value;
+    const halfway = isIsoDate(birthdate) ? fiftyNineAndAHalf(birthdate) : null;
+    const refused = cola.checked && !cola.disabled && firstPayment && halfway && firstPayment < halfway;
+    const message = refused ? t('runner.annuity.colaBefore59', { date: formatAsOf(halfway) }) : '';
+    cola.setCustomValidity(message);
+    hint.hidden = !refused;
+    hint.textContent = message;
 }
 
 function addAnnuityRow() {
@@ -265,6 +303,9 @@ function initAnnuity() {
             updateAnnuityRow(row);
             // The suggested rate is for the age on the purchase date
             refreshAnnuityRate();
+        } else if (row && (name.startsWith('annuityCola') || name.startsWith('annuityStartDate'))) {
+            // A Tax Deferred COLA must start paying on or after 59½
+            updateColaRule(row);
         }
     });
     // Money arriving: Paid with's options, a money-arriving purchase's date and tax treatment follow its rows
@@ -272,7 +313,8 @@ function initAnnuity() {
         syncPaidWithOptions();
         refreshAnnuityRate();
     });
-    for (const name of ['retirementDate', 'years']) {
+    // The birthdate too: it sets the 59½ date a Tax Deferred COLA's payments must wait for (updateColaRule)
+    for (const name of ['retirementDate', 'years', 'birthdate']) {
         form.elements[name].addEventListener('change', () => annuityRows().forEach(updateAnnuityRow));
     }
     // The suggested payment scales with the investment; the rate per $100,000 doesn't change

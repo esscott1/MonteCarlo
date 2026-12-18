@@ -549,6 +549,125 @@ namespace MonteCarloSimulation.Web.Tests
                 errors.GetProperty("annuities[0].paidWith")[0].GetString());
         }
 
+        // --- No COLA on an annuity bought with Tax Deferred money that starts paying before 59½ (section 72(t)): born
+        // 1969-07-07, 59½ on 2029-01-07. A SPIA starts paying on its purchase date, a DIA on its start date. ---
+
+        private const string ColaBefore59 =
+            "A COLA annuity bought with Tax Deferred money can't start paying before 59½: payments before 59½ must stay equal. "
+            + "Untick the COLA, pay with after-tax money, or have it start paying on or after 2029-01-07.";
+
+        [Theory]
+        [InlineData("taxDeferred", "2029-01-06", true, false)]
+        [InlineData("taxDeferred", "2027-01-01", true, false)]
+        [InlineData("taxDeferred", "2029-01-07", true, true)]  // the 59½ date itself
+        [InlineData("taxDeferred", "2027-01-01", false, true)] // level
+        [InlineData("brokerage", "2027-01-01", true, true)]    // after-tax money
+        [InlineData("roth", "2027-01-01", true, true)]
+        public async Task AColaBoughtWithTaxDeferredMoney_BeforeFiftyNineAndAHalf_IsA400(string paidWith, string purchaseDate, bool cola, bool allowed)
+        {
+            var request = DefaultRequest();
+            request.Annuities =
+            [
+                new AnnuityRequest
+                {
+                    MonthlyAmount = 1_000, Investment = 200_000, Type = "spia", Cola = cola, PaidWith = paidWith,
+                    PurchaseDate = DateOnly.Parse(purchaseDate)
+                }
+            ];
+
+            using var response = await PostAsync(request);
+
+            if (allowed)
+            {
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                return;
+            }
+            var errors = await ErrorsAsync(response);
+            Assert.Equal(ColaBefore59, errors.GetProperty("annuities[0].cola")[0].GetString());
+        }
+
+        // A DIA bought before 59½ is judged by its first payment: allowed when it starts paying on or after 59½
+        [Theory]
+        [InlineData("2029-01-07", true)]
+        [InlineData("2029-07-01", true)]
+        [InlineData("2029-01-06", false)]
+        [InlineData("2028-06-01", false)]
+        public async Task ADiaBoughtWithTaxDeferredMoney_WithTheCola_IsJudgedByItsFirstPayment(string startDate, bool allowed)
+        {
+            var request = DefaultRequest();
+            request.Annuities =
+            [
+                new AnnuityRequest
+                {
+                    MonthlyAmount = 1_000, Investment = 200_000, Type = "dia", Cola = true, PaidWith = "taxDeferred",
+                    PurchaseDate = new DateOnly(2028, 1, 1), StartDate = DateOnly.Parse(startDate)
+                }
+            ];
+
+            using var response = await PostAsync(request);
+
+            if (allowed)
+            {
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                return;
+            }
+            var errors = await ErrorsAsync(response);
+            Assert.Equal(ColaBefore59, errors.GetProperty("annuities[0].cola")[0].GetString());
+        }
+
+        [Fact]
+        public async Task AnOwnedTaxDeferredColaAnnuity_IsAllowedAtAnyAge()
+        {
+            var request = DefaultRequest();
+            request.Annuities = [new AnnuityRequest { MonthlyAmount = 1_000, Investment = 200_000, Type = "spia", TaxDeferred = true, Cola = true }];
+
+            using var response = await PostAsync(request);
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+
+        // Money arriving buys on January 1 after its model year: year 0 buys 2028-01-01 (before 59½), year 2 2030-01-01
+        [Theory]
+        [InlineData("taxDeferred", 0, false)]
+        [InlineData("taxDeferred", 2, true)]
+        [InlineData("afterTax", 0, true)]
+        public async Task AColaBoughtWithTaxDeferredMoneyArriving_BeforeFiftyNineAndAHalf_IsA400(string kind, int years, bool allowed)
+        {
+            var request = DefaultRequest();
+            request.MoneyArrivals = [new MoneyArrivalRequest { Amount = 500_000, Years = years, Kind = kind }];
+            request.Annuities = [new AnnuityRequest { MonthlyAmount = 1_000, Investment = 300_000, Type = "spia", Cola = true, PaidWith = "arrival1" }];
+
+            using var response = await PostAsync(request);
+
+            if (allowed)
+            {
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                return;
+            }
+            var errors = await ErrorsAsync(response);
+            Assert.Equal(ColaBefore59, errors.GetProperty("annuities[0].cola")[0].GetString());
+        }
+
+        [Fact]
+        public async Task AnInvalidBirthdate_IsItsOwn400_NotAServerError_WithATaxDeferredColaRow()
+        {
+            var request = DefaultRequest();
+            request.Birthdate = new DateOnly(9990, 1, 1);
+            request.Annuities =
+            [
+                new AnnuityRequest
+                {
+                    MonthlyAmount = 1_000, Investment = 200_000, Type = "spia", Cola = true, PaidWith = "taxDeferred",
+                    PurchaseDate = new DateOnly(2027, 1, 1)
+                }
+            ];
+
+            var errors = await ErrorsAsync(await PostAsync(request));
+
+            Assert.True(errors.TryGetProperty("birthdate", out _));
+            Assert.False(errors.TryGetProperty("annuities[0].cola", out _));
+        }
+
         // --- Employment (every tier): one W-2 job ---
 
         public static TheoryData<double, string?, string?, string, string> BadJobs() => new()
