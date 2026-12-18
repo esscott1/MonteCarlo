@@ -1,6 +1,6 @@
 namespace MonteCarloSimulation.Core
 {
-    // One year's balance-funded annuity purchases in one run (PlannedPurchase, RetirementYear.Planned.Purchases).
+    // One year's planned annuity purchases in one run (PlannedPurchase, RetirementYear.Planned.Purchases).
     //
     // Buy runs right after the year's return. Each purchase takes price * (1 + rate * FractionAfter) from its source - the
     // balance the price leaving on its date would leave at year end - or, when the source has less, the share it can

@@ -524,6 +524,10 @@ namespace MonteCarloSimulation.Optimizer.Tests
             var kept = Assert.Single(optimum.ArrivalPurchases);
             Assert.Equal(0, kept.ArrivalIndex);
             Assert.Equal(SpendingOptimizer.TotalSteps(inputs), completed);
+            // Bought from Brokerage, where the after-tax money landed
+            var opportunity = AnnuityPurchase.ArrivalOpportunities(template, inputs.Purchase!)[0];
+            var plan = AnnuityPurchase.ApplyArrival(template, opportunity, kept.Amount, kept.AnnualIncrease > 0);
+            Assert.Equal(new PlannedPurchase(new DateOnly(2029, 1, 1), PurchaseSource.Brokerage, kept.Amount), plan.Annuities[^1].Purchase);
         }
 
         [Fact]
@@ -963,9 +967,9 @@ namespace MonteCarloSimulation.Optimizer.Tests
                 ? x.Cast<object>().SequenceEqual(y.Cast<object>())
                 : Equals(a, b);
 
-        // --- Annuity purchases with money arriving ---
+        // --- Annuity purchases after money arrives, from the account it landed in ---
 
-        // Mixed() with money arriving: a purchase with it is priced at `rate` per $100,000 (null: none), and the Retire On
+        // Mixed() with money arriving: a purchase after it is priced at `rate` per $100,000 (null: none), and the Retire On
         // purchase at `retireRate` (0: none, so only the arrival's stage runs)
         private static OptimizationInputs WithArrival(
             double amount, int year, MoneyKind kind, double? rate, bool cola = false, double retireRate = 0, int paths = 60)
@@ -982,7 +986,7 @@ namespace MonteCarloSimulation.Optimizer.Tests
         }
 
         [Fact]
-        public void ArrivalOpportunities_AreTheArrivalsThatCanBuy_InDateOrder_WithWhatsLeftOfEach()
+        public void ArrivalOpportunities_AreTheArrivalsThatCanBuy_InDateOrder_UpToEachRowsAmount()
         {
             var template = Mixed(); // retires 2026-01-01 for 30 years: the plan ends 2056-01-01
             template.MoneyArrivals =
@@ -1002,7 +1006,7 @@ namespace MonteCarloSimulation.Optimizer.Tests
                 ],
                 opportunities);
 
-            // No rate (null, 0 or missing), and no arrival rates at all, mean no purchase with that money
+            // No rate (null, 0 or missing), and no arrival rates at all, mean no purchase after that money
             Assert.Equal([1], AnnuityPurchase.ArrivalOpportunities(template, options with { ArrivalRates = [null, 650, 700] }).Select(o => o.ArrivalIndex));
             Assert.Equal([0], AnnuityPurchase.ArrivalOpportunities(template, options with { ArrivalRates = [700, 0] }).Select(o => o.ArrivalIndex));
             Assert.Equal([0], AnnuityPurchase.ArrivalOpportunities(template, options with { ArrivalRates = [700] }).Select(o => o.ArrivalIndex));
@@ -1013,7 +1017,8 @@ namespace MonteCarloSimulation.Optimizer.Tests
             late.MoneyArrivals = [new MoneyArrival(500_000, 29), new MoneyArrival(500_000, 28)];
             Assert.Equal([1], AnnuityPurchase.ArrivalOpportunities(late, options with { ArrivalRates = [700, 700] }).Select(o => o.ArrivalIndex));
 
-            // A purchase the scenario already plans with that money leaves the rest
+            // A purchase the scenario already plans from Brokerage that day isn't subtracted: the engine buys in order, so
+            // the later purchase buys the share Brokerage has left, which the search measures
             var planned = Mixed();
             planned.MoneyArrivals = [new MoneyArrival(500_000, 12)];
             planned.Annuities =
@@ -1021,12 +1026,12 @@ namespace MonteCarloSimulation.Optimizer.Tests
                 new Annuity
                 {
                     MonthlyPayment = 1_000, FirstPayment = new DateOnly(2039, 1, 1), Basis = 250_000,
-                    Purchase = new PlannedPurchase(new DateOnly(2039, 1, 1), PurchaseSource.MoneyArriving, 250_000, 0)
+                    Purchase = new PlannedPurchase(new DateOnly(2039, 1, 1), PurchaseSource.Brokerage, 250_000)
                 }
             ];
-            Assert.Equal(250_000, Assert.Single(AnnuityPurchase.ArrivalOpportunities(planned, options)).Available);
+            Assert.Equal(500_000, Assert.Single(AnnuityPurchase.ArrivalOpportunities(planned, options)).Available);
 
-            // Every $100,000 step of what's left, level and then with the COLA, paid the opportunity's way
+            // Every $100,000 step of the row, level and then with the COLA, paid the opportunity's way
             var candidates = AnnuityPurchase.ArrivalCandidates(opportunities[1], options);
             Assert.Equal(Enumerable.Range(1, 5).Select(k => k * 100_000.0).Concat(Enumerable.Range(1, 5).Select(k => k * 100_000.0)), candidates.Select(c => c.Amount));
             Assert.Equal(5, candidates.Count(c => c.Cola));
@@ -1035,7 +1040,7 @@ namespace MonteCarloSimulation.Optimizer.Tests
         }
 
         [Fact]
-        public void ApplyArrival_AddsAPlannedPurchasePaidWithThatMoney_AndKeepsTheAnnuitiesAlreadyThere()
+        public void ApplyArrival_AddsAPurchaseFromTheAccountTheMoneyLandedIn_AndKeepsTheAnnuitiesAlreadyThere()
         {
             var template = Mixed();
             template.MoneyArrivals = [new MoneyArrival(500_000, 12)];
@@ -1048,24 +1053,25 @@ namespace MonteCarloSimulation.Optimizer.Tests
             Assert.Equal(2, bought.Annuities.Count);
             Assert.Equal(owned, bought.Annuities[0]);
             var annuity = bought.Annuities[1];
-            Assert.Equal(new PlannedPurchase(date, PurchaseSource.MoneyArriving, 300_000, 0), annuity.Purchase);
+            Assert.Equal(new PlannedPurchase(date, PurchaseSource.Brokerage, 300_000), annuity.Purchase); // after-tax money lands in Brokerage
             Assert.Equal(date, annuity.FirstPayment);
             Assert.Equal(1_890, annuity.MonthlyPayment, 6); // 90% of 700 x 3, the COLA's first year
             Assert.Equal(Annuity.ColaIncrease, annuity.AnnualIncrease);
             Assert.Equal(300_000, annuity.Basis); // after-tax money: its price comes back tax-free
-            Assert.Equal(template.MoneyArrivals, bought.MoneyArrivals); // the engine takes the price as the money arrives
+            Assert.Equal(template.MoneyArrivals, bought.MoneyArrivals); // the money arrives in full
             Assert.Single(template.Annuities); // the template itself is untouched
             Assert.Equal(template.InitialTaxableBalance, bought.InitialTaxableBalance);
 
-            // Tax Deferred money buys a qualified annuity, level unless asked
+            // Tax Deferred money buys a qualified annuity from Tax Deferred, level unless asked
             var preTax = AnnuityPurchase.ApplyArrival(template, new ArrivalOpportunity(0, date, 700, 500_000, AnnuityFunding.TaxDeferred), 300_000, cola: false);
+            Assert.Equal(new PlannedPurchase(date, PurchaseSource.TaxDeferred, 300_000), preTax.Annuities[1].Purchase);
             Assert.Equal(0, preTax.Annuities[1].Basis);
             Assert.Equal(2_100, preTax.Annuities[1].MonthlyPayment, 6);
             Assert.Equal(0, preTax.Annuities[1].AnnualIncrease);
         }
 
         [Fact]
-        public void AnArrivalPurchase_RunsInTheEngine_AsTheMoneyArrives()
+        public void APurchaseAfterMoneyArrives_RunsInTheEngine_TheNextYear_FromBrokerage()
         {
             var template = Template(0.04, 0);
             template.Iterations = 1;
@@ -1075,10 +1081,15 @@ namespace MonteCarloSimulation.Optimizer.Tests
 
             var years = MonteCarloEngine.Run(bought).Result.Runs[0].Years;
 
-            Assert.Equal(200_000, years[5].MoneyArrivedAfterTax, 6); // the price leaves the money as it arrives
-            Assert.Equal(300_000, years[5].AnnuityPurchasedEach[0], 6);
+            // The money arrives in full into Brokerage, and nothing is bought that year
+            Assert.Equal(500_000, years[5].MoneyArrivedAfterTax, 6);
+            Assert.Equal(0, years[5].AnnuityPurchasedEach[0]);
             Assert.Equal(0, years[5].AnnuityIncomeEach[0]);
-            Assert.Equal(2_100 * 12, years[6].AnnuityIncomeEach[0], 6); // paying from January 1 after it arrives
+            // On January 1 after it arrives Brokerage buys it, in full or the share it can pay, paying from that day
+            double share = years[6].AnnuityPurchaseShareEach[0];
+            Assert.InRange(share, double.Epsilon, 1);
+            Assert.Equal(300_000 * share, years[6].AnnuityPurchasedEach[0], 6);
+            Assert.Equal(2_100 * 12 * share, years[6].AnnuityIncomeEach[0], 6);
         }
 
         [Fact]
@@ -1102,7 +1113,7 @@ namespace MonteCarloSimulation.Optimizer.Tests
         }
 
         [Fact]
-        public void AGoodRate_BuysWithTheArrivingMoney_AndThePlanIsThatPurchasesOwnSearch()
+        public void AGoodRate_BuysAfterTheMoneyArrives_FromBrokerage_AndThePlanIsThatPurchasesOwnSearch()
         {
             var inputs = WithArrival(1_000_000, 5, MoneyKind.AfterTax, rate: 800);
 
@@ -1120,13 +1131,14 @@ namespace MonteCarloSimulation.Optimizer.Tests
             Assert.Equal(10, decision.AmountsConsidered);
             Assert.True(decision.SpendWith > decision.SpendWithout);
             Assert.Equal(optimum.Recommended.SpendAtMidpoint, decision.SpendWith);
-            Assert.Equal(new AnnuitySource(AnnuityFunding.AfterTax, 0, 0, 0, 0, 0, 0), decision.Source); // takes no balance
+            Assert.Equal(new AnnuitySource(AnnuityFunding.AfterTax, 0, 0, 0, 0, 0, 0), decision.Source); // nothing from the Retire On balances
 
             // The plan before it is the plain search's, and the plan with it is that purchase's own search
             var plain = SpendingOptimizer.Optimize(new OptimizationInputs { Template = inputs.Template, SocialSecurity = Defaults, Paths = 60 }).Optimum;
             Assert.Equal(plain.Recommended.SpendAtMidpoint, decision.SpendWithout);
             var opportunity = Assert.Single(AnnuityPurchase.ArrivalOpportunities(inputs.Template, inputs.Purchase!));
             var bought = AnnuityPurchase.ApplyArrival(inputs.Template, opportunity, decision.Amount, cola: false);
+            Assert.Equal(new PlannedPurchase(new DateOnly(2032, 1, 1), PurchaseSource.Brokerage, decision.Amount), bought.Annuities[^1].Purchase);
             var alone = SpendingOptimizer.Optimize(new OptimizationInputs { Template = bought, SocialSecurity = Defaults, Paths = 60 }).Optimum;
             Assert.Equal(alone.Recommended, optimum.Recommended);
             Assert.Equal(alone.ClaimingAges, optimum.ClaimingAges);
@@ -1134,7 +1146,7 @@ namespace MonteCarloSimulation.Optimizer.Tests
         }
 
         [Fact]
-        public void APoorRate_BuysNothingWithTheArrivingMoney()
+        public void APoorRate_BuysNothingAfterTheMoneyArrives()
         {
             var optimum = SpendingOptimizer.Optimize(WithArrival(1_000_000, 5, MoneyKind.AfterTax, rate: 1)).Optimum;
             var plain = SpendingOptimizer.Optimize(WithArrival(1_000_000, 5, MoneyKind.AfterTax, rate: null)).Optimum;
@@ -1146,13 +1158,17 @@ namespace MonteCarloSimulation.Optimizer.Tests
         }
 
         [Fact]
-        public void TaxDeferredMoneyArriving_BuysAQualifiedAnnuity()
+        public void TaxDeferredMoneyArriving_BuysAQualifiedAnnuity_FromTaxDeferred()
         {
-            var optimum = SpendingOptimizer.Optimize(WithArrival(1_000_000, 5, MoneyKind.TaxDeferred, rate: 800)).Optimum;
+            var inputs = WithArrival(1_000_000, 5, MoneyKind.TaxDeferred, rate: 800);
+            var optimum = SpendingOptimizer.Optimize(inputs).Optimum;
 
             var decision = Assert.Single(optimum.ArrivalPurchases);
             Assert.Equal(AnnuityFunding.TaxDeferred, decision.Source!.Funding);
             Assert.True(decision.SpendWith > decision.SpendWithout);
+            var opportunity = Assert.Single(AnnuityPurchase.ArrivalOpportunities(inputs.Template, inputs.Purchase!));
+            var bought = AnnuityPurchase.ApplyArrival(inputs.Template, opportunity, decision.Amount, decision.AnnualIncrease > 0);
+            Assert.Equal(new PlannedPurchase(new DateOnly(2032, 1, 1), PurchaseSource.TaxDeferred, decision.Amount), bought.Annuities[^1].Purchase);
         }
 
         [Fact]

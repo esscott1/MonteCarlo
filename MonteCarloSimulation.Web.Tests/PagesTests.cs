@@ -155,7 +155,7 @@ namespace MonteCarloSimulation.Web.Tests
             // An annuity bought with after-tax money comes out of Brokerage, then Roth: each says what it paid
             Assert.Contains(@"id=""brokerage-purchase-note"" hidden", Panel("panel-money"));
             Assert.Contains(@"id=""roth-purchase-note"" hidden", Panel("panel-money"));
-            // What it bought with money arriving later: a list on the Annuity tab, hidden until a result buys one
+            // What it bought after money arrives: a list on the Annuity tab, hidden until a result buys one
             Assert.Matches(@"<div id=""bought-arrivals"" class=""span-all"" hidden>\s*<p class=""annuity-status"" data-i18n=""optimal.annuity.arrivalsHeading"">[^<]+</p>\s*<ul class=""bought-arrivals-list""></ul>", annuity);
 
             // The Optimizer finds the spend, so there's no withdrawal to enter; and there are no preset scenarios to pick
@@ -610,16 +610,16 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.DoesNotContain("annuityColaRate", panel);
             Assert.Single(Regex.Matches(panel, "<select"));
 
-            // Paid with: already owned by default, or a planned purchase with a balance (app.js adds a money-arriving
-            // row's option for each row there is). A balance's purchase date is hidden and disabled until chosen; the
-            // tax treatment of a planned one is shown, disabled, beside the owned one's box. All of it is Plus.
+            // Paid with: already owned by default, or a planned purchase with a balance, whatever money is arriving. A
+            // balance's purchase date is hidden and disabled until chosen; the tax treatment of a planned one is shown,
+            // disabled, beside the owned one's box. All of it is Plus.
             Assert.Matches(@"<select name=""annuityPaidWith"" data-requires=""annuity""", row);
             Assert.Equal(new[] { "owned", "taxDeferred", "brokerage", "roth" },
                 Regex.Matches(row, @"<option value=""(\w+)""").Select(m => m.Groups[1].Value));
             Assert.Contains(@"<option value=""owned"" selected", row);
             Assert.Contains(@"<label class=""annuity-purchase"" hidden>", row);
             Assert.Matches(@"<input type=""date"" name=""annuityPurchaseDate""[^>]*required disabled data-requires=""annuity""", row);
-            Assert.Contains(@"<p class=""annuity-arrival-date subgroup-hint"" hidden></p>", row);
+            Assert.DoesNotContain("annuity-arrival-date", row);
             Assert.Contains(@"<label class=""checkbox-label annuity-tax-owned"">", row);
             Assert.Contains(@"<label class=""checkbox-label annuity-tax-planned"" hidden>", row);
             Assert.Contains(@"<input type=""checkbox"" class=""annuity-tax-source"" disabled>", row);

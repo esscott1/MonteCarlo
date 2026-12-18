@@ -249,7 +249,7 @@ namespace MonteCarloSimulation.Web.Tests
 
             // Enums travel as names, which optimal.js looks up
             Assert.Equal(JsonValueKind.String, streamed.GetProperty("recommended").GetProperty("withdrawalStrategy").ValueKind);
-            // The purchases with money arriving, and every purchase together, are lists (empty when none helped)
+            // The purchases after money arrives, and every purchase together, are lists (empty when none helped)
             Assert.Equal(JsonValueKind.Array, streamed.GetProperty("arrivalPurchases").ValueKind);
             Assert.Equal(JsonValueKind.Array, streamed.GetProperty("purchases").ValueKind);
         }

@@ -8,14 +8,13 @@ namespace MonteCarloSimulation.Web
     // (Annuity.ColaIncrease, 2% each January).
     //
     // PaidWith says what pays for it: "owned" (the default: already owned, its cost not taken from anything), or a planned
-    // purchase (PlannedPurchase) paid with "taxDeferred", "brokerage", "roth" or "arrival1"-"arrival3" (a money-arriving
-    // row). An owned annuity's SPIA pays from the Retire On date and its DIA from StartDate, at least two years out; its
-    // TaxDeferred box sets the tax treatment. A planned one is bought on PurchaseDate (a money-arriving one as that money
-    // arrives, January 1 after its year), its SPIA paying from then and its DIA from StartDate, no more than 2 years
-    // later; its source sets the tax treatment (Tax Deferred money buys a pre-tax annuity, anything else an after-tax one).
-    // A planned purchase paid with Tax Deferred money (the balance, or a Tax Deferred money-arriving row) can't have the
-    // COLA when it starts paying before 59½ - a SPIA on its purchase date, a DIA on its StartDate (Annuity.ColaAllowedFromTaxDeferred,
-    // section 72(t)). An annuity already owned isn't limited.
+    // purchase (PlannedPurchase) paid from a balance, "taxDeferred", "brokerage" or "roth" (money arriving lands in
+    // Brokerage or Tax Deferred, which then pays). An owned annuity's SPIA pays from the Retire On date and its DIA from
+    // StartDate, at least two years out; its TaxDeferred box sets the tax treatment. A planned one is bought on
+    // PurchaseDate, its SPIA paying from then and its DIA from StartDate, no more than 2 years later; its source sets the
+    // tax treatment (Tax Deferred money buys a pre-tax annuity, anything else an after-tax one). A planned purchase paid
+    // with Tax Deferred money can't have the COLA when it starts paying before 59½ - a SPIA on its purchase date, a DIA on
+    // its StartDate (Annuity.ColaAllowedFromTaxDeferred, section 72(t)). An annuity already owned isn't limited.
     public class AnnuityRequest
     {
         public const int MaxRows = 3;
@@ -31,31 +30,25 @@ namespace MonteCarloSimulation.Web
 
         public bool IsDia => string.Equals(Type, "dia", StringComparison.OrdinalIgnoreCase);
 
-        // What PaidWith names: no source for owned (or missing), else the source and, for a money-arriving row, its index.
-        // Unknown values are Valid: false.
-        public (bool Valid, PurchaseSource? Source, int ArrivalIndex) ParsedPaidWith => PaidWith?.ToLowerInvariant() switch
+        // What PaidWith names: no source for owned (or missing), else the balance. Unknown values (the retired
+        // "arrival1"-"arrival3" among them) are Valid: false.
+        public (bool Valid, PurchaseSource? Source) ParsedPaidWith => PaidWith?.ToLowerInvariant() switch
         {
-            null or "" or "owned" => (true, null, -1),
-            "taxdeferred" => (true, PurchaseSource.TaxDeferred, -1),
-            "brokerage" => (true, PurchaseSource.Brokerage, -1),
-            "roth" => (true, PurchaseSource.Roth, -1),
-            "arrival1" => (true, PurchaseSource.MoneyArriving, 0),
-            "arrival2" => (true, PurchaseSource.MoneyArriving, 1),
-            "arrival3" => (true, PurchaseSource.MoneyArriving, 2),
-            _ => (false, null, -1)
+            null or "" or "owned" => (true, null),
+            "taxdeferred" => (true, PurchaseSource.TaxDeferred),
+            "brokerage" => (true, PurchaseSource.Brokerage),
+            "roth" => (true, PurchaseSource.Roth),
+            _ => (false, null)
         };
 
         // The earliest first payment a DIA already owned may have: two years from today, less a day so a visitor whose
         // local date is a day behind the server's isn't refused the page's own minimum
         public static DateOnly EarliestDiaStart(DateOnly today) => today.AddYears(2).AddDays(-1);
 
-        // The day money arriving `years` after retiring can buy an annuity: January 1 after that model year
-        public static DateOnly ArrivalPurchaseDate(DateOnly retirementDate, int years) => MoneyArrival.PurchaseDate(retirementDate, years);
-
         // The engine's annuity. Call on a validated request.
-        public Annuity ToAnnuity(DateOnly retirementDate, IReadOnlyList<MoneyArrivalRequest> arrivals)
+        public Annuity ToAnnuity(DateOnly retirementDate)
         {
-            var (_, source, arrivalIndex) = ParsedPaidWith;
+            var (_, source) = ParsedPaidWith;
             if (source is not PurchaseSource from)
             {
                 return new Annuity
@@ -67,24 +60,19 @@ namespace MonteCarloSimulation.Web
                 };
             }
 
-            var date = from == PurchaseSource.MoneyArriving
-                ? ArrivalPurchaseDate(retirementDate, arrivals[arrivalIndex].Years)
-                : PurchaseDate!.Value;
-            bool preTax = from == PurchaseSource.TaxDeferred
-                || (from == PurchaseSource.MoneyArriving && arrivals[arrivalIndex].ParsedKind == MoneyKind.TaxDeferred);
+            var date = PurchaseDate!.Value;
             return new Annuity
             {
                 MonthlyPayment = MonthlyAmount,
                 FirstPayment = IsDia ? StartDate!.Value : date,
-                Basis = preTax ? 0 : Investment,
+                Basis = from == PurchaseSource.TaxDeferred ? 0 : Investment,
                 AnnualIncrease = Cola ? Annuity.ColaIncrease : 0,
-                Purchase = new PlannedPurchase(date, from, Investment, arrivalIndex)
+                Purchase = new PlannedPurchase(date, from, Investment)
             };
         }
 
-        public static IReadOnlyList<Annuity> ToAnnuities(
-            IReadOnlyList<AnnuityRequest>? rows, DateOnly retirementDate, IReadOnlyList<MoneyArrivalRequest>? arrivals) =>
-            rows is null ? [] : rows.Select(row => row.ToAnnuity(retirementDate, arrivals ?? [])).ToList();
+        public static IReadOnlyList<Annuity> ToAnnuities(IReadOnlyList<AnnuityRequest>? rows, DateOnly retirementDate) =>
+            rows is null ? [] : rows.Select(row => row.ToAnnuity(retirementDate)).ToList();
 
         // Each row's checks, keyed annuities[i].<field>, and at most MaxRows rows. A planned purchase's dates are checked
         // against the window once the Retire On date and the horizon are valid themselves (horizonValid), and a Tax
@@ -92,7 +80,7 @@ namespace MonteCarloSimulation.Web
         // null: it isn't).
         public static void Validate(
             IReadOnlyList<AnnuityRequest>? rows, DateOnly retirementDate, int years, bool horizonValid,
-            IReadOnlyList<MoneyArrivalRequest>? arrivals, DateOnly? birthdate, Dictionary<string, string> errors)
+            DateOnly? birthdate, Dictionary<string, string> errors)
         {
             if (rows is null) return;
             if (rows.Count > MaxRows)
@@ -100,10 +88,8 @@ namespace MonteCarloSimulation.Web
                 errors["annuities"] = "At most 3 can be entered.";
                 return;
             }
-            arrivals ??= [];
             var earliest = EarliestDiaStart(DateOnly.FromDateTime(DateTime.Today));
             DateOnly? end = horizonValid && years > 0 && retirementDate.Year + years < 9998 ? retirementDate.AddYears(years) : null;
-            var spentFromArrival = new double[arrivals.Count];
             for (int i = 0; i < rows.Count; i++)
             {
                 var row = rows[i];
@@ -113,10 +99,10 @@ namespace MonteCarloSimulation.Web
                 bool typeValid = row.IsDia || string.Equals(row.Type, "spia", StringComparison.OrdinalIgnoreCase);
                 if (!typeValid) errors[$"annuities[{i}].type"] = "The annuity must be a SPIA or a DIA.";
 
-                var (paidWithValid, source, arrivalIndex) = row.ParsedPaidWith;
+                var (paidWithValid, source) = row.ParsedPaidWith;
                 if (!paidWithValid)
                 {
-                    errors[$"annuities[{i}].paidWith"] = "Must be Already owned, Tax Deferred, Brokerage, Roth or a money-arriving row.";
+                    errors[$"annuities[{i}].paidWith"] = "Must be Already owned, Tax Deferred, Brokerage or Roth.";
                     continue;
                 }
                 if (source is null)
@@ -133,25 +119,7 @@ namespace MonteCarloSimulation.Web
                     continue;
                 }
                 DateOnly? date = row.PurchaseDate;
-                if (source == PurchaseSource.MoneyArriving)
-                {
-                    var arrival = arrivalIndex < arrivals.Count ? arrivals[arrivalIndex] : null;
-                    if (arrival is null || !(arrival.Amount > 0))
-                    {
-                        errors[$"annuities[{i}].paidWith"] = $"Money arriving {arrivalIndex + 1} has no money to pay for it.";
-                        continue;
-                    }
-                    spentFromArrival[arrivalIndex] += Math.Max(0, row.Investment);
-                    if (spentFromArrival[arrivalIndex] > arrival.Amount)
-                        errors[$"annuities[{i}].investment"] = $"The annuities paid with money arriving {arrivalIndex + 1} cost more than it brings.";
-                    date = arrival.Years >= 0 ? ArrivalPurchaseDate(retirementDate, arrival.Years) : null;
-                    if (end is DateOnly last && date is DateOnly arrives && arrives >= last)
-                    {
-                        errors[$"annuities[{i}].paidWith"] = $"Money arriving {arrivalIndex + 1} arrives too late to buy an annuity before the plan ends.";
-                        continue;
-                    }
-                }
-                else if (date is not DateOnly purchase || (end is DateOnly last && (purchase < retirementDate || purchase >= last)))
+                if (date is not DateOnly purchase || (end is DateOnly last && (purchase < retirementDate || purchase >= last)))
                 {
                     errors[$"annuities[{i}].purchaseDate"] = "The purchase date must be on or after the plan start date and before the plan ends.";
                     continue;
@@ -159,8 +127,7 @@ namespace MonteCarloSimulation.Web
 
                 // Before 59½, payments from Tax Deferred money must stay equal: no COLA on one that starts paying before then
                 // (a SPIA on its purchase date, a DIA on its start date)
-                bool taxDeferredMoney = source == PurchaseSource.TaxDeferred
-                    || (source == PurchaseSource.MoneyArriving && arrivals[arrivalIndex].ParsedKind == MoneyKind.TaxDeferred);
+                bool taxDeferredMoney = source == PurchaseSource.TaxDeferred;
                 DateOnly? firstPayment = row.IsDia ? row.StartDate : date;
                 if (row.Cola && taxDeferredMoney && birthdate is DateOnly born && firstPayment is DateOnly paying && !Annuity.ColaAllowedFromTaxDeferred(born, paying))
                     errors[$"annuities[{i}].cola"] = $"A COLA annuity bought with Tax Deferred money can't start paying before 59½: payments before 59½ must stay equal. Untick the COLA, pay with after-tax money, or have it start paying on or after {Annuity.FiftyNineAndAHalf(born).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.";

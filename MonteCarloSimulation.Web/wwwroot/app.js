@@ -84,10 +84,10 @@ function initEmployment() {
 
 // The Annuity tab (Plus, its COLA too): up to three annuities, each a row made from #annuity-row-template
 // (addAnnuityRow) whose names carry its index (annuityMonthlyAmount0, the radio group annuityType0, ...). Each is
-// already owned or planned: Paid with names the money that buys it later - Tax Deferred, Brokerage or Roth on its
-// purchase date, or a money-arriving row on January 1 after that money arrives. An owned DIA starts at least two years
-// from today (the visitor's own date), a planned one after its purchase and within two years of it; a planned one's
-// tax treatment comes from its money. Add annuity is locked for a Free visitor (paywall.js), whose page then holds no rows.
+// already owned or planned: Paid with names the balance that buys it later - Tax Deferred, Brokerage or Roth - on its
+// purchase date (money arriving lands in Brokerage or Tax Deferred, which then pays). An owned DIA starts at least two
+// years from today (the visitor's own date), a planned one after its purchase and within two years of it; a planned
+// one's tax treatment comes from its money. Add annuity is locked for a Free visitor (paywall.js), whose page then holds no rows.
 const MAX_ANNUITIES = 3;
 const BALANCE_SOURCES = ['taxDeferred', 'brokerage', 'roth'];
 
@@ -96,11 +96,6 @@ const annuityRows = () => [...document.querySelectorAll('#annuity-rows > .annuit
 const annuityInput = (row, field) => row.querySelector(`[name^="annuity${field}"]`);
 const annuityType = (row) => row.querySelector('[name^="annuityType"]:checked')?.value ?? 'spia';
 const paidWith = (row) => annuityInput(row, 'PaidWith').value || 'owned';
-// The money-arriving row paying for it (0-2), or -1
-const arrivalSource = (row) => {
-    const match = /^arrival(\d)$/.exec(paidWith(row));
-    return match ? Number(match[1]) - 1 : -1;
-};
 
 function addDays(isoDate, days) {
     const [y, m, d] = isoDate.split('-').map(Number);
@@ -116,45 +111,12 @@ function planEnd() {
     return isIsoDate(retire) && years > 0 ? addYears(retire, years) : null;
 }
 
-// January 1 after money arriving `years` after retiring, as AnnuityRequest.ArrivalPurchaseDate
-function arrivalPurchaseDate(years) {
-    const retire = form.elements['retirementDate'].value;
-    if (!isIsoDate(retire) || !(years >= 0)) return null;
-    return `${Number(retire.slice(0, 4)) + years + 1}-01-01`;
-}
-
-// The day the row's annuity is (or was) bought: the Retire On date for one already owned, else its purchase date or
-// its money's arrival. Null when it can't be told yet.
+// The day the row's annuity is (or was) bought: the Retire On date for one already owned, else its purchase date.
+// Null when it can't be told yet.
 function purchaseDateOf(row) {
-    const source = paidWith(row);
-    if (source === 'owned') return isIsoDate(form.elements['retirementDate'].value) ? form.elements['retirementDate'].value : null;
-    const arrival = arrivalSource(row);
-    if (arrival >= 0) {
-        const money = Inputs.readMoneyArrivals(form)[arrival];
-        return money ? arrivalPurchaseDate(money.years) : null;
-    }
+    if (paidWith(row) === 'owned') return isIsoDate(form.elements['retirementDate'].value) ? form.elements['retirementDate'].value : null;
     const date = annuityInput(row, 'PurchaseDate').value;
     return isIsoDate(date) ? date : null;
-}
-
-// Paid with lists the money-arriving rows there are: one option each, kept in step as rows come and go. A row paid with
-// money that's gone goes back to Already owned.
-function syncPaidWithOptions() {
-    const count = Inputs.readMoneyArrivals(form).length;
-    annuityRows().forEach((row) => {
-        const select = annuityInput(row, 'PaidWith');
-        const current = select.value;
-        select.querySelectorAll('option[data-arrival]').forEach((option) => option.remove());
-        for (let n = 1; n <= count; n++) {
-            const option = document.createElement('option');
-            option.value = `arrival${n}`;
-            option.dataset.arrival = String(n);
-            option.textContent = t('runner.annuity.paidWith.arrival', { n });
-            select.append(option);
-        }
-        select.value = [...select.options].some((option) => option.value === current) ? current : 'owned';
-        updateAnnuityRow(row);
-    });
 }
 
 function earliestDiaStart() {
@@ -175,8 +137,7 @@ function renumberAnnuities() {
 }
 
 // What a row shows for its Paid with and type:
-// - the purchase date, chosen for a balance source (from the Retire On date to the day before the plan ends), and for
-//   money arriving the day it buys, January 1 after it arrives;
+// - the purchase date, chosen for a planned one (from the Retire On date to the day before the plan ends);
 // - the tax treatment: entered for an annuity already owned, set by the money for one planned (Tax Deferred money
 //   buys it in a tax-deferred account);
 // - a DIA's start date, shown and sent only for a DIA: at least two years from today when owned, after the purchase
@@ -184,7 +145,6 @@ function renumberAnnuities() {
 function updateAnnuityRow(row) {
     const source = paidWith(row);
     const planned = source !== 'owned';
-    const arrival = arrivalSource(row);
     const fromBalance = BALANCE_SOURCES.includes(source);
 
     const purchase = annuityInput(row, 'PurchaseDate');
@@ -196,14 +156,10 @@ function updateAnnuityRow(row) {
     purchase.max = end ? addDays(end, -1) : '';
     if (fromBalance && !purchase.value && isIsoDate(retire)) purchase.value = retire;
     const bought = purchaseDateOf(row);
-    const note = row.querySelector('.annuity-arrival-date');
-    note.hidden = arrival < 0 || !bought;
-    note.textContent = note.hidden ? '' : t('runner.annuity.arrivalDate', { date: formatAsOf(bought), n: arrival + 1 });
 
     row.querySelector('.annuity-tax-owned').hidden = planned;
     row.querySelector('.annuity-tax-planned').hidden = !planned;
-    row.querySelector('.annuity-tax-source').checked = source === 'taxDeferred'
-        || (arrival >= 0 && Inputs.readMoneyArrivals(form)[arrival]?.kind === 'taxDeferred');
+    row.querySelector('.annuity-tax-source').checked = source === 'taxDeferred';
 
     const dia = annuityType(row) === 'dia';
     row.querySelector('.annuity-start').hidden = !dia;
@@ -223,17 +179,15 @@ function updateAnnuityRow(row) {
     updateColaRule(row);
 }
 
-// A COLA annuity bought with Tax Deferred money (the balance, or a Tax Deferred money-arriving row) that starts paying
-// before 59½ isn't allowed: payments from Tax Deferred money before 59½ must stay equal (section 72(t)). It starts
-// paying on its purchase date (a SPIA) or its Payments start date (a DIA). The server refuses it too
-// (AnnuityRequest.Validate, the same message); here the COLA box carries it as its validity, so Run opens the Annuity
-// tab and points at it, and the row shows it at once. An annuity already owned is never refused.
+// A COLA annuity bought with Tax Deferred money that starts paying before 59½ isn't allowed: payments from Tax Deferred
+// money before 59½ must stay equal (section 72(t)). It starts paying on its purchase date (a SPIA) or its Payments
+// start date (a DIA). The server refuses it too (AnnuityRequest.Validate, the same message); here the COLA box carries
+// it as its validity, so Run opens the Annuity tab and points at it, and the row shows it at once. An annuity already
+// owned is never refused.
 function updateColaRule(row) {
     const cola = annuityInput(row, 'Cola');
     const hint = row.querySelector('.annuity-cola-rule');
-    const arrival = arrivalSource(row);
-    const taxDeferredMoney = paidWith(row) === 'taxDeferred'
-        || (arrival >= 0 && Inputs.readMoneyArrivals(form)[arrival]?.kind === 'taxDeferred');
+    const taxDeferredMoney = paidWith(row) === 'taxDeferred';
     const start = annuityInput(row, 'StartDate').value;
     const firstPayment = !taxDeferredMoney ? null
         : annuityType(row) === 'dia' ? (isIsoDate(start) ? start : null)
@@ -260,7 +214,7 @@ function addAnnuityRow() {
     start.value = earliest;
     row.querySelectorAll('.money-input').forEach(Inputs.initMoneyInput);
     initAnnuityCola(row);
-    syncPaidWithOptions();
+    updateAnnuityRow(row);
     // Locked or outlined like every other paid input, for the visitor's tier
     window.Paywall?.applyLocks?.();
     Inputs.sizeInputs(form);
@@ -308,11 +262,6 @@ function initAnnuity() {
             updateColaRule(row);
         }
     });
-    // Money arriving: Paid with's options, a money-arriving purchase's date and tax treatment follow its rows
-    form.addEventListener('arrivals:change', () => {
-        syncPaidWithOptions();
-        refreshAnnuityRate();
-    });
     // The birthdate too: it sets the 59½ date a Tax Deferred COLA's payments must wait for (updateColaRule)
     for (const name of ['retirementDate', 'years', 'birthdate']) {
         form.elements[name].addEventListener('change', () => annuityRows().forEach(updateAnnuityRow));
@@ -327,7 +276,8 @@ function initAnnuity() {
     Paywall.ready.then(dropWhenLocked);
     document.addEventListener('i18n:change', () => {
         renumberAnnuities();
-        syncPaidWithOptions();
+        // The 59½ COLA message, in the new language
+        annuityRows().forEach(updateColaRule);
     });
     renumberAnnuities();
 }
@@ -374,7 +324,8 @@ function initAnnuityCola(row) {
 
 // A row's values, as given (an annuity from a hand-off or a link), into a new row. Its payment already is what was
 // paid, COLA or not. Returns true when an owned DIA's start date had passed the earliest allowed and was moved to it.
-// Fill the money-arriving rows first: Paid with lists only the rows there are.
+// A Paid with it doesn't know (an older money-arriving purchase not yet mapped by ScenarioLink.mapArrivalPurchase) opens
+// as already owned.
 function fillAnnuityRow(row, annuity) {
     const set = (field, value) => {
         const input = annuityInput(row, field);
@@ -665,18 +616,17 @@ function withdrawalBreakdown(yd) {
     ]);
 }
 
-// What paid for a planned annuity, in words: "Tax Deferred money", "money arriving 2", ...
+// What paid for a planned annuity, in words: "Tax Deferred money", "Brokerage money", "Roth money"
 function purchaseSource(purchase) {
     switch (purchase.source) {
         case 'TaxDeferred': return t('runner.purchase.source.taxDeferred');
-        case 'Brokerage': return t('runner.purchase.source.brokerage');
         case 'Roth': return t('runner.purchase.source.roth');
-        default: return t('runner.purchase.source.arrival', { n: (purchase.arrivalIndex ?? 0) + 1 });
+        default: return t('runner.purchase.source.brokerage');
     }
 }
 
-// A planned annuity bought this year: its price is taken from its money outside the year's withdrawals (money arriving
-// buys before it's deposited). Bought in part when the money fell short: the share and the payment it buys.
+// A planned annuity bought this year: its price is taken from its money outside the year's withdrawals. Bought in part
+// when the money fell short: the share and the payment it buys.
 function purchaseNotes(yd) {
     const annuities = view.parameters.annuities ?? [];
     return (yd.annuityPurchasedEach ?? []).flatMap((amount, i) => {
@@ -1583,8 +1533,11 @@ function applySimulatorHandoff() {
     const h = readSimulatorHandoff();
     if (!h) return;
     // Version 3 carries what the Optimizer bought as a list: the Retire On purchase (no paidWith), then each one bought
-    // with money arriving (paidWith arrivalN); version 2 one annuity or null. The note reads the Retire On one.
-    h.annuities = h.version === 3 ? (h.annuities ?? []) : (h.annuity ? [h.annuity] : []);
+    // after money arrives (paidWith brokerage or taxDeferred, with arrival, the row it follows); version 2 one annuity or
+    // null. An older hand-off's purchase paid with money arriving (paidWith arrivalN) becomes one from the account that
+    // money lands in, as an older shared link's does. The note reads the Retire On one.
+    h.annuities = (h.version === 3 ? (h.annuities ?? []) : (h.annuity ? [h.annuity] : []))
+        .map((annuity) => ScenarioLink.mapArrivalPurchase(annuity, { retirementDate: h.retirementDate, moneyArrivals: arrivalsOf(h) }));
     h.annuity = h.annuities.find((a) => !a.paidWith) ?? null;
 
     const set = (name, value) => { form.elements[name].value = value; };
@@ -1605,7 +1558,6 @@ function applySimulatorHandoff() {
     setMoney('annualStandardDeduction', h.annualStandardDeduction);
     ['initialTaxableBalance', 'initialRothBasis', 'initialRothUnrealizedGain', 'initialBrokerageBasis', 'initialBrokerageUnrealizedGain']
         .forEach((name) => setMoney(name, h[name]));
-    // The rows first, so each annuity bought with money arriving finds its Paid with option
     Inputs.setMoneyArrivals(form, arrivalsOf(h));
     // A job, if the Optimizer's inputs had one (missing in an older hand-off: none)
     Inputs.setEmployment(form, h.employment ?? null);
@@ -1630,8 +1582,8 @@ function applySimulatorHandoff() {
 // The annuities the Optimizer decided to buy, each as a row after those already there: SPIAs, with the app's COLA when
 // it chose one (its payment is then the COLA's first year). The Retire On purchase is this page's own (the balances it
 // was paid from are already what's left), in a tax-deferred account unless bought with after-tax money (Brokerage,
-// Roth), whose price is its basis. One bought with money arriving is a planned purchase paid with that row
-// (paidWith arrivalN): the money keeps its full amount, and the purchase takes its price on purchaseDate.
+// Roth), whose price is its basis. One bought after money arrives is a planned purchase from the account that money
+// landed in (paidWith brokerage or taxDeferred) on purchaseDate: the money keeps its full amount.
 function addHandoffAnnuities(annuities) {
     (annuities ?? []).slice(0, MAX_ANNUITIES - annuityRows().length).forEach((annuity) => {
         fillAnnuityRow(addAnnuityRow(), {
@@ -1647,7 +1599,9 @@ function addHandoffAnnuities(annuities) {
     refreshAnnuityRate();
 }
 
-// The hand-off entries for what a result bought with money arriving (optimum.arrivalPurchases), in date order
+// The hand-off entries for what a result bought after money arrives (optimum.arrivalPurchases), in date order: a planned
+// purchase from the account the money landed in (Brokerage, or Tax Deferred for a Tax Deferred row) on its purchase
+// date, and arrival, the money-arriving row it follows (1-3, for the note)
 function arrivalHandoffAnnuities(optimum) {
     return (optimum.arrivalPurchases ?? []).map((purchase) => ({
         investment: purchase.amount,
@@ -1655,19 +1609,21 @@ function arrivalHandoffAnnuities(optimum) {
         cola: purchase.annualIncrease > 0,
         taxDeferred: purchase.source?.funding !== 'AfterTax',
         type: 'spia',
-        paidWith: `arrival${purchase.arrivalIndex + 1}`,
+        paidWith: purchase.source?.funding === 'TaxDeferred' ? 'taxDeferred' : 'brokerage',
         purchaseDate: purchase.purchaseDate,
+        arrival: purchase.arrivalIndex + 1,
     }));
 }
 
-// The hand-off note's sentences for annuities bought with money arriving, and once that their rate is today's
+// The hand-off note's sentences for annuities bought after money arrives, and once that their rate is today's
 function arrivalAnnuitiesText(annuities) {
-    const planned = (annuities ?? []).filter((a) => a.paidWith);
+    const planned = (annuities ?? []).filter((a) => a.arrival);
     if (!planned.length) return '';
     return planned.map((a) => ` ${t('runner.handoff.arrivalAnnuity', {
         amount: formatCurrency(a.investment),
+        account: t(a.paidWith === 'taxDeferred' ? 'runner.purchase.source.taxDeferred' : 'runner.purchase.source.brokerage'),
         date: Inputs.formatAsOf(a.purchaseDate),
-        n: a.paidWith.replace('arrival', ''),
+        n: a.arrival,
         payment: formatCurrency(a.monthlyPayment),
         cola: a.cola ? t('runner.optimized.cola') : '',
     })}`).join('') + ` ${t('runner.handoff.futureRate')}`;
@@ -1723,7 +1679,7 @@ function renderHandoffNote() {
 // every claiming age through the entered Social Security claim, and annuity purchases while the plan holds fewer than
 // three annuities). Its answer goes into the form - the 82.5% spend, the best Social Security start and its amount, and
 // each annuity bought, added after the rows already there: one bought at retirement with the balances it was paid from
-// lowered, one bought with money arriving as a planned purchase paid with that row - and then runs, with a note. Free gets the teaser: the low end of its $500 range,
+// lowered, one bought after money arrives as a planned purchase from the account it landed in - and then runs, with a note. Free gets the teaser: the low end of its $500 range,
 // and a note that the rest is Plus. Run and Optimize wait while it works; its progress shows beside Run (`optimizing`).
 
 function setOptimizing(state) {
@@ -1826,7 +1782,7 @@ function applyOptimized(optimum, request) {
         Inputs.refreshAccountTotals(form);
     }
     // Every purchase, added after the rows already there (the Optimizer counted them toward its cap of 3); those bought
-    // with money arriving lower no balance
+    // after money arrives lower no balance entered here: they're paid from it in each market on their date
     const annuities = [...(annuity ? [annuity] : []), ...arrivalHandoffAnnuities(optimum)];
     addHandoffAnnuities(annuities);
     handoff = { kind: 'optimized', withdrawalMonthly: monthly, recommendedAge: r.age, annuity, annuities };

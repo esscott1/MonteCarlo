@@ -104,8 +104,8 @@ namespace MonteCarloSimulation.Web
                 ? []
                 : arrivals.Select(arrival => (MoneyArrival.PurchaseDate(retirementDate, arrival.Years).DayNumber - birthdate.DayNumber) / 365.25).ToList();
 
-        // The same for any household, by its age on the Retire On date and, for a purchase with money arriving, its age on
-        // that purchase's date (`arrivalAges`, by row; none or null weighs no such purchase). Each is today's rate for that
+        // The same for any household, by its age on the Retire On date and, for a purchase after money arrives (from the
+        // account it landed in), its age on that purchase's date (`arrivalAges`, by row; none or null weighs no such purchase). Each is today's rate for that
         // age: future rates are unknown. An age the index has no rate for (outside 55-80) weighs no purchase then.
         public static AnnuityPurchaseOptions? PurchaseOptionsAt(
             SpiaFigures? figures, double ageAtRetirement, bool female, bool cola, bool afterTax, IReadOnlyList<double>? arrivalAges = null)

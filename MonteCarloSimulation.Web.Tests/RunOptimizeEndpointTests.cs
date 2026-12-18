@@ -70,6 +70,24 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.True(errors.TryGetProperty("socialSecurityStartDate", out _));
         }
 
+        // Money arriving no longer pays for an annuity: Optimize refuses it like the run does
+        [Fact]
+        public async Task AnAnnuityPaidWithMoneyArriving_IsA400()
+        {
+            var request = DefaultRequest();
+            request.Annuities =
+            [
+                new AnnuityRequest { MonthlyAmount = 1_000, Investment = 200_000, Type = "spia", PaidWith = "arrival1", PurchaseDate = new DateOnly(2038, 1, 1) }
+            ];
+
+            using var response = await PostAsync("/api/run/optimize", request);
+
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            Assert.Equal("Must be Already owned, Tax Deferred, Brokerage or Roth.",
+                body.RootElement.GetProperty("errors").GetProperty("annuities[0].paidWith")[0].GetString());
+        }
+
         // The runner's validation refuses a COLA annuity planned with Tax Deferred money before 59½ (here 2029-01-07) for
         // Optimize and Optimize Social Security too
         [Theory]
