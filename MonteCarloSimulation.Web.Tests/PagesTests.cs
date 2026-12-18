@@ -87,6 +87,32 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.False(HasId(html, "observe-flyout"));
         }
 
+        // The survival range sits above the inputs beside Simulated markets but outside its fieldset (which Free doesn't
+        // see): two whole percents, 50-99 (the server's limits), defaulting to 80 and 85, locked for Free with the Plus
+        // badge. The introduction and the markets hint name the range, so optimal.js words them (no data-i18n: a static
+        // key takes no placeholders).
+        [Fact]
+        public async Task OptimalPage_OffersASurvivalRange_BesideSimulatedMarkets()
+        {
+            string html = await GetAsync("/optimal.html");
+
+            var submitRow = Regex.Match(html, @"<div class=""submit-row"">.*?<details id=""inputs-section""", RegexOptions.Singleline).Value;
+            var markets = Regex.Match(submitRow, @"<fieldset class=""markets-choice"".*?</fieldset>", RegexOptions.Singleline).Value;
+            var range = Regex.Match(submitRow, @"<fieldset class=""survival-range"">.*?</fieldset>", RegexOptions.Singleline).Value;
+            Assert.NotEmpty(markets);
+            Assert.NotEmpty(range);
+            Assert.DoesNotContain("survival", markets);
+            Assert.Matches(@"<legend><span data-i18n=""optimal.survival"">[^<]*</span> <span class=""paid-badge"" data-feature=""optimizer-full"" hidden></span></legend>", range);
+            var (lowest, highest) = (MonteCarloSimulation.Optimizer.SurvivalRange.Lowest, MonteCarloSimulation.Optimizer.SurvivalRange.Highest);
+            Assert.Contains($@"<input type=""number"" name=""survivalMin"" min=""{lowest}"" max=""{highest}"" step=""1"" value=""80"" required data-requires=""optimizer-full"">", range);
+            Assert.Contains($@"<input type=""number"" name=""survivalMax"" min=""{lowest}"" max=""{highest}"" step=""1"" value=""85"" required data-requires=""optimizer-full"">", range);
+
+            Assert.Matches(@"<p class=""page-intro"" id=""optimal-intro"">[^<]", html);
+            Assert.Matches(@"<p class=""subgroup-hint"" id=""paths-hint"">[^<]", markets);
+            Assert.DoesNotContain(@"data-i18n=""optimal.intro""", html);
+            Assert.DoesNotContain(@"data-i18n=""optimal.pathsHint""", html);
+        }
+
         [Fact]
         public async Task OptimalPage_InputsAreTabbedLikeTheScenarioRunner_BesideTheRecommendation()
         {

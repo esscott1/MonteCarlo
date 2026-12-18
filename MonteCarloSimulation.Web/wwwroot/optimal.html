@@ -25,10 +25,11 @@
         <button type="button" class="theme-toggle" aria-label="Switch to dark mode">☾ Dark</button>
     </div>
 
-    <p class="page-intro" data-i18n="optimal.intro">How much can you spend each month and still have the money last in 80&ndash;85% of simulated markets &mdash; and when should you start Social Security? Spending is shown per month in today's dollars, inflated each year; balances are as of your retirement date.</p>
+    <p class="page-intro" id="optimal-intro">How much can you spend each month and still have the money last in 80&ndash;85% of simulated markets &mdash; and when should you start Social Security? Spending is shown per month in today's dollars, inflated each year; balances are as of your retirement date.</p>
 
     <form id="optimal-form">
-        <!-- Find optimal and the market count sit above the inputs: in view on every tab, and when they're folded -->
+        <!-- Find optimal, the market count and the survival range sit above the inputs: in view on every tab, and when they're folded.
+             The range is outside the markets fieldset, which Free doesn't see, so Free sees it locked at 80-85 -->
         <div class="submit-row">
             <button type="submit" id="optimal-submit" data-i18n="optimal.submit">Find optimal</button>
             <p class="subgroup-hint markets-free" data-free-only="optimizer-full" hidden><span data-i18n="optimal.marketsFree">167 simulated markets.</span> <span class="paid-badge" data-feature="optimizer-full" hidden></span></p>
@@ -46,7 +47,15 @@
                     <input type="radio" name="paths" value="167">
                     <span data-i18n="optimal.paths167">167 &mdash; fastest</span>
                 </label>
-                <p class="subgroup-hint" data-i18n="optimal.pathsHint">Fewer markets finish sooner but pin the 80&ndash;85% band less precisely.</p>
+                <p class="subgroup-hint" id="paths-hint">Fewer markets finish sooner but pin the 80&ndash;85% band less precisely.</p>
+            </fieldset>
+            <fieldset class="survival-range">
+                <legend><span data-i18n="optimal.survival">Survival range</span> <span class="paid-badge" data-feature="optimizer-full" hidden></span></legend>
+                <label><span data-i18n="optimal.survivalMinLabel">Minimum survival</span>
+                    <input type="number" name="survivalMin" min="50" max="99" step="1" value="80" required data-requires="optimizer-full"> %</label>
+                <label><span data-i18n="optimal.survivalMaxLabel">Maximum survival</span>
+                    <input type="number" name="survivalMax" min="50" max="99" step="1" value="85" required data-requires="optimizer-full"> %</label>
+                <p class="subgroup-hint" data-i18n="optimal.survivalHint">The Optimizer recommends the spend at the middle of the range.</p>
             </fieldset>
         </div>
 

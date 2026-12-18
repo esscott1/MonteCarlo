@@ -5,7 +5,8 @@ namespace MonteCarloSimulation.Web
 {
     // Input for the Optimal page: the main page's inputs (the asset mix included) minus the withdrawal (which is solved for), the run count
     // (replaced by Paths, the number of market paths: one of SpendingOptimizer.PathChoices, DefaultPaths when
-    // omitted) and the single Social Security amount/date - replaced by the monthly benefit estimates at 62, 67 and 70.
+    // omitted) and the single Social Security amount/date - replaced by the monthly benefit estimates at 62, 67 and 70. Plus
+    // the survival range the Optimizer aims for (80-85 unless a Plus visitor sends another).
     public class OptimalRequest : AssetMixRequest, IPlanInputs
     {
         public int Years { get; set; }
@@ -32,6 +33,11 @@ namespace MonteCarloSimulation.Web
         public bool ConsiderAnnuities { get; set; } = true;
         // The Employment tab (every tier): one W-2 job, or null/0 pay for none (EmploymentRequest)
         public EmploymentRequest? Employment { get; set; }
+        // The survival range to aim for (Plus: optimizer-full), in whole percents from 50 to 99, the minimum below the
+        // maximum: both or neither, neither meaning 80 and 85. Read as numbers so a fraction gets a keyed 400 (Validate),
+        // not the JSON reader's unkeyed one.
+        public double? SurvivalMin { get; set; }
+        public double? SurvivalMax { get; set; }
 
         public bool AnnuitantIsFemale => string.Equals(AnnuitySex?.Trim(), "female", StringComparison.OrdinalIgnoreCase);
 
@@ -100,6 +106,11 @@ namespace MonteCarloSimulation.Web
             return new AnnuityPurchaseOptions(rate?.Monthly ?? 0, figures.AsOf, ConsiderCola: cola, ConsiderAfterTax: afterTax, ArrivalRates: arrivalRates);
         }
 
+        // The range aimed for: the one sent, or 80-85 when neither end is. Only for a request that passed Validate (a
+        // method, so serializing the request never evaluates it)
+        public SurvivalRange ToSurvivalRange() =>
+            SurvivalMin is double min && SurvivalMax is double max ? new SurvivalRange((int)min, (int)max) : SurvivalRange.Default;
+
         public OptimizationInputs ToInputs(AnnuityPurchaseOptions? purchase = null)
         {
             var mix = ToAssetMix();
@@ -128,7 +139,8 @@ namespace MonteCarloSimulation.Web
                 },
                 SocialSecurity = new SocialSecurityCurve(SocialSecurityAt62, SocialSecurityAt67, SocialSecurityAt70),
                 Paths = Paths ?? SpendingOptimizer.DefaultPaths,
-                Purchase = purchase
+                Purchase = purchase,
+                Survival = ToSurvivalRange()
             };
         }
     }

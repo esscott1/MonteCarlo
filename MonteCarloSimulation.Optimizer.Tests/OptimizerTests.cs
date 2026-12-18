@@ -162,6 +162,69 @@ namespace MonteCarloSimulation.Optimizer.Tests
             Assert.Equal(Json(SpendingOptimizer.Optimize(inputs)), Json(SpendingOptimizer.Optimize(explicitDefault)));
         }
 
+        // With one candidate (Tax-optimized, no conversions), each claiming age's three spends are read off that age's own
+        // break-evens at the range's maximum, midpoint and minimum, whatever the range
+        [Fact]
+        public void TheRangesSpends_AreReadOffEachAgesOwnBreakEvens()
+        {
+            var template = Mixed();
+            template.EnableRothConversions = false;
+            const int n = 60;
+            var paths = PathSimulator.SeededPaths(template, n);
+
+            foreach (var range in new[] { SurvivalRange.Default, new SurvivalRange(90, 95) })
+            {
+                var optimum = SpendingOptimizer.Optimize(new OptimizationInputs { Template = template, SocialSecurity = Defaults, Paths = n, Survival = range }).Optimum;
+                Assert.Equal(9, optimum.ClaimingAges.Count);
+                foreach (var age in optimum.ClaimingAges)
+                {
+                    var simulator = new PathSimulator(template, age.StartDate, age.MonthlyBenefit, WithdrawalStrategy.TaxOptimized, RothConversionTarget.None, paths);
+                    var sorted = Enumerable.Range(0, n).Select(path => simulator.BreakEven(path)).Order().ToArray();
+                    Assert.Equal(SpendingOptimizer.SpendAtSurvival(sorted, range.High), age.SpendAt85);
+                    Assert.Equal(SpendingOptimizer.SpendAtSurvival(sorted, range.Midpoint), age.SpendAtMidpoint);
+                    Assert.Equal(SpendingOptimizer.SpendAtSurvival(sorted, range.Low), age.SpendAt80);
+                }
+            }
+        }
+
+        // More certainty costs spending: 90-95 recommends less than 80-85, and its spend really survives 90-95% of the paths
+        [Fact]
+        public void A90To95Range_RecommendsLess_AndItsSpendSurvivesBetween90And95Percent()
+        {
+            var usual = SpendingOptimizer.Optimize(new OptimizationInputs { Template = Mixed(), SocialSecurity = Defaults, Paths = 200 }).Optimum;
+            var certain = SpendingOptimizer.Optimize(new OptimizationInputs
+            {
+                Template = Mixed(), SocialSecurity = Defaults, Paths = 200, Survival = new SurvivalRange(90, 95)
+            }).Optimum;
+
+            Assert.InRange(certain.VerifiedSurvivalRate, 0.90, 0.95);
+            Assert.True(certain.Recommended.SpendAtMidpoint < usual.Recommended.SpendAtMidpoint);
+            Assert.True(certain.Recommended.SpendAt85 <= certain.Recommended.SpendAtMidpoint);
+            Assert.True(certain.Recommended.SpendAtMidpoint <= certain.Recommended.SpendAt80);
+        }
+
+        // The range moves where the spends are read, never how many steps the search takes
+        [Fact]
+        public void TheRange_DoesntChangeTheSteps()
+        {
+            var usual = WithPurchase(700, paths: 40);
+            var certain = new OptimizationInputs
+            {
+                Template = usual.Template, SocialSecurity = usual.SocialSecurity, Paths = usual.Paths, Purchase = usual.Purchase,
+                Survival = new SurvivalRange(90, 95)
+            };
+            int StepsHeard(OptimizationInputs inputs)
+            {
+                int heard = 0;
+                SpendingOptimizer.Optimize(inputs, new OptimizationListener { StepDone = (_, _) => Interlocked.Increment(ref heard) }, CancellationToken.None);
+                return heard;
+            }
+
+            Assert.Equal(SpendingOptimizer.TotalSteps(usual), SpendingOptimizer.TotalSteps(certain));
+            Assert.Equal(SpendingOptimizer.TotalSteps(usual), StepsHeard(certain));
+            Assert.Equal(StepsHeard(usual), StepsHeard(certain));
+        }
+
         // --- Break-even search ---
 
         [Fact]

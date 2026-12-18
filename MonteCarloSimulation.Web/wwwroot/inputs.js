@@ -616,6 +616,17 @@ window.Inputs = (() => {
             : date.toLocaleDateString(I18n.language === 'es' ? 'es-US' : 'en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
     }
 
+    // The survival range the Optimizer aimed for (whole percents), from a request or a hand-off: 80-85 when it has none
+    function survivalRange(source) {
+        return { min: source?.survivalMin ?? 80, max: source?.survivalMax ?? 85 };
+    }
+
+    // The range's midpoint as text, the target the Optimizer maximizes: "82.5" for 80-85, "90" for 85-95
+    function survivalTarget(range) {
+        const mid = (range.min + range.max) / 2;
+        return Number.isInteger(mid) ? String(mid) : mid.toFixed(1);
+    }
+
     return {
         parseNumber,
         formatWithCommas,
@@ -646,5 +657,7 @@ window.Inputs = (() => {
         readEvents,
         PURCHASE_FIELDS,
         purchaseTaken,
+        survivalRange,
+        survivalTarget,
     };
 })();
