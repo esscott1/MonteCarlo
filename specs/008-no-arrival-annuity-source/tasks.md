@@ -50,10 +50,10 @@
 
 ## Phase 6: Polish
 
-- [ ] T018 Update CLAUDE.md (plan section 8 list, with the re-measured Optimizer run time) and README.md (lines ~44 and ~52)
-- [ ] T019 Run `dotnet test MonteCarlo.sln -c Release` and the Node tests from Git Bash; all pass
-- [ ] T020 Browser check per quickstart.md, English and Spanish
-- [ ] T021 Mark every task done here; commit `#125 Docs and tasks`
+- [X] T018 Update CLAUDE.md (plan section 8 list, with the re-measured Optimizer run time) and README.md (lines ~44 and ~52)
+- [X] T019 Run `dotnet test MonteCarlo.sln -c Release` and the Node tests from Git Bash; all pass
+- [X] T020 Browser check per quickstart.md, English and Spanish
+- [X] T021 Mark every task done here; commit `#125 Docs and tasks`
 
 ## Dependencies
 

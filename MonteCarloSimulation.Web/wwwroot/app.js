@@ -179,10 +179,11 @@ function updateAnnuityRow(row) {
     updateColaRule(row);
 }
 
-// A COLA annuity bought with Tax Deferred money that starts paying before 59½ isn't allowed: payments from Tax Deferred money before 59½ must stay equal (section 72(t)). It starts
-// paying on its purchase date (a SPIA) or its Payments start date (a DIA). The server refuses it too
-// (AnnuityRequest.Validate, the same message); here the COLA box carries it as its validity, so Run opens the Annuity
-// tab and points at it, and the row shows it at once. An annuity already owned is never refused.
+// A COLA annuity bought with Tax Deferred money that starts paying before 59½ isn't allowed: payments from Tax Deferred
+// money before 59½ must stay equal (section 72(t)). It starts paying on its purchase date (a SPIA) or its Payments
+// start date (a DIA). The server refuses it too (AnnuityRequest.Validate, the same message); here the COLA box carries
+// it as its validity, so Run opens the Annuity tab and points at it, and the row shows it at once. An annuity already
+// owned is never refused.
 function updateColaRule(row) {
     const cola = annuityInput(row, 'Cola');
     const hint = row.querySelector('.annuity-cola-rule');
