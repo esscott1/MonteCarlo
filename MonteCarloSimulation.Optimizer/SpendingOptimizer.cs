@@ -64,7 +64,9 @@ namespace MonteCarloSimulation.Optimizer
         // How many steps Optimize reports: 9 claiming ages (fewer while working: AgesWeighed) for the plan without a purchase, and with purchases to try on
         // the Retire On date, one for screening them and 9 for each finalist; then for each chance to buy with money
         // arriving, one for screening and 9 for each of its finalists (the best level purchase and, with COLAs weighed,
-        // the best COLA one). Known before the run: a stage the plan's annuity limit cuts reports its steps at once.
+        // the best COLA one). The finalists are one per kind of candidate present, so a Tax Deferred COLA left out before
+        // 59½ (Annuity.ColaAllowedFromTaxDeferred) is a kind fewer. Known before the run: a stage the plan's annuity limit
+        // cuts reports its steps at once.
         public static int TotalSteps(OptimizationInputs inputs)
         {
             int ages = AgesWeighed(inputs.Template).Count;
@@ -72,27 +74,30 @@ namespace MonteCarloSimulation.Optimizer
             var candidates = AnnuityPurchase.Candidates(inputs.Template, options);
             int steps = ages * (1 + FinalistCount(candidates, options)) + (candidates.Count > 0 ? 1 : 0);
             foreach (var opportunity in AnnuityPurchase.ArrivalOpportunities(inputs.Template, options))
-                steps += ArrivalSteps(AnnuityPurchase.ArrivalCandidates(opportunity, options), options, ages);
+                steps += ArrivalSteps(AnnuityPurchase.ArrivalCandidates(opportunity, options), ages);
             return steps;
         }
 
-        // One arrival's stage: its screen, then a full search of each finalist
-        private static int ArrivalSteps(IReadOnlyList<AnnuityCandidate> candidates, AnnuityPurchaseOptions options, int ages) =>
-            candidates.Count == 0 ? 0 : 1 + ages * (options.ConsiderCola ? 2 : 1);
+        // One arrival's stage: its screen, then a full search of each finalist (the best of each kind present: level, and
+        // with the COLA when it's weighed and allowed)
+        private static int ArrivalSteps(IReadOnlyList<AnnuityCandidate> candidates, int ages) =>
+            candidates.Count == 0 ? 0 : 1 + ages * candidates.Select(c => c.Cola).Distinct().Count();
 
         // The same result, reporting as it goes: `listener` hears each finished step (from worker threads), and
         // cancelling the token stops the work, throwing OperationCanceledException.
         //
         // With purchase options, the plan without a purchase is searched first (exactly as without options), then every
-        // purchase (each size, level and, when COLAs are weighed, with one; with Tax Deferred money and, when weighed, with
-        // after-tax money) is screened at that plan's recommended spend -
+        // purchase (each size, level and, when COLAs are weighed, with one - but a Tax Deferred one only from 59½ on the
+        // Retire On date; with Tax Deferred money and, when weighed, with after-tax money) is screened at that plan's
+        // recommended spend -
         // at each claiming age, with that age's order and conversion target, the purchases that let the most paths
         // survive (then the most after-tax money left) - and the PurchaseFinalists are searched in full. The plan with
         // the highest midpoint spend wins; a purchase is recommended only if it beats the plan without one.
         //
         // Then each chance to buy with money arriving (AnnuityPurchase.ArrivalOpportunities), in date order, on top of the
-        // best plan so far: its purchases (each size of what's left of that money, level and with the COLA) are screened
-        // the same way at that plan's recommended spend, the best level one and the best COLA one are searched in full,
+        // best plan so far: its purchases (each size of what's left of that money, level and with the COLA, which Tax
+        // Deferred money may have only from 59½ on its purchase date) are screened the same way at that plan's recommended
+        // spend, the best level one and the best COLA one are searched in full,
         // and the better is kept only if it raises the midpoint spend. Stages stop once the plan holds
         // AnnuityPurchase.MaxAnnuities annuities.
         public static OptimizationResult Optimize(OptimizationInputs inputs, OptimizationListener? listener, CancellationToken cancellationToken)
@@ -119,7 +124,7 @@ namespace MonteCarloSimulation.Optimizer
                     var stage = AnnuityPurchase.ArrivalCandidates(opportunity, options);
                     if (current.Annuities.Count >= AnnuityPurchase.MaxAnnuities)
                     {
-                        progress.Done(ArrivalSteps(stage, options, AgesWeighed(template).Count));
+                        progress.Done(ArrivalSteps(stage, AgesWeighed(template).Count));
                         continue;
                     }
                     if (BuyWithArrival(inputs, options, opportunity, stage, current, best, paths, progress, cancellationToken) is not { } kept) continue;

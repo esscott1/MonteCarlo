@@ -70,6 +70,35 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.True(errors.TryGetProperty("socialSecurityStartDate", out _));
         }
 
+        // The runner's validation refuses a COLA annuity planned with Tax Deferred money before 59½ (here 2029-01-07) for
+        // Optimize and Optimize Social Security too
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task AColaBoughtWithTaxDeferredMoneyBeforeFiftyNineAndAHalf_IsA400(bool socialSecurity)
+        {
+            List<AnnuityRequest> annuities =
+            [
+                new AnnuityRequest
+                {
+                    MonthlyAmount = 1_000, Investment = 200_000, Type = "spia", Cola = true, PaidWith = "taxDeferred",
+                    PurchaseDate = new DateOnly(2028, 1, 1)
+                }
+            ];
+            var request = DefaultRequest();
+            request.Annuities = annuities;
+            var asSocialSecurity = SocialSecurityRequestFor(request);
+            asSocialSecurity.Annuities = annuities;
+
+            using var response = socialSecurity
+                ? await PostSocialSecurityAsync(asSocialSecurity)
+                : await PostAsync("/api/run/optimize", request);
+
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            Assert.True(body.RootElement.GetProperty("errors").TryGetProperty("annuities[0].cola", out _));
+        }
+
         [Fact]
         public async Task TheRunnersInputs_StreamTheOptimizersResult_From167Markets_WeighingAnAnnuityPurchase()
         {

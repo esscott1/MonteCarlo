@@ -835,7 +835,9 @@ namespace MonteCarloSimulation.Web.Tests
             // the Optimizer's own gain, rounded down to $100 - and nothing else about it
             var withPurchase = SpendingOptimizer.Optimize(expected.ToInputs(await TestSpiaRates.PurchaseFor(app, expected))).Optimum;
             var expectedTeaser = OptimalTeaserEvent.For(withPurchase);
-            Assert.Equal(SpendingOptimizer.ClaimingAges.Count * 5 + 1, events[0].GetProperty("totalSteps").GetInt32());
+            // The plan without a purchase, the screen, then a finalist of each kind - Tax Deferred level, after-tax level and
+            // after-tax COLA: the household is under 59½ on its plan start, so no Tax Deferred COLA is weighed
+            Assert.Equal(SpendingOptimizer.ClaimingAges.Count * 4 + 1, events[0].GetProperty("totalSteps").GetInt32());
             Assert.NotNull(expectedTeaser.AnnuityGainMonthly);
             Assert.Equal(expectedTeaser.AnnuityGainMonthly!.Value, events[^2].GetProperty("annuityGainMonthly").GetDouble());
             Assert.Equal(teaser.MonthlyLow, expectedTeaser.MonthlyLow);
@@ -969,10 +971,11 @@ namespace MonteCarloSimulation.Web.Tests
 
             var decision = events[^2].GetProperty("optimum").GetProperty("purchase");
             Assert.Equal(JsonValueKind.Object, decision.ValueKind);
-            // $100,000 steps of $1,000,000 Tax Deferred and of what Brokerage nets plus Roth, each level and with the COLA
+            // $100,000 steps of $1,000,000 Tax Deferred, level only (the household is under 59½ on its plan start, so no
+            // Tax Deferred COLA), and of what Brokerage nets plus Roth, each level and with the COLA
             var options = await TestSpiaRates.PurchaseFor(app, request);
-            Assert.Equal(20 + 2 * AnnuityPurchase.AfterTaxAmounts(request.ToInputs().Template, options!).Count, decision.GetProperty("amountsConsidered").GetInt32());
-            Assert.True(decision.GetProperty("amountsConsidered").GetInt32() > 20);
+            Assert.Equal(10 + 2 * AnnuityPurchase.AfterTaxAmounts(request.ToInputs().Template, options!).Count, decision.GetProperty("amountsConsidered").GetInt32());
+            Assert.True(decision.GetProperty("amountsConsidered").GetInt32() > 10);
             Assert.False(string.IsNullOrEmpty(decision.GetProperty("rateAsOf").GetString()));
             Assert.Equal(options!.MonthlyPer100k, decision.GetProperty("monthlyPer100k").GetDouble());
         }
