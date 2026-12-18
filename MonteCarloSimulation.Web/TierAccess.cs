@@ -32,8 +32,9 @@ namespace MonteCarloSimulation.Web
         public static void MapTierAccess(this WebApplication app)
         {
             // What this visitor may use, how a Free visitor's account totals are split (the pages split them the same way),
-            // and whether the Scenario runner shows Gordon (the Observe page's switch, for every tier)
-            app.MapGet("/api/me", async (HttpContext context, FeatureAccess access, SiteFlags flags, IOptionsMonitor<FreeDefaultsOptions> freeDefaults) =>
+            // whether Gordon shows and is the AI (the Observe page's switches; the panel also needs the gordon feature), and
+            // for a visitor with Gordon, the longest message it takes (an Observe setting)
+            app.MapGet("/api/me", async (HttpContext context, FeatureAccess access, SiteFlags flags, IOptionsMonitor<FreeDefaultsOptions> freeDefaults, GordonSettings gordonSettings) =>
             {
                 context.Response.Headers.CacheControl = "no-store";
                 var me = await access.ForAsync(context);
@@ -45,7 +46,9 @@ namespace MonteCarloSimulation.Web
                     me.Features,
                     me.Offers,
                     FreeDefaults = new { free.BrokerageGainShare, free.RothBasisShare },
-                    Gordon = await flags.IsOnAsync(Flags.Gordon)
+                    Gordon = await flags.IsOnAsync(Flags.Gordon),
+                    GordonAi = await flags.IsOnAsync(Flags.GordonAi),
+                    GordonMaxMessageChars = me.Can(Features.Gordon) ? gordonSettings.MaxMessageChars : (int?)null
                 });
             });
 

@@ -1941,6 +1941,8 @@ async function optimizeSocialSecurity(estimates) {
     if (!choice) {
         view = errors ? { kind: 'errors', errors } : { kind: 'failed', message: failure ?? t('runner.optimize.stopped') };
         renderView();
+        // No run follows, so Gordon hears it ended here
+        document.dispatchEvent(new CustomEvent('runner:result', { detail: view }));
         return;
     }
     if (choice.improves) {
@@ -1952,6 +1954,8 @@ async function optimizeSocialSecurity(estimates) {
     }
     handoff = { kind: 'socialSecurity', choice, spendMonthly: request.withdrawal / 12 };
     renderHandoffNote();
+    // For Gordon: what it chose (the note's handoff), before the run it starts
+    document.dispatchEvent(new CustomEvent('runner:optimized', { detail: { ...handoff } }));
     handoffRunPending = true;
     form.requestSubmit();
     handoffRunPending = false;

@@ -122,6 +122,12 @@ function applyPurchase(decision, request, arrivals = []) {
     renderPurchaseNotes();
 }
 
+// For Gordon (gordon-optimizer.js): the balances and money-arriving rows back to what the household holds, before the
+// last result's purchases, so a balance Gordon sets is the whole balance (as a result without a purchase does)
+function restoreFullBalances() {
+    if (bought) applyPurchase(null, bought.full);
+}
+
 // Where an after-tax purchase's money came from, in words: Brokerage (with its sale's estimated tax) and Roth
 function afterTaxFrom(source) {
     const parts = [];
@@ -412,6 +418,12 @@ function renderProgress(progress) {
     view.progress = progress;
     const line = document.getElementById('optimal-progress');
     if (line) line.innerHTML = progressText(progress.completed, progress.total);
+    notifyProgress();
+}
+
+// For Gordon (gordon.js), which shows the search's progress in its panel and explains the result it started
+function notifyProgress() {
+    document.dispatchEvent(new CustomEvent('optimizer:progress', { detail: { ...view.progress } }));
 }
 
 optimalForm.addEventListener('submit', async (e) => {
@@ -447,6 +459,7 @@ optimalForm.addEventListener('submit', async (e) => {
                     lastRequest = request;
                     view = { kind: 'stream', start: event, progress: { completed: 0, total: event.totalSteps }, optimum: null, teaser: null, done: false, stopped: false };
                     render();
+                    notifyProgress();
                     break;
                 case 'progress':
                     renderProgress(event);
@@ -472,6 +485,8 @@ optimalForm.addEventListener('submit', async (e) => {
         stop();
     } finally {
         optimalSubmit.disabled = false;
+        // A result, a teaser, errors or a stopped search: Gordon hears every way it ends
+        document.dispatchEvent(new CustomEvent('optimizer:result', { detail: view }));
     }
 });
 

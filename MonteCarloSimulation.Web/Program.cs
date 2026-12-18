@@ -44,6 +44,22 @@ builder.Services.AddSingleton<FeatureAccess>();
 // The Observe page's Visits section: visits per day, kept in a file (VisitCounter)
 builder.Services.AddSingleton<VisitCounter>();
 
+// Gordon, the Plus chat panel: its limits (an Observe setting each) and daily usage, the questions it's answering, the
+// visitors' questions per hour (the limit read from the settings on each question), its prompt, and Claude on Foundry,
+// signed in with the app's managed identity (no key anywhere)
+builder.Services.AddSingleton<GordonSettings>();
+builder.Services.AddSingleton<GordonUsage>();
+builder.Services.AddSingleton<GordonQuestions>();
+builder.Services.AddSingleton<GordonPrompt>();
+builder.Services.AddSingleton<GordonModelOptions>();
+builder.Services.AddKeyedSingleton(GordonEndpoints.QuotaKey, (services, _) =>
+    new RequestQuota(GordonSettings.SpecFor(GordonSettings.QuestionsPerHourName)!.BuiltInDefault, TimeSpan.FromHours(1), services.GetRequiredService<TimeProvider>()));
+builder.Services.AddSingleton<Azure.Core.TokenCredential>(_ => new Azure.Identity.DefaultAzureCredential());
+builder.Services.AddTransient<FoundryTokenHandler>();
+builder.Services.AddHttpClient(GordonModel.HttpClientName, client => client.Timeout = GordonModel.Timeout)
+    .AddHttpMessageHandler<FoundryTokenHandler>();
+builder.Services.AddSingleton<GordonModel>();
+
 // The Annuity tab's suggested SPIA rate: the LifeAnnuities.us payout index, fetched at most weekly (SpiaPayoutIndex)
 builder.Services.AddHttpClient(SpiaPayoutIndex.HttpClientName, client => client.Timeout = SpiaPayoutIndex.FetchTimeout);
 builder.Services.AddSingleton<SpiaPayoutIndex>();
@@ -349,6 +365,7 @@ app.MapGet("/api/observe-access/verify", (HttpContext ctx, IConfiguration config
 app.MapTierAccess();
 app.MapSiteFlags();
 app.MapVisits();
+app.MapGordon();
 app.MapSpiaRate();
 
 app.Run();

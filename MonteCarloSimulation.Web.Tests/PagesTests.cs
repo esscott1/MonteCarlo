@@ -284,7 +284,7 @@ namespace MonteCarloSimulation.Web.Tests
             string script = await GetAsync("/observe.js");
 
             var sections = Regex.Matches(html, @"<details class=""observe-section""[^>]*>\s*<summary><h2[^>]*>([^<]+)</h2></summary>").Select(m => m.Groups[1].Value);
-            Assert.Equal(new[] { "Features", "Visits", "Logs", "Errors", "Open Jira Items" }, sections);
+            Assert.Equal(new[] { "Features", "Gordon", "Visits", "Logs", "Errors", "Open Jira Items" }, sections);
             Assert.DoesNotContain("<section", html);
             Assert.Contains("'/api/visits'", script);
             Assert.Contains("'/api/features'", script);
@@ -730,8 +730,10 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Contains("${survivalFace(1)} ${t('runner.allSurvived')}", app);
         }
 
-        // Gordon, the guided setup: its scripted conversation and then its panel load after the page script, it shows only
-        // while /api/me says the Observe switch is on, and it hears about each finished run from app.js
+        // Gordon: its scripted conversation, its AI engine and then its panel load after the page script; it shows only to
+        // visitors with the gordon feature while /api/me says the Observe switch is on; it's the AI conversation while
+        // Observe's AI switch is on and keeps the scripted guide for when it isn't; and it hears about each finished run
+        // from app.js
         [Fact]
         public async Task ScenarioRunner_LoadsGordon_AfterThePageScript_BehindItsSwitch()
         {
@@ -742,9 +744,13 @@ namespace MonteCarloSimulation.Web.Tests
 
             int page = html.IndexOf(@"<script src=""app.js""></script>");
             int conversation = html.IndexOf(@"<script src=""gordon-script.js""></script>");
+            int engine = html.IndexOf(@"<script src=""gordon-ai.js""></script>");
             int panel = html.IndexOf(@"<script src=""gordon.js""></script>");
-            Assert.True(page > 0 && conversation > page && panel > conversation);
-            Assert.Contains("Paywall.me.gordon", gordon);
+            Assert.True(page > 0 && conversation > page && engine > conversation && panel > engine);
+            Assert.Contains("Paywall.me.gordon && Paywall.can('gordon')", gordon);
+            Assert.Contains("Paywall.me.gordonAi", gordon);
+            Assert.Contains("GordonAi.create({ page, pageName,", gordon);
+            Assert.Contains("GordonScript.create(page)", gordon);
             Assert.Contains("new CustomEvent('runner:result', { detail: view })", app);
             Assert.Contains("'runner:result'", gordon);
             // Gordon can press Optimize: app.js reports its progress and what it put into the form, and a stopped
@@ -752,7 +758,10 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Contains("document.getElementById('optimize-run').click()", gordon);
             Assert.Contains("new CustomEvent('runner:optimizing'", app);
             Assert.Contains("new CustomEvent('runner:optimized', { detail: { ...handoff } })", app);
-            Assert.Equal(2, Regex.Matches(app, @"new CustomEvent\('runner:result', \{ detail: view \}\)").Count);
+            // A run, an Optimize that stopped and an Optimize Social Security that stopped each send runner:result; Optimize
+            // and Optimize Social Security say what they chose before their run
+            Assert.Equal(3, Regex.Matches(app, @"new CustomEvent\('runner:result', \{ detail: view \}\)").Count);
+            Assert.Equal(2, Regex.Matches(app, @"new CustomEvent\('runner:optimized', \{ detail: \{ \.\.\.handoff \} \}\)").Count);
             Assert.Contains("'runner:optimized'", gordon);
             // The panel can fold to its header bar and be dragged out of the way, and folds itself once results are in -
             // unless they end with a question (the Plus offer), which it stays open to have answered
@@ -774,6 +783,53 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.True(storyScript > 0 && storyScript < html.IndexOf("<script src=\"app.js\"></script>"));
             Assert.Contains(@"data-tier=""gordon""", observe);
             Assert.Contains("Enable Gordon", observe);
+        }
+
+        // Gordon on the Optimizer: its digest, the scripts and the panel load after the page script; optimal.js tells it
+        // how each search goes and ends; and its Run in Scenario runner carries the conversation to the Scenario runner,
+        // which answers it with the hand-off run's digest
+        [Fact]
+        public async Task Optimizer_LoadsGordon_AfterThePageScript_AndHandsTheConversationToTheScenarioRunner()
+        {
+            string html = await GetAsync("/optimal.html");
+            string optimal = await GetAsync("/optimal.js");
+            string gordon = await GetAsync("/gordon.js");
+            string tools = await GetAsync("/gordon-optimizer.js");
+
+            string[] order = ["optimal.js", "optimizer-story.js", "gordon-script.js", "gordon-ai.js", "gordon-optimizer.js", "gordon.js"];
+            var at = order.Select(script => html.IndexOf($@"<script src=""{script}""></script>")).ToList();
+            Assert.All(at, i => Assert.True(i > 0));
+            Assert.Equal(at.OrderBy(i => i), at);
+            Assert.Contains("new CustomEvent('optimizer:result', { detail: view })", optimal);
+            Assert.Contains("new CustomEvent('optimizer:progress'", optimal);
+            Assert.Contains("function restoreFullBalances()", optimal);
+            Assert.Contains("document.getElementById('run-form') ?? document.getElementById('optimal-form')", gordon);
+            Assert.Contains("GordonOptimizerPage.create(shared)", gordon);
+            Assert.Contains("'gordon.ai.unavailableOptimizer'", gordon);
+            Assert.Contains("pending?.name === 'open_in_scenario_runner'", gordon);
+            Assert.Contains("ai.resume(", gordon);
+            Assert.Contains("return GordonAi.LEAVING;", tools);
+            Assert.Contains("OptimizerStory.facts(", tools);
+        }
+
+        // Observe's Gordon section: the AI switch, the five limits and the use; and the panel's answers when the AI can't
+        // be used (the scripted guide, or the Optimizer's note), when the hour's questions run out, a message is too long or
+        // access ended
+        [Fact]
+        public async Task Observe_HasAGordonSection_AndThePanelSaysWhyTheAIDidntAnswer()
+        {
+            string observeHtml = await GetAsync("/observe.html");
+            string observe = await GetAsync("/observe.js");
+            string gordon = await GetAsync("/gordon.js");
+
+            Assert.Contains("""<details class="observe-section" id="gordon-section" data-section="gordon">""", observeHtml);
+            Assert.Contains("call('GET', '/api/gordon/settings')", observe);
+            Assert.Contains("`/api/gordon/settings/${form.dataset.name}`", observe);
+            Assert.Contains("call('PUT', '/api/features/gordon-ai'", observe);
+            Assert.Contains("engine = GordonScript.create(page);", gordon);
+            foreach (string key in new[] { "gordon.ai.unavailable", "gordon.ai.unavailableOptimizer", "gordon.ai.limited", "gordon.ai.tooLong", "gordon.ai.expired", "gordon.ai.questionLimit" })
+                Assert.Contains($"'{key}'", gordon);
+            Assert.Contains("Paywall.me.gordonMaxMessageChars", gordon);
         }
 
         [Fact]

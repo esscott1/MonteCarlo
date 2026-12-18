@@ -183,6 +183,29 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.False((await JsonAsync(await Client(restarted).GetAsync("/api/me"))).GetProperty("gordon").GetBoolean());
         }
 
+        // Gordon's AI: on until switched off; off, Plus visitors get the scripted guide. Behind the same token, reported to
+        // every visitor beside the Gordon switch, and the longest message only to a visitor with Gordon
+        [Fact]
+        public async Task GordonAi_StartsOn_AndItsSwitchIsReportedToVisitors()
+        {
+            using var app = App(TempSiteFlags.NewPath());
+            var client = Client(app);
+
+            var view = await JsonAsync(await client.SendAsync(Request(HttpMethod.Get, "/api/features", Token())));
+            Assert.True(view.GetProperty("gordonAi").GetProperty("on").GetBoolean());
+            var me = await JsonAsync(await client.GetAsync("/api/me"));
+            Assert.True(me.GetProperty("gordonAi").GetBoolean());
+            Assert.Equal(JsonValueKind.Null, me.GetProperty("gordonMaxMessageChars").ValueKind);
+
+            using var refused = await FlipAsync(client, "gordon-ai", false, null);
+            Assert.Equal(HttpStatusCode.Unauthorized, refused.StatusCode);
+
+            var flipped = await JsonAsync(await FlipAsync(client, "gordon-ai", false, Token()));
+            Assert.False(flipped.GetProperty("gordonAi").GetProperty("on").GetBoolean());
+            Assert.True(flipped.GetProperty("gordon").GetProperty("on").GetBoolean());
+            Assert.False((await JsonAsync(await client.GetAsync("/api/me"))).GetProperty("gordonAi").GetBoolean());
+        }
+
         [Theory]
         [InlineData("free")]
         [InlineData("gold")]
