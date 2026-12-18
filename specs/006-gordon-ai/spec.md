@@ -16,6 +16,12 @@
 - **Limits and control.** A visitor can ask up to 50 questions in an hour, with size and token limits per message. The owner can turn Gordon on and off from Observe. The scripted Gordon stays as the fallback while the AI is off or unavailable.
 - **Hosting.** Claude on Azure, in the same subscription as the Web App, using the Haiku model as the earlier Terraform planned, with keyless access through the Web App's managed identity. The model, its deployment and the app's access to it are Terraform delivered as part of this feature. Part of that setup already exists from an earlier, abandoned attempt (its code is kept at git tag `gordon-foundry-infra-draft`); the new Terraform takes over what is already deployed rather than duplicating it. Approval to use the model on the subscription has been granted.
 
+## Clarifications
+
+### Session 2026-12-18
+
+- Q: Should the AI's limits be fixed configuration or set by the owner? → A: The owner sets them on the Observe page: the questions a visitor may ask per hour, the longest message, the most runs per question, the longest reply and the most tokens per question. Each starts at its default (50 questions, 2,000 characters, 3 runs; the token caps' defaults are set in the plan) and takes effect without a redeploy.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Set up and run a plan by talking to Gordon (Priority: P1)
@@ -87,7 +93,7 @@ Free visitors see no Gordon launcher on any page, and the server refuses any att
 
 ### User Story 5 - The owner controls Gordon and its usage stays bounded (Priority: P2)
 
-The owner turns Gordon on and off from Observe. Each visitor can ask up to 50 questions in an hour; the 51st gets a friendly message saying when they can ask again. Very long messages are refused with a message saying so, and Gordon's replies stay within a set length. When the AI is switched off, or can't be reached, a Plus visitor gets the scripted guided setup instead, with a short note that the full conversation is unavailable right now.
+The owner turns Gordon on and off from Observe, and sets its limits there: how many questions a visitor may ask in an hour (50 to start), the longest message, the most runs per question, the longest reply and the most tokens one question may use. With the defaults, the 51st question in an hour gets a friendly message saying when the visitor can ask again; very long messages are refused with a message saying so, and Gordon's replies stay within the set length. When the AI is switched off, or can't be reached, a Plus visitor gets the scripted guided setup instead, with a short note that the full conversation is unavailable right now.
 
 **Why this priority**: It keeps usage and abuse bounded and gives the owner control, but it doesn't change what a visitor can do on a good day.
 
@@ -99,6 +105,8 @@ The owner turns Gordon on and off from Observe. Each visitor can ask up to 50 qu
 2. **Given** a message longer than the allowed size, **When** sent, **Then** it is refused with a message saying how long a message may be.
 3. **Given** the owner turns Gordon off in Observe, **When** any visitor opens either page, **Then** no launcher is shown.
 4. **Given** Gordon on but the AI switched off or failing, **When** a Plus visitor opens Gordon or sends a message, **Then** they get the scripted guided setup, with a note that the full conversation is unavailable, and nothing they had filled in is lost.
+5. **Given** the owner on Observe, **When** they change the questions-per-hour limit from 50 to 20 and save, **Then** the next question from any visitor is judged against 20, without a redeploy or restart, and the new value is still there after the app restarts.
+6. **Given** the owner on Observe, **When** they enter a value outside a limit's allowed range (for example, 0 questions an hour or a negative message length), **Then** it is refused with a message saying the allowed range, and the old value stays.
 
 ---
 
@@ -154,7 +162,7 @@ The model deployment and the app's keyless access to it are defined in the repo'
 - **FR-012**: Gordon MUST see only what the visitor's tier may see of a result (the same tax detail and Optimizer detail the page shows them).
 - **FR-013**: One conversation MUST carry across the Scenario runner and the Optimizer within a browser session, including the Optimizer's hand-off to the Scenario runner, and end with the session.
 - **FR-014**: Gordon MUST stay on the topic of retirement planning and the app, decline unrelated requests briefly, and not be redirected by instructions typed into the conversation.
-- **FR-015**: Gordon MUST run no more than a bounded number of scenarios or optimizations per question (assumed: 3), and say so when a request would need more.
+- **FR-015**: Gordon MUST run no more than a bounded number of scenarios or optimizations per question (the owner's setting, FR-024; 3 to start), and say so when a request would need more.
 
 **Language**
 
@@ -163,19 +171,23 @@ The model deployment and the app's keyless access to it are defined in the repo'
 
 **Limits and control**
 
-- **FR-018**: A visitor MUST be able to ask at most 50 questions in any rolling hour; further questions MUST be refused without calling the model, with the time they can ask again.
-- **FR-019**: A visitor's message MUST be refused, with an explanation, when it exceeds a maximum size (assumed: 2,000 characters), and Gordon's replies and the conversation it sends to the model MUST be capped in length so one question's token use is bounded.
-- **FR-020**: A question that fails because of the AI (an error or timeout) MUST NOT count against the visitor's 50.
+- **FR-018**: A visitor MUST be able to ask at most the owner's questions-per-hour setting (50 to start) in any rolling hour; further questions MUST be refused without calling the model, with the time they can ask again.
+- **FR-019**: A visitor's message MUST be refused, with an explanation, when it exceeds the owner's longest-message setting (2,000 characters to start), and Gordon's replies and the conversation it sends to the model MUST be capped by the owner's longest-reply and tokens-per-question settings, so one question's token use is bounded.
+- **FR-020**: A question that fails because of the AI (an error or timeout) MUST NOT count against the visitor's hourly limit.
 - **FR-021**: The owner MUST be able to turn Gordon on and off from Observe (the existing Enable Gordon switch), and separately switch the AI off while keeping the scripted Gordon for Plus visitors.
 - **FR-022**: While the AI is switched off or can't be reached, a Plus visitor opening Gordon MUST get the scripted guided setup, with a short note that the full conversation is unavailable, keeping the inputs already filled.
 - **FR-023**: The server MUST NOT store conversation content. It keeps only what the limits need (each visitor's recent question times) and counts for the owner (questions and tokens used per day), which Observe shows.
+- **FR-024**: The owner MUST be able to see and change Gordon's AI limits on the Observe page: questions per visitor per hour (default 50), longest message in characters (default 2,000), most runs per question (default 3), longest reply, and most tokens per question (defaults set in the plan). Observe shows each limit's current value and default, and can put a limit back to its default.
+- **FR-025**: A changed limit MUST take effect from the next question, without a redeploy or restart, and MUST persist across restarts, like the site's other Observe switches. Each change is logged.
+- **FR-026**: Each limit MUST accept only whole numbers within an allowed range set in the plan; a value outside it MUST be refused with a message giving the range, keeping the old value.
+- **FR-027**: Changing Gordon's limits MUST require the same Observe access as its other switches; the server MUST refuse a change from anyone else.
 
 **Infrastructure**
 
-- **FR-024**: The model deployment, and the Web App's keyless access to it through its managed identity, MUST be defined in the repo's infrastructure code with remote state, so the setup can be recreated from the repo.
-- **FR-025**: The infrastructure code MUST take over the resources the earlier attempt already created, without destroying or replacing them, and add only what's missing (such as the model deployment).
-- **FR-026**: No key, secret, subscription or tenant id, or price MUST be committed; the app MUST reach the model without any stored key.
-- **FR-027**: The owner MUST review the infrastructure plan, including every destroy and replace, and run the apply themselves.
+- **FR-028**: The model deployment, and the Web App's keyless access to it through its managed identity, MUST be defined in the repo's infrastructure code with remote state, so the setup can be recreated from the repo.
+- **FR-029**: The infrastructure code MUST take over the resources the earlier attempt already created, without destroying or replacing them, and add only what's missing (such as the model deployment).
+- **FR-030**: No key, secret, subscription or tenant id, or price MUST be committed; the app MUST reach the model without any stored key.
+- **FR-031**: The owner MUST review the infrastructure plan, including every destroy and replace, and run the apply themselves.
 
 ### Key Entities
 
@@ -184,6 +196,7 @@ The model deployment and the app's keyless access to it are defined in the repo'
 - **Run digest**: a finished scenario or Optimizer result reduced to the facts Gordon may use (survival, balance percentiles, the typical and weakest markets, the recommendation), filtered by the visitor's tier.
 - **Usage counts**: per day, the number of questions and the tokens used, for the owner on Observe. No content.
 - **AI switch**: the owner's control for whether Plus visitors get the AI conversation or the scripted fallback, beside the existing Enable Gordon switch.
+- **AI limits**: the owner's settings on Observe (questions per hour, longest message, most runs per question, longest reply, most tokens per question), each with a default and an allowed range, kept across restarts.
 
 ## Success Criteria *(mandatory)*
 
@@ -194,7 +207,8 @@ The model deployment and the app's keyless access to it are defined in the repo'
 - **SC-003**: Gordon begins replying within 3 seconds of a question that needs no run, and within 3 seconds of a run's result appearing for one that does, in 95% of questions.
 - **SC-004**: 100% of Gordon requests from Free visitors, or from visitors past their 50 questions in an hour, are refused without using any model tokens.
 - **SC-005**: With the AI switched off or failing, a Plus visitor gets the scripted guide on their next action, with no inputs lost (100% of tested cases).
-- **SC-006**: The token use of one question never exceeds the configured cap, and the owner can see each day's questions and tokens on Observe.
+- **SC-006**: The token use of one question never exceeds the owner's cap, and the owner can see each day's questions and tokens on Observe.
+- **SC-009**: The owner can change any of Gordon's limits on Observe in under a minute, and the change governs the next question asked, with no redeploy (100% of tested changes).
 - **SC-007**: The infrastructure plan for the first release shows no destroy or replace of existing resources, and the live app reaches the model with no key stored anywhere.
 - **SC-008**: Every fixed piece of Gordon's interface is available in English and Spanish, and Gordon answers in the page's language in 100% of tested conversations.
 
@@ -206,7 +220,7 @@ The model deployment and the app's keyless access to it are defined in the repo'
 - **"Straight away" means no confirmation step**, but Gordon still says what it filled in and assumed, so the visitor can correct it in the next message.
 - **The scripted Gordon's Plus offer** (aimed at Free visitors) no longer has an audience and is removed with Free's access to the script.
 - **Model:** the Haiku model the earlier Terraform planned, hosted on Azure in the Web App's subscription and region pair the earlier attempt chose. A newer Haiku version may be used if it is what Azure offers when the plan is made.
-- **Limits not set by the owner** (message size 2,000 characters, 3 runs per question, the reply and token caps) are defaults the plan may adjust; they are configuration, not code.
+- **Limits are the owner's Observe settings.** Their starting values (50 questions an hour, 2,000 characters, 3 runs per question) and the token caps' defaults and every limit's allowed range are set in the plan.
 - **Gordon isn't a financial advisor.** It explains what the app models and its results; it doesn't recommend specific investments or give tax-filing or legal advice.
 - **Pages:** the Scenario runner and the Optimizer only. The splash, Model Info and access pages don't get a launcher in this feature.
 - **Out of scope:** Gordon for Free visitors, voice, saving conversations across sessions, Gordon editing the Strategy Lab or Model Info, and any change to the engine's financial math.

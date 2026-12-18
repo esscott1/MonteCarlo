@@ -31,5 +31,5 @@
 
 ## Notes
 
-- The hosting constraints (Claude's Haiku model on Azure, keyless access through the Web App's managed identity, infrastructure as code with remote state, taking over the earlier attempt's resources) are the owner's stated requirements, not design choices, so they stay in the spec (FR-024 to FR-027, User Story 6).
-- Defaults chosen without the owner (two Observe switches, 2,000-character messages, 3 runs per question, no conversation content stored, daily usage counts on Observe) are listed under Assumptions for the spec review.
+- The hosting constraints (Claude's Haiku model on Azure, keyless access through the Web App's managed identity, infrastructure as code with remote state, taking over the earlier attempt's resources) are the owner's stated requirements, not design choices, so they stay in the spec (FR-028 to FR-031, User Story 6).
+- Defaults chosen without the owner (two Observe switches, no conversation content stored, daily usage counts on Observe) are listed under Assumptions for the spec review. The AI limits are the owner's Observe settings (FR-024 to FR-027), their starting values given in the spec and their token defaults and ranges left to the plan.
