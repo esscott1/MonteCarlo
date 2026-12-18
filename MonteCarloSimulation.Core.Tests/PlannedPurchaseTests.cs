@@ -165,14 +165,16 @@ namespace MonteCarloSimulation.Core.Tests
         [Theory]
         [InlineData(MoneyKind.AfterTax)]
         [InlineData(MoneyKind.TaxDeferred)]
-        public void MoneyArriving_PaysAsItArrives_TheSameInEveryMarket(MoneyKind kind)
+        public void AfterMoneyArrives_APurchaseFromTheAccountItLandedIn_BuysTheNextJanuary(MoneyKind kind)
         {
-            // $1,000,000 arrives at the end of 2032 (model year 5); $400,000 of it buys a SPIA paying from January 1, 2033
+            // $1,000,000 arrives at the end of 2032 (model year 5) into Brokerage (after-tax) or Tax Deferred; on January 1,
+            // 2033 a $400,000 SPIA paying from that day is bought from that account, as any balance purchase is
             var date = new DateOnly(2033, 1, 1);
+            var source = kind == MoneyKind.AfterTax ? PurchaseSource.Brokerage : PurchaseSource.TaxDeferred;
             var parameters = Household(Born1960, new Annuity
             {
                 MonthlyPayment = 2_000, FirstPayment = date, Basis = kind == MoneyKind.AfterTax ? 400_000 : 0,
-                Purchase = new PlannedPurchase(date, PurchaseSource.MoneyArriving, 400_000, ArrivalIndex: 0)
+                Purchase = new PlannedPurchase(date, source, 400_000)
             });
             parameters.InitialTaxableBalance = 500_000;
             parameters.MoneyArrivals = [new MoneyArrival(1_000_000, 5, kind)];
@@ -181,14 +183,19 @@ namespace MonteCarloSimulation.Core.Tests
             foreach (int seed in new[] { 0, 1, 2 })
             {
                 var years = Run(parameters, seed);
+                // The money arrives in full, and nothing is bought in its year
                 var arrival = In(years, 2032);
-                Assert.Equal(600_000, kind == MoneyKind.AfterTax ? arrival.MoneyArrivedAfterTax : arrival.MoneyArrivedTaxDeferred);
-                Assert.Equal([400_000.0], arrival.AnnuityPurchasedEach);
-                Assert.Equal([1.0], arrival.AnnuityPurchaseShareEach);
+                Assert.Equal(1_000_000, kind == MoneyKind.AfterTax ? arrival.MoneyArrivedAfterTax : arrival.MoneyArrivedTaxDeferred);
+                Assert.Equal([0.0], arrival.AnnuityPurchasedEach);
                 Assert.Equal([0.0], In(years, 2031).AnnuityPurchasedEach);
+                // The next year buys it, in full or the share its account can pay (Brokerage keeps room for the sale's tax)
                 var first = In(years, 2033);
-                Assert.Equal([24_000.0], first.AnnuityIncomeEach);
-                Assert.Equal(kind == MoneyKind.AfterTax ? 12 * (2_000 - 400_000 / 312.0) : 24_000, first.AnnuityTaxableIncome, 6);
+                double share = first.AnnuityPurchaseShareEach[0];
+                Assert.InRange(share, double.Epsilon, 1);
+                if (kind == MoneyKind.TaxDeferred) Assert.Equal(1.0, share);
+                Assert.Equal(400_000 * share, first.AnnuityPurchasedEach[0], 6);
+                Assert.Equal(24_000 * share, first.AnnuityIncomeEach[0], 6);
+                Assert.Equal((kind == MoneyKind.AfterTax ? 12 * (2_000 - 400_000 / 312.0) : 24_000) * share, first.AnnuityTaxableIncome, 6);
             }
         }
 

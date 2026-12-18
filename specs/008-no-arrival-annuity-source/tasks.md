@@ -8,12 +8,12 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Build in Release, run the full test suites to confirm the starting point (this branch includes #124's implementation; if it doesn't yet, stop), and run the Optimizer's defaults once in Release to note the run time and the arrival stage's result
+- [X] T001 Build in Release, run the full test suites to confirm the starting point (this branch includes #124's implementation; if it doesn't yet, stop), and run the Optimizer's defaults once in Release to note the run time and the arrival stage's result
 
 ## Phase 2: Foundational - the engine pays only from balances (blocks all stories)
 
-- [ ] T002 Remove `PurchaseSource.MoneyArriving`, `PlannedPurchase.ArrivalIndex` and `FromBalance` in MonteCarloSimulation.Core/PlannedPurchase.cs, and the arrival-paid paths in MonteCarloSimulation.Core/RetirementTimeline.cs (`PurchasedFrom`, the deposit deduction, `PlannedYear.ArrivalPurchasedEach`; `anyFromBalance` becomes `anyPlanned`) and MonteCarloSimulation.Core/RunSimulator.cs (`Purchases.For`); update comments there and in MoneyArrival.cs and RunYearDetail.cs
-- [ ] T003 Update Core tests (plan section 1): convert `PlannedPurchaseTests.MoneyArriving_PaysAsItArrives_TheSameInEveryMarket` to a balance purchase on 2033-01-01 from the account the money lands in (arrival in full in 2032, purchase reported in 2033); in `CashFlowTests` drop the `MoneyArriving` ternaries and add a Brokerage case dated 2033-01-01; make `LeanRunTests.WithArrivalPurchase` a Brokerage purchase; every balance-purchase case keeps its numbers; Core tests pass
+- [X] T002 Remove `PurchaseSource.MoneyArriving`, `PlannedPurchase.ArrivalIndex` and `FromBalance` in MonteCarloSimulation.Core/PlannedPurchase.cs, and the arrival-paid paths in MonteCarloSimulation.Core/RetirementTimeline.cs (`PurchasedFrom`, the deposit deduction, `PlannedYear.ArrivalPurchasedEach`; `anyFromBalance` becomes `anyPlanned`) and MonteCarloSimulation.Core/RunSimulator.cs (`Purchases.For`); update comments there and in MoneyArrival.cs and RunYearDetail.cs
+- [X] T003 Update Core tests (plan section 1): convert `PlannedPurchaseTests.MoneyArriving_PaysAsItArrives_TheSameInEveryMarket` to a balance purchase on 2033-01-01 from the account the money lands in (arrival in full in 2032, purchase reported in 2033); in `CashFlowTests` drop the `MoneyArriving` ternaries and add a Brokerage case dated 2033-01-01; make `LeanRunTests.WithArrivalPurchase` a Brokerage purchase; every balance-purchase case keeps its numbers; Core tests pass
 
 **Checkpoint**: commit `#125 Core: planned annuities are paid from a balance only`
 

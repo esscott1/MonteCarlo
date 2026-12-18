@@ -24,7 +24,7 @@ namespace MonteCarloSimulation.Core
         }
 
         // The day this money can first buy an annuity: January 1 after its model year, since it arrives at that year's end
-        // (a PlannedPurchase paid with it is dated then)
+        // (the Optimizer's purchase after it arrives, paid from the account it landed in, is dated then)
         public DateOnly PurchaseDate(DateOnly retirementDate) => PurchaseDate(retirementDate, Year);
 
         public static DateOnly PurchaseDate(DateOnly retirementDate, int year) => new(retirementDate.Year + year + 1, 1, 1);
