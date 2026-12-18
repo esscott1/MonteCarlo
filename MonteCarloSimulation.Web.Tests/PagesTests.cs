@@ -674,7 +674,8 @@ namespace MonteCarloSimulation.Web.Tests
             // The two lines stay above the run in plain words (run-story.js, as Gordon tells it); the rest folds under More detail
             Assert.Contains(@"<p class=""summary-headline"">${headline}</p>", script);
             Assert.Contains(@"<p class=""summary-outcome"">${outcome}</p>", script);
-            Assert.Contains("return [...RunStory.markets(facts), ...(view.fromOptimize ? [] : [RunStory.tip(facts)])];", script);
+            // The tip compares with 80-85%, or with the range an Optimal-page hand-off carried (view.survivalRange)
+            Assert.Contains("return [...RunStory.markets(facts), ...(view.fromOptimize ? [] : [RunStory.tip(facts, view.survivalRange)])];", script);
             Assert.Contains("t('runner.moreDetail')", script);
             Assert.Contains("t('runner.outcome', {", script);
             Assert.Contains("renderRunDetailTable(run.years, view.parameters.enableRothConversions, view.taxDetail, run.failed)", script);
