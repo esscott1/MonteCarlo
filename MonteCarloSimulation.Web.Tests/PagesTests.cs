@@ -730,8 +730,10 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Contains("${survivalFace(1)} ${t('runner.allSurvived')}", app);
         }
 
-        // Gordon, the guided setup: its scripted conversation and then its panel load after the page script, it shows only
-        // while /api/me says the Observe switch is on, and it hears about each finished run from app.js
+        // Gordon: its scripted conversation, its AI engine and then its panel load after the page script; it shows only to
+        // visitors with the gordon feature while /api/me says the Observe switch is on; it's the AI conversation while
+        // Observe's AI switch is on and keeps the scripted guide for when it isn't; and it hears about each finished run
+        // from app.js
         [Fact]
         public async Task ScenarioRunner_LoadsGordon_AfterThePageScript_BehindItsSwitch()
         {
@@ -742,9 +744,13 @@ namespace MonteCarloSimulation.Web.Tests
 
             int page = html.IndexOf(@"<script src=""app.js""></script>");
             int conversation = html.IndexOf(@"<script src=""gordon-script.js""></script>");
+            int engine = html.IndexOf(@"<script src=""gordon-ai.js""></script>");
             int panel = html.IndexOf(@"<script src=""gordon.js""></script>");
-            Assert.True(page > 0 && conversation > page && panel > conversation);
-            Assert.Contains("Paywall.me.gordon", gordon);
+            Assert.True(page > 0 && conversation > page && engine > conversation && panel > engine);
+            Assert.Contains("Paywall.me.gordon && Paywall.can('gordon')", gordon);
+            Assert.Contains("Paywall.me.gordonAi", gordon);
+            Assert.Contains("GordonAi.create({ page, pageName: 'runner'", gordon);
+            Assert.Contains("GordonScript.create(page)", gordon);
             Assert.Contains("new CustomEvent('runner:result', { detail: view })", app);
             Assert.Contains("'runner:result'", gordon);
             // Gordon can press Optimize: app.js reports its progress and what it put into the form, and a stopped
@@ -752,7 +758,10 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Contains("document.getElementById('optimize-run').click()", gordon);
             Assert.Contains("new CustomEvent('runner:optimizing'", app);
             Assert.Contains("new CustomEvent('runner:optimized', { detail: { ...handoff } })", app);
-            Assert.Equal(2, Regex.Matches(app, @"new CustomEvent\('runner:result', \{ detail: view \}\)").Count);
+            // A run, an Optimize that stopped and an Optimize Social Security that stopped each send runner:result; Optimize
+            // and Optimize Social Security say what they chose before their run
+            Assert.Equal(3, Regex.Matches(app, @"new CustomEvent\('runner:result', \{ detail: view \}\)").Count);
+            Assert.Equal(2, Regex.Matches(app, @"new CustomEvent\('runner:optimized', \{ detail: \{ \.\.\.handoff \} \}\)").Count);
             Assert.Contains("'runner:optimized'", gordon);
             // The panel can fold to its header bar and be dragged out of the way, and folds itself once results are in -
             // unless they end with a question (the Plus offer), which it stays open to have answered

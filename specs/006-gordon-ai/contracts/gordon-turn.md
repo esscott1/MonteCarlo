@@ -33,12 +33,12 @@ One model turn of Gordon's conversation. Plus feature `gordon`; the site switche
 |---|---|---|
 | `question` | `id`, `remaining` | First line of a new question: its id and the questions left this hour. |
 | `text` | `delta` | Part of Gordon's reply. |
-| `tool` | `id`, `name`, `input` | Claude asks the page to run a tool; the browser answers in the next call with a `tool_result` for `id`. |
+| `tool` | `id`, `name`, `input`, optional `result` | Claude asks the page to run a tool; the browser answers in the next call with a `tool_result` for `id`. |
 | `usage` | `inputTokens`, `outputTokens`, `cacheReadTokens` | This model call's use (also added to the daily counts). |
 | `done` | `stop`: `end` \| `tool` \| `limit` | `end`: the reply is complete. `tool`: waiting for tool results. `limit`: the question's model calls or tokens ran out (the panel says so). |
 | `error` | `message`, `fallback`: `"script"` | The model failed or timed out; no further lines. The question's quota slot is returned (FR-020). |
 
-A run tool requested past `maxRunsPerQuestion` is not sent to the browser: the server answers it with an error result and calls the model again in the same response.
+A run tool requested past `maxRunsPerQuestion` is answered by the server: its `tool` event carries a `result` (an error saying the run limit was reached), which the browser sends back as that tool's result without running anything.
 
 ## Tools offered
 

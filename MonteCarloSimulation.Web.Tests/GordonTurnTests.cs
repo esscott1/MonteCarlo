@@ -20,6 +20,25 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Empty(app.Model.Requests);
         }
 
+        // Access that ended (the access page's 12-hour cookie) is a 403 like Free, which the panel turns into "enter your
+        // code again"; the same code's current cookie is let in
+        [Fact]
+        public async Task AnExpiredAccessCookie_IsRefused_LikeFree()
+        {
+            const string code = "plus-test-code";
+            using var app = new GordonTestApp(tier: null, settings: new() { ["Tiers:Plus:AccessCode"] = code });
+            var client = app.Client();
+            string expired = TierAccessToken.Issue(Tier.Plus, code, DateTimeOffset.UtcNow - TierAccessToken.Lifetime - TimeSpan.FromMinutes(1));
+            string current = TierAccessToken.Issue(Tier.Plus, code, DateTimeOffset.UtcNow);
+
+            using var refused = await TurnAsync(client, Question("Hello"), cookie: $"{TierAccessToken.CookieName}={expired}");
+            using var allowed = await TurnAsync(client, Question("Hello"), cookie: $"{TierAccessToken.CookieName}={current}");
+
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+            Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+            Assert.Single(app.Model.Requests);
+        }
+
         [Theory]
         [InlineData(Flags.Gordon)]
         [InlineData(Flags.GordonAi)]
