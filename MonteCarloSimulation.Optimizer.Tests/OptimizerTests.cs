@@ -1063,5 +1063,97 @@ namespace MonteCarloSimulation.Optimizer.Tests
             Assert.Equal(Enumerable.Range(1, total), progress.Select(p => p.Completed).Order());
             Assert.All(progress, p => Assert.Equal(total, p.Total));
         }
+
+        // --- No COLA bought with Tax Deferred money before 59½ (section 72(t)) ---
+
+        [Fact]
+        public void BeforeFiftyNineAndAHalf_TheRetireOnCandidates_HaveNoTaxDeferredCola_ButEveryOtherKind()
+        {
+            var options = new AnnuityPurchaseOptions(612, "2026-10-01", ConsiderCola: true, ConsiderAfterTax: true);
+            var young = Mixed();
+            young.Birthdate = new DateOnly(1970, 1, 1); // 56 on the Retire On date (2026-01-01)
+
+            var candidates = AnnuityPurchase.Candidates(young, options);
+
+            Assert.DoesNotContain(candidates, c => c.Funding == AnnuityFunding.TaxDeferred && c.Cola);
+            Assert.Equal(AnnuityPurchase.Amounts(young, options), candidates.Where(c => c.Funding == AnnuityFunding.TaxDeferred).Select(c => c.Amount));
+            var afterTax = AnnuityPurchase.AfterTaxAmounts(young, options);
+            Assert.NotEmpty(afterTax);
+            Assert.Equal(afterTax, candidates.Where(c => c.Funding == AnnuityFunding.AfterTax && !c.Cola).Select(c => c.Amount));
+            Assert.Equal(afterTax, candidates.Where(c => c.Funding == AnnuityFunding.AfterTax && c.Cola).Select(c => c.Amount));
+        }
+
+        [Theory]
+        [InlineData(1966, 7, 1, true)]  // 59½ on 2026-01-01, the Retire On date itself
+        [InlineData(1966, 7, 2, false)] // 59½ a day later
+        public void OnTheFiftyNineAndAHalfDate_ATaxDeferredColaIsACandidate_TheDayBeforeItIsnt(int year, int month, int day, bool cola)
+        {
+            var options = new AnnuityPurchaseOptions(612, "2026-10-01", ConsiderCola: true, ConsiderAfterTax: true);
+            var template = Mixed();
+            template.Birthdate = new DateOnly(year, month, day);
+
+            var candidates = AnnuityPurchase.Candidates(template, options);
+
+            Assert.Equal(cola, candidates.Any(c => c.Funding == AnnuityFunding.TaxDeferred && c.Cola));
+            Assert.Contains(candidates, c => c.Funding == AnnuityFunding.TaxDeferred && !c.Cola);
+            Assert.Contains(candidates, c => c.Funding == AnnuityFunding.AfterTax && c.Cola);
+        }
+
+        [Fact]
+        public void TaxDeferredMoneyArriving_BeforeFiftyNineAndAHalf_BuysLevelOnly_AfterTaxMoneyAnyKind()
+        {
+            var template = Mixed();
+            template.Birthdate = new DateOnly(1970, 1, 1); // 59½ on 2029-07-01
+            template.MoneyArrivals =
+            [
+                new MoneyArrival(300_000, 2, MoneyKind.TaxDeferred), // buys 2029-01-01: before 59½
+                new MoneyArrival(300_000, 3, MoneyKind.TaxDeferred), // buys 2030-01-01: after
+                new MoneyArrival(300_000, 1, MoneyKind.AfterTax)     // buys 2028-01-01: before, but after-tax money
+            ];
+            var options = new AnnuityPurchaseOptions(612, "2026-10-01", ConsiderCola: true, ArrivalRates: [700, 700, 700]);
+
+            var opportunities = AnnuityPurchase.ArrivalOpportunities(template, options);
+
+            Assert.Equal(
+                [
+                    new ArrivalOpportunity(2, new DateOnly(2028, 1, 1), 700, 300_000, AnnuityFunding.AfterTax, ColaAllowed: true),
+                    new ArrivalOpportunity(0, new DateOnly(2029, 1, 1), 700, 300_000, AnnuityFunding.TaxDeferred, ColaAllowed: false),
+                    new ArrivalOpportunity(1, new DateOnly(2030, 1, 1), 700, 300_000, AnnuityFunding.TaxDeferred, ColaAllowed: true)
+                ],
+                opportunities);
+            Assert.Equal(3, AnnuityPurchase.ArrivalCandidates(opportunities[0], options).Count(c => c.Cola));
+            var early = AnnuityPurchase.ArrivalCandidates(opportunities[1], options);
+            Assert.Equal(3, early.Count);
+            Assert.All(early, c => Assert.False(c.Cola));
+            Assert.Equal(3, AnnuityPurchase.ArrivalCandidates(opportunities[2], options).Count(c => c.Cola));
+        }
+
+        [Fact]
+        public void BeforeFiftyNineAndAHalf_TheStepsCountTheKindsLeft_AndTheListenerHearsEveryStep_AndNoTaxDeferredColaIsBought()
+        {
+            var template = Mixed();
+            template.Birthdate = new DateOnly(1970, 1, 1); // 56 on the Retire On date, 59½ on 2029-07-01
+            template.MoneyArrivals = [new MoneyArrival(500_000, 2, MoneyKind.TaxDeferred)]; // buys 2029-01-01: level only
+            var inputs = new OptimizationInputs
+            {
+                Template = template,
+                SocialSecurity = Defaults,
+                Paths = 40,
+                Purchase = new AnnuityPurchaseOptions(700, "2026-10-01", ConsiderCola: true, ConsiderAfterTax: true, ArrivalRates: [800])
+            };
+
+            // The Retire On stage: the screen, then Tax Deferred level, after-tax level and after-tax COLA; then the arrival:
+            // its screen and a level finalist
+            int total = SpendingOptimizer.TotalSteps(inputs);
+            Assert.Equal(9 + 1 + 3 * 9 + 1 + 9, total);
+
+            var progress = new List<(int Completed, int Total)>();
+            var listener = new OptimizationListener { StepDone = (completed, all) => { lock (progress) progress.Add((completed, all)); } };
+            var optimum = SpendingOptimizer.Optimize(inputs, listener, CancellationToken.None).Optimum;
+            Assert.Equal(Enumerable.Range(1, total), progress.Select(p => p.Completed).Order());
+            Assert.All(progress, p => Assert.Equal(total, p.Total));
+
+            Assert.DoesNotContain(optimum.Purchases, p => p.Amount > 0 && p.Source!.Funding == AnnuityFunding.TaxDeferred && p.AnnualIncrease > 0);
+        }
     }
 }

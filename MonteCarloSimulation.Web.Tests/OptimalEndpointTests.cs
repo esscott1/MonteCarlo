@@ -228,9 +228,10 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.NotNull(inputs.Purchase);
             Assert.Equal(paths ?? SpendingOptimizer.DefaultPaths, inputs.Paths);
             int total = SpendingOptimizer.TotalSteps(inputs);
-            // Without a purchase, the screen, then a finalist of each kind: level or COLA, Tax Deferred or after-tax money;
-            // then the money arriving in year 10: its screen and a level and a COLA finalist
-            Assert.Equal(9 + 1 + 4 * 9 + 1 + 2 * 9, total);
+            // Without a purchase, the screen, then a finalist of each kind: Tax Deferred level, after-tax level and after-tax
+            // COLA (the household is 57½ on its plan start, and a Tax Deferred COLA isn't weighed before 59½); then the
+            // money arriving in year 10, bought at 68: its screen and a level and a COLA finalist
+            Assert.Equal(9 + 1 + 3 * 9 + 1 + 2 * 9, total);
             var start = events[0];
             Assert.Equal(inputs.Paths, start.GetProperty("paths").GetInt32());
             Assert.Equal(total, start.GetProperty("totalSteps").GetInt32());
