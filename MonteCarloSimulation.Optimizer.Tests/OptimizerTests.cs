@@ -109,6 +109,59 @@ namespace MonteCarloSimulation.Optimizer.Tests
             Assert.Equal(21, SpendingOptimizer.SpendAtSurvival(breakEvens, 0.80));   // 80 paths have >= 21
         }
 
+        // --- The survival range ---
+
+        // 80-85 gives exactly the fractions the Optimizer always read at, so its results stay bit-identical
+        [Fact]
+        public void SurvivalRange_DefaultIsExactlyTheOldFractions_AndOtherRangesAreTheirPercents()
+        {
+            var range = SurvivalRange.Default;
+            Assert.Equal((80, 85), (range.MinPercent, range.MaxPercent));
+            Assert.True(range.High == 0.85);
+            Assert.True(range.Midpoint == 0.825);
+            Assert.True(range.Low == 0.80);
+
+            var certain = new SurvivalRange(90, 95);
+            Assert.True(certain.High == 0.95);
+            Assert.True(certain.Midpoint == 0.925);
+            Assert.True(certain.Low == 0.90);
+            Assert.Equal(0.505, new SurvivalRange(50, 51).Midpoint, 12);
+        }
+
+        [Theory]
+        [InlineData(49, 85)]
+        [InlineData(80, 100)]
+        [InlineData(85, 85)]
+        [InlineData(90, 80)]
+        public void SurvivalRange_RefusesPercentsOutside50To99_OrAMinimumNotBelowTheMaximum(int min, int max)
+        {
+            Assert.False(SurvivalRange.IsValid(min, max));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new SurvivalRange(min, max));
+        }
+
+        [Theory]
+        [InlineData(50, 51)]
+        [InlineData(80, 85)]
+        [InlineData(98, 99)]
+        public void SurvivalRange_AcceptsWholePercentsFrom50To99_TheMinimumBelow(int min, int max) =>
+            Assert.True(SurvivalRange.IsValid(min, max));
+
+        private static string Json(OptimizationResult result) => System.Text.Json.JsonSerializer.Serialize(result);
+
+        // Leaving the range out and asking for 80-85 are the same search, purchases included
+        [Fact]
+        public void TheDefaultRange_IsExactlyTheSearchWithoutOne()
+        {
+            var inputs = WithPurchase(700, paths: 40);
+            var explicitDefault = new OptimizationInputs
+            {
+                Template = inputs.Template, SocialSecurity = inputs.SocialSecurity, Paths = inputs.Paths, Purchase = inputs.Purchase,
+                Survival = new SurvivalRange(80, 85)
+            };
+
+            Assert.Equal(Json(SpendingOptimizer.Optimize(inputs)), Json(SpendingOptimizer.Optimize(explicitDefault)));
+        }
+
         // --- Break-even search ---
 
         [Fact]

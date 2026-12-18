@@ -3,8 +3,9 @@ using MonteCarloSimulation.Core;
 
 namespace MonteCarloSimulation.Optimizer
 {
-    // Finds the annual spending that survives 80-85% of simulated market paths in the template's market (its asset
-    // mix), and the Social Security claiming age (each birthday 62-70) that allows the most of it.
+    // Finds the annual spending that survives a range of simulated market paths (OptimizationInputs.Survival: 80-85% by
+    // default) in the template's market (its asset mix), and the Social Security claiming age (each birthday 62-70) that
+    // allows the most of it at the range's midpoint.
     //
     // For each claiming age, every path's break-even spend - the most it survives - is found by
     // bisection. A spend W then survives exactly the share of paths whose break-even is at least W, so the spend
@@ -18,9 +19,6 @@ namespace MonteCarloSimulation.Optimizer
         // count runs the first paths of the larger one.
         public static IReadOnlyList<int> PathChoices { get; } =
             [DefaultPaths, (int)Math.Round(DefaultPaths * 2 / 3.0), (int)Math.Round(DefaultPaths / 3.0)];
-        public const double HighSurvival = 0.85;
-        public const double MidpointSurvival = 0.825;
-        public const double LowSurvival = 0.80;
 
         // The Social Security claiming ages compared: each birthday from 62 to 70.
         public static IReadOnlyList<int> ClaimingAges { get; } =
@@ -346,7 +344,7 @@ namespace MonteCarloSimulation.Optimizer
         // How many screened candidates get a full break-even search besides the first.
         internal const int Finalists = 2;
 
-        // The candidate with the highest midpoint spend for one claiming age. A full break-even search
+        // The candidate with the highest midpoint spend (the survival range's midpoint) for one claiming age. A full break-even search
         // for all 8 candidates would take ~4x today's time, so it's two-stage: the first candidate (Tax-optimized,
         // the 12% line) is searched in full, and its midpoint spend becomes the probe; every other candidate is
         // screened with one run per path at that spend (survivors, then after-tax money left); the top Finalists
@@ -369,9 +367,9 @@ namespace MonteCarloSimulation.Optimizer
                 Array.Sort(sorted);
                 return new ClaimingAgeResult(
                     age, start, monthly, simulator.TotalSocialSecurity,
-                    SpendAtSurvival(sorted, HighSurvival),
-                    SpendAtSurvival(sorted, MidpointSurvival),
-                    SpendAtSurvival(sorted, LowSurvival),
+                    SpendAtSurvival(sorted, inputs.Survival.High),
+                    SpendAtSurvival(sorted, inputs.Survival.Midpoint),
+                    SpendAtSurvival(sorted, inputs.Survival.Low),
                     c.Order, c.Target);
             }
 

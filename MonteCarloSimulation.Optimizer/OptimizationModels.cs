@@ -14,6 +14,9 @@ namespace MonteCarloSimulation.Optimizer
         // and with each money-arriving row its ArrivalRates price. Annuities the template already owns or plans count
         // towards the plan's limit (AnnuityPurchase.MaxAnnuities) but don't stop a purchase.
         public AnnuityPurchaseOptions? Purchase { get; init; }
+        // The survival range aimed for: the search maximizes the spend at its midpoint, and every claiming age's
+        // SpendAt85/SpendAtMidpoint/SpendAt80 hold the spends at its maximum, midpoint and minimum. 80-85 by default.
+        public SurvivalRange Survival { get; init; } = SurvivalRange.Default;
     }
 
     // A SPIA bought on the Retire On date with Tax Deferred money (a qualified annuity: no tax at purchase, every payment
@@ -59,7 +62,7 @@ namespace MonteCarloSimulation.Optimizer
         double FromRothGain);
 
     // What the search decided. Amount 0 means no purchase raised the spend (and MonthlyPayment is 0). SpendWithout and
-    // SpendWith are the recommended midpoint (82.5%) annual spends without and with the purchase (equal with none);
+    // SpendWith are the recommended midpoint (the survival range's, 82.5% by default) annual spends without and with the purchase (equal with none);
     // MoneyLeftWithout and MoneyLeftWith the median after-tax money left at the end of the window, over every path,
     // each at its own recommended spend (a failed path counts as 0). AmountsConsidered is how many purchases were tried
     // (each size once, or twice when COLAs were weighed too, for each way of paying). MonthlyPayment is the first payment;
@@ -83,8 +86,10 @@ namespace MonteCarloSimulation.Optimizer
         DateOnly? PurchaseDate = null,
         int? ArrivalIndex = null);
 
-    // One Social Security claiming age: the most annual spending (today's dollars) that survives 85%, 82.5% and 80%
-    // of the simulated market paths. TotalSocialSecurity is every benefit payment received from the start date to
+    // One Social Security claiming age: the most annual spending (today's dollars) that survives the survival range's
+    // maximum, midpoint and minimum share of the simulated market paths (OptimizationInputs.Survival): 85%, 82.5% and 80%
+    // by default. The names say 85 and 80 for the default range, kept so its response is byte for byte what it was before
+    // the range could be chosen. TotalSocialSecurity is every benefit payment received from the start date to
     // the end of the retirement window, in actual (inflated) dollars. WithdrawalStrategy and RothConversionTarget are
     // the order and conversion target these spends were found with (the best pair when the app chooses).
     public sealed record ClaimingAgeResult(
@@ -98,7 +103,7 @@ namespace MonteCarloSimulation.Optimizer
         WithdrawalStrategy WithdrawalStrategy,
         RothConversionTarget RothConversionTarget);
 
-    // The recommendation: the claiming age with the highest midpoint (82.5%) spend, the share of paths that actually
+    // The recommendation: the claiming age with the highest midpoint (the survival range's, 82.5% by default) spend, the share of paths that actually
     // survive at that spend, and every claiming age for comparison. When purchases were considered, Purchase says what
     // was decided on the Retire On date (Amount 0 when none helped), ArrivalPurchases each purchase kept with money
     // arriving (in date order), and the rest describes the plan with every kept purchase. Purchases lists them all.
