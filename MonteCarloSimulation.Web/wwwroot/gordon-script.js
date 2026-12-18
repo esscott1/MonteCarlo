@@ -562,13 +562,15 @@ window.GordonScript = (() => {
                     amount: money(a.investment), payment: money(a.monthlyPayment), cola: a.cola ? t('gordon.optimized.cola') : '',
                 }));
             }
-            // Each one bought with money arriving later (paidWith arrivalN), at today's rate for the age then
-            (o.annuities ?? []).filter((p) => p.paidWith).forEach((p) => {
+            // Each one bought after money arrives (arrival: the row it follows), from the account the money landed in
+            // (paidWith brokerage or taxDeferred), at today's rate for the age then
+            (o.annuities ?? []).filter((p) => p.arrival).forEach((p) => {
                 lines.push(say('gordon.optimized.arrivalAnnuity', {
                     amount: money(p.investment),
+                    account: t(p.paidWith === 'taxDeferred' ? 'runner.purchase.source.taxDeferred' : 'runner.purchase.source.brokerage'),
                     payment: money(p.monthlyPayment),
                     cola: p.cola ? t('gordon.optimized.cola') : '',
-                    n: p.paidWith.replace('arrival', ''),
+                    n: String(p.arrival),
                     date: page.monthYear(p.purchaseDate),
                 }));
             });

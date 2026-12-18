@@ -73,11 +73,13 @@ namespace MonteCarloSimulation.Optimizer
             return candidates;
         }
 
-        // The chances to buy with money arriving (AnnuityPurchaseOptions.ArrivalRates), by date and then index: each
-        // money-arriving row with a positive rate, on January 1 after it arrives (MoneyArrival.PurchaseDate) when that's
-        // before the plan ends, with at least one Step of it left after the template's own planned purchases with it.
-        // None once the template holds MaxAnnuities annuities. Tax Deferred money may buy a COLA only from 59½ on that
-        // date (ArrivalOpportunity.ColaAllowed).
+        // The chances to buy after money arrives (AnnuityPurchaseOptions.ArrivalRates), by date and then index: each
+        // money-arriving row with a positive rate and at least one Step of money, on January 1 after it arrives
+        // (MoneyArrival.PurchaseDate) when that's before the plan ends, paid from the account the money landed in
+        // (Brokerage for after-tax money, Tax Deferred for Tax Deferred money). The template's own planned purchases from
+        // that account aren't subtracted: the engine buys in the annuities' order, so a later purchase buys only the share
+        // the balance has left, which the screen and search measure. None once the template holds MaxAnnuities annuities.
+        // Tax Deferred money may buy a COLA only from 59½ on that date (ArrivalOpportunity.ColaAllowed).
         public static IReadOnlyList<ArrivalOpportunity> ArrivalOpportunities(SimulationParameters template, AnnuityPurchaseOptions options)
         {
             var rates = options.ArrivalRates;
@@ -89,7 +91,7 @@ namespace MonteCarloSimulation.Optimizer
                 if (rates[i] is not { } rate || !(rate > 0)) continue;
                 var arrival = template.MoneyArrivals[i];
                 var date = arrival.PurchaseDate(template.RetirementDate);
-                double available = arrival.Amount - PlannedWith(template, i);
+                double available = arrival.Amount;
                 if (date >= end || StepsUpTo(available, options.Step).Count == 0) continue;
                 var funding = arrival.Kind == MoneyKind.TaxDeferred ? AnnuityFunding.TaxDeferred : AnnuityFunding.AfterTax;
                 bool colaAllowed = funding == AnnuityFunding.AfterTax || Annuity.ColaAllowedFromTaxDeferred(template.Birthdate, date);
@@ -98,14 +100,8 @@ namespace MonteCarloSimulation.Optimizer
             return opportunities.OrderBy(o => o.Date).ThenBy(o => o.ArrivalIndex).ToList();
         }
 
-        // What the template's own planned purchases take from money-arriving row `arrivalIndex`
-        private static double PlannedWith(SimulationParameters template, int arrivalIndex) =>
-            template.Annuities
-                .Where(a => a.Purchase is { Source: PurchaseSource.MoneyArriving } p && p.ArrivalIndex == arrivalIndex)
-                .Sum(a => a.Purchase!.Price);
-
-        // What to try with one arrival's money: every Step up to what's left of it, level, then each again with the COLA
-        // when the options weigh COLAs and the opportunity allows one (ArrivalOpportunity.ColaAllowed), paid the arrival's way
+        // What to try after one arrival: every Step up to its amount, level, then each again with the COLA when the options
+        // weigh COLAs and the opportunity allows one (ArrivalOpportunity.ColaAllowed), from the account the money landed in
         public static IReadOnlyList<AnnuityCandidate> ArrivalCandidates(ArrivalOpportunity opportunity, AnnuityPurchaseOptions options)
         {
             var amounts = StepsUpTo(opportunity.Available, options.Step);
@@ -115,11 +111,13 @@ namespace MonteCarloSimulation.Optimizer
             return candidates;
         }
 
-        // The template with a SPIA bought with an arrival's money: a planned purchase (PlannedPurchase, paid with that
-        // money-arriving row), as the Scenario runner plans one, so the plan handed to it runs the same. The engine takes
-        // its price from the money as it arrives; it pays from the purchase date, at the rate for the household's age then,
-        // level or with the COLA. Tax Deferred money buys a qualified annuity (no basis), after-tax money a non-qualified one
-        // (its price is its basis). The annuities already there stay. Pure: it changes a copy of the template.
+        // The template with a SPIA bought after an arrival: a planned purchase (PlannedPurchase) from the account the money
+        // landed in - Brokerage for after-tax money, Tax Deferred for Tax Deferred money - on the opportunity's date, as the
+        // Scenario runner plans one, so the plan handed to it runs the same. The engine takes its price from that balance
+        // in each market (the share it can pay when it falls short; a Brokerage sale keeps room for its gains tax and pays
+        // it); it pays from the purchase date, at the rate for the household's age then, level or with the COLA. Tax
+        // Deferred money buys a qualified annuity (no basis), after-tax money a non-qualified one (its price is its basis).
+        // The annuities already there stay. Pure: it changes a copy of the template.
         public static SimulationParameters ApplyArrival(SimulationParameters template, ArrivalOpportunity opportunity, double amount, bool cola)
         {
             var bought = ParametersCopy.Of(template);
@@ -132,7 +130,8 @@ namespace MonteCarloSimulation.Optimizer
                     FirstPayment = opportunity.Date,
                     Basis = opportunity.Funding == AnnuityFunding.AfterTax ? amount : 0,
                     AnnualIncrease = cola ? Annuity.ColaIncrease : 0,
-                    Purchase = new PlannedPurchase(opportunity.Date, PurchaseSource.MoneyArriving, amount, opportunity.ArrivalIndex)
+                    Purchase = new PlannedPurchase(opportunity.Date,
+                        opportunity.Funding == AnnuityFunding.TaxDeferred ? PurchaseSource.TaxDeferred : PurchaseSource.Brokerage, amount)
                 }
             ];
             return bought;

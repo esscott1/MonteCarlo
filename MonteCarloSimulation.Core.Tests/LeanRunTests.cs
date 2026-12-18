@@ -89,7 +89,8 @@ namespace MonteCarloSimulation.Core.Tests
             return parameters;
         }
 
-        // An annuity bought with an inheritance as it arrives
+        // An annuity bought from Brokerage on January 1 after an inheritance lands there (the Optimizer's purchase after
+        // money arrives)
         private static SimulationParameters WithArrivalPurchase(SimulationParameters parameters)
         {
             var date = new DateOnly(parameters.RetirementDate.Year + 4, 1, 1);
@@ -97,7 +98,7 @@ namespace MonteCarloSimulation.Core.Tests
             parameters.Annuities =
             [
                 new Annuity { MonthlyPayment = 1_700, FirstPayment = date, Basis = 300_000,
-                    Purchase = new PlannedPurchase(date, PurchaseSource.MoneyArriving, 300_000, ArrivalIndex: 0) }
+                    Purchase = new PlannedPurchase(date, PurchaseSource.Brokerage, 300_000) }
             ];
             return parameters;
         }
@@ -153,7 +154,7 @@ namespace MonteCarloSimulation.Core.Tests
                 WithArrivals(Parameters(new DateOnly(1975, 9, 30), new DateOnly(2027, 1, 1), 100_000)),
                 // Two annuities on their own terms, the second a qualified SPIA
                 WithTwoAnnuities(Parameters(new DateOnly(1961, 5, 2), new DateOnly(2027, 7, 1), 140_000)),
-                // Annuities bought during the plan, from each balance and from money arriving
+                // Annuities bought during the plan, from each balance, and from Brokerage after money arrives
                 WithPlannedPurchases(Parameters(new DateOnly(1975, 9, 30), new DateOnly(2027, 1, 1), 95_000)),
                 WithArrivalPurchase(Parameters(new DateOnly(1961, 5, 2), new DateOnly(2027, 7, 1), 130_000)),
                 // A job paying into the early years, overlapping Social Security and an annuity: paid less than the spending,

@@ -395,8 +395,6 @@ namespace MonteCarloSimulation.Core
                         income[i] += planned.Income[i].Income * shares[i];
                         if (planned.Income[i].Income > 0) payments = Math.Max(payments, planned.Income[i].Payments);
                     }
-                    purchased[i] = planned.ArrivalPurchasedEach[i];
-                    if (purchased[i] > 0) share[i] = 1;
                 }
                 foreach (var scheduled in planned.Purchases)
                 {

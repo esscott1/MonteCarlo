@@ -60,22 +60,26 @@ namespace MonteCarloSimulation.Core.Tests
             Assert.True(years > 300);
         }
 
-        public static TheoryData<WithdrawalStrategy, PurchaseSource> Purchases()
+        public static TheoryData<WithdrawalStrategy, PurchaseSource, int> Purchases()
         {
-            var data = new TheoryData<WithdrawalStrategy, PurchaseSource>();
+            var data = new TheoryData<WithdrawalStrategy, PurchaseSource, int>();
             foreach (var order in new[] { WithdrawalStrategy.TaxOptimized, WithdrawalStrategy.ProRata })
+            {
                 foreach (var source in Enum.GetValues<PurchaseSource>())
-                    data.Add(order, source);
+                    data.Add(order, source, 3);
+                // Bought from Brokerage on January 1, right after the inheritance lands there
+                data.Add(order, PurchaseSource.Brokerage, 1);
+            }
             return data;
         }
 
         [Theory]
         [MemberData(nameof(Purchases))]
-        public void EveryYear_WithAPlannedPurchase_WithdrawalsLessTaxes_AreStillTheMoneyTheYearUsed(WithdrawalStrategy order, PurchaseSource source)
+        public void EveryYear_WithAPlannedPurchase_WithdrawalsLessTaxes_AreStillTheMoneyTheYearUsed(WithdrawalStrategy order, PurchaseSource source, int month)
         {
-            // A purchase in 2033 (March for a balance, January as an inheritance arrives), with conversions pushing the year's
-            // gains up. Brokerage is small next to the price, so some markets buy only part.
-            var date = source == PurchaseSource.MoneyArriving ? new DateOnly(2033, 1, 1) : new DateOnly(2033, 3, 1);
+            // A purchase in 2033 (in March, or on January 1 right after the year-5 inheritance arrives), with conversions
+            // pushing the year's gains up. Brokerage is small next to the price, so some markets buy only part.
+            var date = new DateOnly(2033, month, 1);
             var parameters = new SimulationParameters
             {
                 Years = 30, Iterations = 1, Withdrawal = 70_000,
@@ -91,7 +95,7 @@ namespace MonteCarloSimulation.Core.Tests
                     new Annuity
                     {
                         MonthlyPayment = 2_100, FirstPayment = date, Basis = source == PurchaseSource.TaxDeferred ? 0 : 350_000,
-                        Purchase = new PlannedPurchase(date, source, 350_000, source == PurchaseSource.MoneyArriving ? 0 : -1)
+                        Purchase = new PlannedPurchase(date, source, 350_000)
                     }
                 ],
                 ScenarioDescription = "cash flow with a purchase"
