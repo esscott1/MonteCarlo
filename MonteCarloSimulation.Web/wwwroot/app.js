@@ -1643,7 +1643,9 @@ function addHandoffAnnuities(annuities) {
     refreshAnnuityRate();
 }
 
-// The hand-off entries for what a result bought with money arriving (optimum.arrivalPurchases), in date order
+// The hand-off entries for what a result bought after money arrives (optimum.arrivalPurchases), in date order: a planned
+// purchase from the account the money landed in (Brokerage, or Tax Deferred for a Tax Deferred row) on its purchase
+// date, and arrival, the money-arriving row it follows (1-3, for the note)
 function arrivalHandoffAnnuities(optimum) {
     return (optimum.arrivalPurchases ?? []).map((purchase) => ({
         investment: purchase.amount,
@@ -1651,19 +1653,21 @@ function arrivalHandoffAnnuities(optimum) {
         cola: purchase.annualIncrease > 0,
         taxDeferred: purchase.source?.funding !== 'AfterTax',
         type: 'spia',
-        paidWith: `arrival${purchase.arrivalIndex + 1}`,
+        paidWith: purchase.source?.funding === 'TaxDeferred' ? 'taxDeferred' : 'brokerage',
         purchaseDate: purchase.purchaseDate,
+        arrival: purchase.arrivalIndex + 1,
     }));
 }
 
-// The hand-off note's sentences for annuities bought with money arriving, and once that their rate is today's
+// The hand-off note's sentences for annuities bought after money arrives, and once that their rate is today's
 function arrivalAnnuitiesText(annuities) {
-    const planned = (annuities ?? []).filter((a) => a.paidWith);
+    const planned = (annuities ?? []).filter((a) => a.arrival);
     if (!planned.length) return '';
     return planned.map((a) => ` ${t('runner.handoff.arrivalAnnuity', {
         amount: formatCurrency(a.investment),
+        account: t(a.paidWith === 'taxDeferred' ? 'runner.purchase.source.taxDeferred' : 'runner.purchase.source.brokerage'),
         date: Inputs.formatAsOf(a.purchaseDate),
-        n: a.paidWith.replace('arrival', ''),
+        n: a.arrival,
         payment: formatCurrency(a.monthlyPayment),
         cola: a.cola ? t('runner.optimized.cola') : '',
     })}`).join('') + ` ${t('runner.handoff.futureRate')}`;
@@ -1820,7 +1824,7 @@ function applyOptimized(optimum, request) {
         Inputs.refreshAccountTotals(form);
     }
     // Every purchase, added after the rows already there (the Optimizer counted them toward its cap of 3); those bought
-    // with money arriving lower no balance
+    // after money arrives lower no balance entered here: they're paid from it in each market on their date
     const annuities = [...(annuity ? [annuity] : []), ...arrivalHandoffAnnuities(optimum)];
     addHandoffAnnuities(annuities);
     handoff = { kind: 'optimized', withdrawalMonthly: monthly, recommendedAge: r.age, annuity, annuities };

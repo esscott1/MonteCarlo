@@ -62,8 +62,8 @@ namespace MonteCarloSimulation.Optimizer
             ByKind(options) ? candidates.Select(c => (c.Funding, c.Cola)).Distinct().Count() : Math.Min(PurchaseFinalists, candidates.Count);
 
         // How many steps Optimize reports: 9 claiming ages (fewer while working: AgesWeighed) for the plan without a purchase, and with purchases to try on
-        // the Retire On date, one for screening them and 9 for each finalist; then for each chance to buy with money
-        // arriving, one for screening and 9 for each of its finalists (the best level purchase and, with COLAs weighed,
+        // the Retire On date, one for screening them and 9 for each finalist; then for each chance to buy after money
+        // arrives, one for screening and 9 for each of its finalists (the best level purchase and, with COLAs weighed,
         // the best COLA one). The finalists are one per kind of candidate present, so a Tax Deferred COLA left out before
         // 59½ (Annuity.ColaAllowedFromTaxDeferred) is a kind fewer. Known before the run: a stage the plan's annuity limit
         // cuts reports its steps at once.
@@ -94,9 +94,9 @@ namespace MonteCarloSimulation.Optimizer
         // survive (then the most after-tax money left) - and the PurchaseFinalists are searched in full. The plan with
         // the highest midpoint spend wins; a purchase is recommended only if it beats the plan without one.
         //
-        // Then each chance to buy with money arriving (AnnuityPurchase.ArrivalOpportunities), in date order, on top of the
-        // best plan so far: its purchases (each size of what's left of that money, level and with the COLA, which Tax
-        // Deferred money may have only from 59½ on its purchase date) are screened the same way at that plan's recommended
+        // Then each chance to buy after money arrives (AnnuityPurchase.ArrivalOpportunities), in date order, on top of the
+        // best plan so far: its purchases from the account the money landed in (each size up to the row's amount, level
+        // and with the COLA, which Tax Deferred money may have only from 59½ on its purchase date) are screened the same way at that plan's recommended
         // spend, the best level one and the best COLA one are searched in full,
         // and the better is kept only if it raises the midpoint spend. Stages stop once the plan holds
         // AnnuityPurchase.MaxAnnuities annuities.
@@ -183,7 +183,7 @@ namespace MonteCarloSimulation.Optimizer
             return (best, bestTemplate, decision);
         }
 
-        // A purchase kept with arriving money: the plan with it, its template and the decision
+        // A purchase kept after money arrives: the plan with it, its template and the decision
         private sealed record ArrivalPurchase(PlanResult Plan, SimulationParameters Template, AnnuityPurchaseDecision Decision);
 
         // One arrival's stage, on top of `current` (whose search is `basePlan`): the purchase that raises the midpoint spend

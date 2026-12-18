@@ -23,19 +23,19 @@ namespace MonteCarloSimulation.Optimizer
     // (Annuity.ColaAllowedFromTaxDeferred); ConsiderAfterTax also weighs a non-qualified one bought with Brokerage and
     // then Roth money (AnnuityPurchase).
     //
-    // ArrivalRates prices a SPIA bought with money arriving (Template.MoneyArrivals, by index), on January 1 after it
-    // arrives: today's payout per $100,000 at the household's age on that date. A null list, a missing index, a null
-    // entry or a rate of 0 or less means no purchase with that money. Purchases with it are weighed level and, with
-    // ConsiderCola, with the COLA (Tax Deferred money only from 59½ on the purchase date); Tax Deferred money buys a
-    // qualified annuity, after-tax money a non-qualified one.
+    // ArrivalRates prices a SPIA bought after money arrives (Template.MoneyArrivals, by index), on January 1 after it
+    // arrives, from the account it landed in: today's payout per $100,000 at the household's age on that date. A null
+    // list, a missing index, a null entry or a rate of 0 or less means no purchase after that money. Those purchases are
+    // weighed level and, with ConsiderCola, with the COLA (Tax Deferred money only from 59½ on the purchase date); Tax
+    // Deferred money buys a qualified annuity from Tax Deferred, after-tax money a non-qualified one from Brokerage.
     public sealed record AnnuityPurchaseOptions(
         double MonthlyPer100k, string RateAsOf, double Step = AnnuityPurchase.DefaultStep, bool ConsiderCola = false, bool ConsiderAfterTax = false,
         IReadOnlyList<double?>? ArrivalRates = null);
 
-    // A chance to buy with money arriving: Template.MoneyArrivals[ArrivalIndex], on Date (January 1 after it arrives), at
-    // MonthlyPer100k, with up to Available of it (what the template's own planned purchases leave), Funding saying how
-    // the annuity is taxed (Tax Deferred money: qualified; after-tax money: its price is its basis). ColaAllowed: whether a
-    // purchase with it may have the COLA - always for after-tax money, for Tax Deferred money only when Date is on or
+    // A chance to buy after money arrives: Template.MoneyArrivals[ArrivalIndex], on Date (January 1 after it arrives), at
+    // MonthlyPer100k, up to Available (the row's amount), from the account it landed in, Funding saying which and how the
+    // annuity is taxed (Tax Deferred: from Tax Deferred, qualified; after-tax: from Brokerage, its price is its basis).
+    // ColaAllowed: whether the purchase may have the COLA - always for after-tax money, for Tax Deferred money only when Date is on or
     // after the household's 59½ date (Annuity.ColaAllowedFromTaxDeferred)
     public sealed record ArrivalOpportunity(
         int ArrivalIndex, DateOnly Date, double MonthlyPer100k, double Available, AnnuityFunding Funding, bool ColaAllowed = true);
@@ -65,9 +65,11 @@ namespace MonteCarloSimulation.Optimizer
     // (each size once, or twice when COLAs were weighed too, for each way of paying). MonthlyPayment is the first payment;
     // AnnualIncrease the bought annuity's COLA (Annuity.ColaIncrease), 0 for a level one. Source says what the purchase
     // took from each balance (null with none), so a page can show it and add it back. PurchaseDate is the day it's bought
-    // (the Retire On date for a purchase with today's balances); ArrivalIndex the money-arriving row that paid, null for
-    // the Retire On purchase. A purchase with arriving money takes nothing from the balances: its Source amounts are 0,
-    // its Funding saying how it's taxed. Its spends and money left are the plan's before and after it.
+    // (the Retire On date for a purchase with today's balances); ArrivalIndex the money-arriving row it's bought after,
+    // null for the Retire On purchase. A purchase after money arrives is paid from the account that money landed in, in
+    // each market, so it takes nothing from the balances entered for the Retire On date: its Source amounts are 0, its
+    // Funding saying which account pays (Tax Deferred, or Brokerage for after-tax money). Its spends and money left are
+    // the plan's before and after it.
     public sealed record AnnuityPurchaseDecision(
         double Amount,
         double MonthlyPayment,
