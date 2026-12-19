@@ -60,7 +60,7 @@
 - [X] T012 [P] Describe the sort in CLAUDE.md's Scenario runner "Results performance" passage, where the per-run table is described (FR-015): `run-sort.js` (`window.RunSort`, no DOM, before app.js, not in the i18n `SCRIPTS` since it has no `t()`, `tools/run-sort/run-sort.test.mjs`), keys as the cells show them (its own copy of the currency format, which `PagesTests` keeps equal to app.js's), ties in run order, survivors after failures, `view.sort`'s lifetime (kept by language and tier redraws, gone with new results), a `tbody.run-group` per run moved on a re-sort so open runs aren't rebuilt, `aria-sort` and the arrow; and that the year tables don't sort
 - [X] T013 Run `node tools/i18n/review-sheet.mjs` (no change expected), `dotnet test MonteCarlo.sln -c Release` and, from Git Bash, `node --test .github/scripts/*.test.mjs tools/*/*.test.mjs`; all pass
 - [X] T014 Browser check through the local web app with headless Chrome, every step of quickstart.md (99 runs; each column both ways, ties, Failure Year; Enter/Space, focus, the accessibility tree in both languages, `aria-sort` and the arrow; open runs not rebuilt; a re-sort with five open timed under 100 ms; Spanish; tier change; new run resets; errors reset; 375 px and desktop widths; Free's preview cells; year-table headings inert; no request on a sort); record the results and the timing for the PR; stop everything started
-- [ ] T015 Commit, push, open the PR (`Closes #132`; first check none exists for the branch) with the browser check's results, wait for CI to pass; never merge (the owner does)
+- [X] T015 Commit, push, open the PR (`Closes #132`; first check none exists for the branch) with the browser check's results, wait for CI to pass; never merge (the owner does)
 
 ## Dependencies
 
