@@ -271,7 +271,9 @@ English or Spanish.
   (`GordonLiveTests`: every number Gordon quotes must come from the conversation, off-topic and injection attempts are
   declined without a tool, and the reply starts within 3 seconds) runs only on demand: after `az login`, set
   `Gordon__Endpoint` and `Gordon__Deployment` and run `dotnet test MonteCarloSimulation.Web.Tests --filter Category=Live`.
-  CI leaves it out.
+  CI leaves it out. If the machine is also signed in to Azure elsewhere (Visual Studio, another tenant), set
+  `AZURE_TENANT_ID` to the CLI's tenant (`az account show --query tenantId -o tsv`) too, or the model refuses the token
+  with a 400 ("Token tenant ... does not match resource tenant").
 
 ## Deployment
 

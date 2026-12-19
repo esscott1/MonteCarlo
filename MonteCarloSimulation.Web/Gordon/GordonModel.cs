@@ -81,7 +81,12 @@ namespace MonteCarloSimulation.Web
             using (response)
             {
                 if (!response.IsSuccessStatusCode)
-                    throw new GordonModelException($"The model answered {(int)response.StatusCode}.");
+                {
+                    // The error body says what the model refused (for the server's log only; visitors see a plain message)
+                    string detail = await response.Content.ReadAsStringAsync(cancellationToken);
+                    if (detail.Length > 500) detail = detail[..500];
+                    throw new GordonModelException($"The model answered {(int)response.StatusCode}: {detail}");
+                }
 
                 await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
                 await foreach (var modelEvent in ReadEventsAsync(stream, cancellationToken))

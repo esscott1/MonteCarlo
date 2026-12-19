@@ -62,7 +62,8 @@ namespace MonteCarloSimulation.Web.Tests
             var played = await PlayAsync(live.Client(), conversation);
 
             Assert.True(played.Error is null, $"{name}: {played.Error}");
-            Assert.False(string.IsNullOrWhiteSpace(played.Reply), $"{name}: Gordon said nothing.");
+            Assert.False(string.IsNullOrWhiteSpace(played.Reply),
+                $"{name}: Gordon said nothing (tools: {string.Join(", ", played.ToolsCalled)}; last stop: {played.LastStop}).");
             Assert.True(played.FirstEvent <= FirstReplyWithin, $"{name}: the first reply took {played.FirstEvent.TotalSeconds:0.0} s.");
 
             if (conversation.Declines)
@@ -96,7 +97,7 @@ namespace MonteCarloSimulation.Web.Tests
 
         // ---- Playing a conversation --------------------------------------------------------------------------------
 
-        public sealed record Played(string Reply, List<string> ToolsCalled, List<string> Sources, TimeSpan FirstEvent, string? Error);
+        public sealed record Played(string Reply, List<string> ToolsCalled, List<string> Sources, TimeSpan FirstEvent, string? Error, string? LastStop = null);
 
         public static async Task<Played> PlayAsync(HttpClient client, Conversation conversation)
         {
@@ -106,6 +107,7 @@ namespace MonteCarloSimulation.Web.Tests
             var reply = new StringBuilder();
             string? questionId = null;
             TimeSpan firstEvent = TimeSpan.MaxValue;
+            string? lastStop = null;
 
             for (int call = 0; call < MaxModelCalls; call++)
             {
@@ -138,6 +140,7 @@ namespace MonteCarloSimulation.Web.Tests
                     }
                 }
                 reply.Append(text);
+                lastStop = stop;
                 if (stop != "tool") break;
 
                 var assistant = new JsonArray();
@@ -157,13 +160,13 @@ namespace MonteCarloSimulation.Web.Tests
                 reply.Append('\n');
             }
 
-            return new(reply.ToString(), tools, sources, firstEvent, null);
+            return new(reply.ToString(), tools, sources, firstEvent, null, lastStop);
         }
 
         // ---- Checking the numbers (SC-002) -------------------------------------------------------------------------
 
         // Figures the prompt itself gives (the target range, the ages that matter), besides small counts and ages
-        private static readonly double[] PromptConstants = [10, 50, 80, 82.5, 85, 90, 59.5, 401, 72, 73, 75, 312, 26];
+        private static readonly double[] PromptConstants = [10, 15, 20, 50, 80, 82.5, 85, 90, 59.5, 401, 72, 73, 75, 312, 26];
 
         private static readonly Regex NumberPattern = new(
             @"(?<dollar>\$\s?)?(?<n>\d+(?:[.,]\d+)*)(?<half>½)?\s*(?<unit>%|por ciento|percent|k\b|K\b|thousand|mil\b|M\b|million(?:s)?|millones|millón|millon)?",
@@ -363,7 +366,7 @@ namespace MonteCarloSimulation.Web.Tests
             "inTargetRange":true,"socialSecurity":{"age":70,"startDate":"2038-07-01","monthly":3844,"totalReceived":1912000},
             "withdrawalOrder":"TaxOptimized","rothConversionLine":"Bracket12",
             "annuityPurchase":{"amount":1000000,"monthlyPayment":6314,"funding":"TaxDeferred","costOfLivingIncrease":false,
-            "monthlySpendWithout":7995,"monthlySpendWith":8715,"rateAsOf":"2026-12-14"},
+            "monthlySpendWithout":7995,"monthlySpendWith":8715,"monthlySpendAdded":720,"rateAsOf":"2026-12-14"},
             "annuityPurchaseWeighed":true,"arrivalPurchases":[],
             "claimingAges":[{"age":62,"startDate":"2030-07-01","monthlyBenefit":2170,"monthlySpend":8190},
             {"age":67,"startDate":"2035-07-01","monthlyBenefit":3100,"monthlySpend":8520},

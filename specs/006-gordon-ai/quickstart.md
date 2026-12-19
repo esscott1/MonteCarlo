@@ -9,7 +9,7 @@ node --test .github/scripts/*.test.mjs tools/*/*.test.mjs    # from Git Bash
 
 They cover: the feature lock and the switches, the hourly quota and question budgets, message-size and run limits, the stream's events, the settings API and its ranges, usage counts, the tools offered per page and feature, transcript trimming, and the browser's tool runner through a fake page (`tools/gordon/`).
 
-The live evaluation (`GordonLiveTests`: SC-002, every figure Gordon quotes appears in the conversation; SC-003, the reply starts within 3 seconds; off-topic and injection attempts declined without a tool) runs only on demand, against the real deployment, after `az login` with `Gordon__Endpoint` and `Gordon__Deployment` set in the environment (without them it skips itself, and CI filters it out):
+The live evaluation (`GordonLiveTests`: SC-002, every figure Gordon quotes appears in the conversation; SC-003, the reply starts within 3 seconds; off-topic and injection attempts declined without a tool) runs only on demand, against the real deployment, after `az login` with `Gordon__Endpoint` and `Gordon__Deployment` set in the environment (without them it skips itself, and CI filters it out). On a machine also signed in to Azure elsewhere (Visual Studio, another tenant), set `AZURE_TENANT_ID` to the CLI's tenant as well, or the model answers 400 "Token tenant ... does not match resource tenant":
 
 ```bash
 dotnet test MonteCarloSimulation.Web.Tests --filter Category=Live

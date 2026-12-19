@@ -72,11 +72,11 @@ test('purchases at retirement and with money arriving, and ages not weighed whil
     assert.equal(result.inTargetRange, false);
     assert.deepEqual(result.annuityPurchase, {
         amount: 900000, monthlyPayment: 5600, funding: 'AfterTax', costOfLivingIncrease: true,
-        monthlySpendWithout: 8200, monthlySpendWith: 8900, rateAsOf: '2026-12-14', brokerageSaleTax: 46700,
+        monthlySpendWithout: 8200, monthlySpendWith: 8900, monthlySpendAdded: 700, rateAsOf: '2026-12-14', brokerageSaleTax: 46700,
     });
     assert.deepEqual(result.arrivalPurchases, [{
         amount: 500000, monthlyPayment: 3500, funding: 'AfterTax', costOfLivingIncrease: false,
-        monthlySpendWithout: 8700, monthlySpendWith: 8900, rateAsOf: '2026-12-14', purchaseDate: '2037-01-01', moneyArrivingRow: 1,
+        monthlySpendWithout: 8700, monthlySpendWith: 8900, monthlySpendAdded: 200, rateAsOf: '2026-12-14', purchaseDate: '2037-01-01', moneyArrivingRow: 1,
     }]);
     assert.deepEqual(result.notWeighed, [{ age: 62, startDate: '2031-07-07', reason: 'before 67 while still working' }]);
 });

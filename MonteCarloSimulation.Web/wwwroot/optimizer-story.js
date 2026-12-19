@@ -12,6 +12,8 @@ window.OptimizerStory = (() => {
             costOfLivingIncrease: p.annualIncrease > 0,
             monthlySpendWithout: perMonth(p.spendWithout),
             monthlySpendWith: perMonth(p.spendWith),
+            // What the purchase adds a month, as the card's two figures differ, so Gordon never subtracts
+            monthlySpendAdded: perMonth(p.spendWith) - perMonth(p.spendWithout),
             rateAsOf: p.rateAsOf,
             ...(p.purchaseDate ? { purchaseDate: p.purchaseDate, moneyArrivingRow: (p.arrivalIndex ?? 0) + 1 } : {}),
             ...(p.source?.brokerageSaleTax > 0 ? { brokerageSaleTax: p.source.brokerageSaleTax } : {}),
