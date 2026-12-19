@@ -246,7 +246,7 @@
   "runner.handoff.saleTax": "Brokerage is already lowered by about {tax} of estimated tax on the gains sold to buy the annuity.",
   "runner.handoff.arrivalAnnuity": "It also plans a {amount} annuity bought with {account} on {date}, after money arriving {n} comes in, paying {payment}/month{cola}: the Annuity tab shows it.",
   "runner.handoff.futureRate": "Annuities bought years from now use today's rates for your age then; the real rate may be higher or lower.",
-  "runner.handoff.chosenMix": "The Optimizer chose this mix: stocks {stocks}%, bonds {bonds}%, cash {cash}% (yours was stocks {userStocks}%, bonds {userBonds}%, cash {userCash}%).",
+  "runner.handoff.chosenMix": "That asset mix is the one the Optimizer chose: stocks {stocks}%, bonds {bonds}%, cash {cash}% (yours was stocks {userStocks}%, bonds {userBonds}%, cash {userCash}%).",
   "runner.optimizing": "Optimizing… {completed} of {total} checks done",
   "runner.optimizing.start": "Optimizing…",
   "runner.optimize.stopped": "The Optimizer stopped before it finished. Please try again.",

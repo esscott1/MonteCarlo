@@ -36,7 +36,7 @@
 - [ ] T009 [US1] MonteCarloSimulation.Web/OptimalStream.cs: `OptimalResultEvent.Mix` (`[JsonIgnore(Condition = WhenWritingNull)]`) set from `result.Mix`
 - [ ] T010 [US1] MonteCarloSimulation.Web/wwwroot/optimal.html: the checkbox (`optimizeMix`, `data-requires="optimizer-full"`), its `optimal.optimizeMix` label with the `optimizer-full` badge, the `optimal.optimizeMixHint` hint and `#mix-note`, on the Asset Classes tab after the returns hint
 - [ ] T011 [US1] MonteCarloSimulation.Web/wwwroot/inputs.js: `setAllocation(form, weights)` and `mixPercents(weights)` on `window.Inputs`
-- [ ] T012 [US1] MonteCarloSimulation.Web/wwwroot/optimal.js: `readRequest` sends `optimizeMix`; `view.mix` from the result; `renderCard`'s mix lines (`optimal.mix.chosen`, `.compare`, `.kept`, `.fresh` with its `.freshNote` footnote; `Inputs.initFormFootnotes(optimalCard)`)
+- [ ] T012 [US1] MonteCarloSimulation.Web/wwwroot/optimal.js: `readRequest` sends `optimizeMix`; `view.mix` from the result; `renderCard`'s mix lines (`optimal.mix.chosen`, `.compare`, `.kept`, `.fresh` with its `.freshNote` footnote; taps go through the form's own footnote handler, the card being inside the form)
 - [ ] T013 [US1] i18n: en.json/es.json `optimal.optimizeMix`, `optimal.optimizeMixHint` (Spanish for the static keys), `optimal.mix.chosen`, `optimal.mix.compare`, `optimal.mix.kept`, `optimal.mix.fresh`, `optimal.mix.freshNote`, `optimal.mix.freshAria`
 
 **Checkpoint**: commit `#130 The Optimal page lets a Plus visitor tick it, and its card names the chosen mix`

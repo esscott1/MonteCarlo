@@ -410,7 +410,7 @@
   "runner.handoff.saleTax": "La cuenta de corretaje ya está reducida en unos {tax} de impuestos estimados sobre las ganancias vendidas para comprar la anualidad.",
   "runner.handoff.arrivalAnnuity": "También planea una anualidad de {amount} comprada con {account} el {date}, después de recibir el dinero por llegar {n}, que paga {payment}/mes{cola}: la pestaña Anualidad la muestra.",
   "runner.handoff.futureRate": "Las anualidades compradas dentro de unos años usan las tasas de hoy para su edad en ese momento; la tasa real puede ser más alta o más baja.",
-  "runner.handoff.chosenMix": "El optimizador eligió esta combinación: acciones {stocks}%, bonos {bonds}%, efectivo {cash}% (la suya era acciones {userStocks}%, bonos {userBonds}%, efectivo {userCash}%).",
+  "runner.handoff.chosenMix": "Esa combinación de activos es la que eligió el optimizador: acciones {stocks}%, bonos {bonds}%, efectivo {cash}% (la suya era acciones {userStocks}%, bonos {userBonds}%, efectivo {userCash}%).",
   "runner.optimizing": "Optimizando… {completed} de {total} cálculos hechos",
   "runner.optimizing.start": "Optimizando…",
   "runner.optimize.stopped": "El Optimizador se detuvo antes de terminar. Inténtelo de nuevo.",

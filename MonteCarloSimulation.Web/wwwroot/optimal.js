@@ -678,5 +678,3 @@ optimalForm.elements['considerAnnuities'].addEventListener('change', renderPurch
 initRunInSimulator();
 initSurvivalRange();
 initOptimizeMix();
-// The fresh-market line's footnote opens on a tap
-Inputs.initFormFootnotes(optimalCard);
