@@ -29,12 +29,14 @@ From a `RunSummary` in `/api/run`'s `output.result.runs` (camelCase), compared a
 | Column | Source | Key |
 |---|---|---|
 | `run` | position | `index + 1` |
-| `endingBalance` | `endingBalance` | whole dollars (`toFixed(0)`) |
-| `lowestBalance` | `lowestBalanceValue` | whole dollars |
-| `avgReturn` | `averageAnnualReturn` | percent to two decimals (`(v * 100).toFixed(2)`) |
+| `endingBalance` | `endingBalance` | whole dollars, read back from the cell's own currency format (`Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })`, as `formatCurrency`) |
+| `lowestBalance` | `lowestBalanceValue` | whole dollars, as above (the amount only, not `lowestBalanceYear`) |
+| `avgReturn` | `averageAnnualReturn` | percent to two decimals, read back from `(Number(v) * 100).toFixed(2)` (`formatPercent`'s expression) |
 | `avgTaxRate` | `averageTaxRate` | percent to two decimals |
-| `highestReturn` | `highestReturnValue` | percent to two decimals |
-| `lowestReturn` | `lowestReturnValue` | percent to two decimals |
+| `highestReturn` | `highestReturnValue` | percent to two decimals (the rate only, not `highestReturnYear`) |
+| `lowestReturn` | `lowestReturnValue` | percent to two decimals (the rate only, not `lowestReturnYear`) |
 | `failureYear` | `failureYear` when `failed` | the year; a survivor `Infinity` |
 
-A shown "-0" is `-Number.MIN_VALUE` (just below a shown 0). Ties are broken by run number ascending in both directions (FR-005).
+A text with a leading "-" that reads zero ("-$0", which `Intl` prints for any value that rounds to zero from below and for `-0` itself; "-0.00") is `-Number.MIN_VALUE`, just below a shown 0; two such texts are equal. Ties are broken by run number ascending in both directions (FR-005): descending flips the key comparison only, so it is not the ascending order reversed.
+
+These are exactly the fields the cells in `renderPerRunTable` format today (`formatCurrency(run.endingBalance)`, `formatCurrency(run.lowestBalanceValue)`, `formatPercent(run.averageAnnualReturn)`, `formatPercent(run.averageTaxRate)`, `formatPercent(run.highestReturnValue)`, `formatPercent(run.lowestReturnValue)`, `run.failureYear` when `run.failed`); `PagesTests` pins both sides.
