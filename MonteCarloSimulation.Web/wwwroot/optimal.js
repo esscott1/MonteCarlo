@@ -54,6 +54,11 @@ const taken = (field, decision = bought?.decision) => Inputs.purchaseTaken(decis
 
 const cents = (value) => Math.round(value * 100) / 100;
 
+// While the allocation fields show a mix the Optimizer chose: { user, chosen } (each { stockAllocation, bondAllocation,
+// cashAllocation }, fractions), so the next run sends the user's own mix, as the balances get back what a purchase took.
+// Null otherwise: editing an allocation field, unticking the box or a result that kept the user's mix ends it.
+let mixShown = null;
+
 function readRequest() {
     const data = new FormData(optimalForm);
     return {
@@ -86,7 +91,59 @@ function readRequest() {
         survivalMin: Number(data.get('survivalMin')),
         survivalMax: Number(data.get('survivalMax')),
         ...Inputs.readAssetMix(optimalForm),
+        // The user's own mix, not the one the last result chose and the fields show
+        ...(mixShown ? mixShown.user : {}),
+        // Plus: let the Optimizer choose the allocation too (a Free visitor's box is locked unticked)
+        optimizeMix: Paywall.can('optimizer-full') && optimalForm.elements['optimizeMix'].checked,
     };
+}
+
+const allocationsOf = (source) => ({
+    stockAllocation: source.stockAllocation,
+    bondAllocation: source.bondAllocation,
+    cashAllocation: source.cashAllocation,
+});
+
+const allocationsOfWeights = (weights) => ({ stockAllocation: weights.stocks, bondAllocation: weights.bonds, cashAllocation: weights.cash });
+
+// A result's mix decision, put into the allocation fields: a mix the Optimizer chose shows there, with a note giving the
+// user's own (the request's); a result that kept the user's mix, or had no decision, puts the user's back if a chosen one
+// was showing
+function applyMix(mix, request) {
+    if (mix && !mix.kept) {
+        mixShown = { user: allocationsOf(request), chosen: allocationsOfWeights(mix.chosen) };
+        Inputs.setAllocation(optimalForm, mixShown.chosen);
+        renderMixNote();
+    } else {
+        restoreUserMix();
+    }
+}
+
+// The user's own mix back in the fields (unticking the box, or a result that kept it)
+function restoreUserMix() {
+    if (!mixShown) return;
+    Inputs.setAllocation(optimalForm, mixShown.user);
+    mixShown = null;
+    renderMixNote();
+}
+
+// Under the Asset Classes table: the user's own mix, while the fields show a chosen one
+function renderMixNote() {
+    const note = document.getElementById('mix-note');
+    note.hidden = !mixShown;
+    note.textContent = mixShown ? t('optimal.mixNote', Inputs.mixPercents(mixShown.user)) : '';
+}
+
+function initOptimizeMix() {
+    // An edit makes the fields as they now stand the user's own mix
+    ['stockAllocation', 'bondAllocation', 'cashAllocation'].forEach((name) => optimalForm.elements[name].addEventListener('input', () => {
+        if (!mixShown) return;
+        mixShown = null;
+        renderMixNote();
+    }));
+    optimalForm.elements['optimizeMix'].addEventListener('change', (e) => {
+        if (!e.target.checked) restoreUserMix();
+    });
 }
 
 // A result's annuity decisions, put into the inputs. With a Retire On purchase: each balance it was paid from shows
@@ -293,6 +350,7 @@ function renderCard(optimum) {
     return `
         <div class="summary-box ${inBand ? 'ok' : 'warn'}">
             <p>${t('optimal.spendAbout', { amount: perMonth(r.spendAtMidpoint), atMax: perMonth(r.spendAt85), atMin: perMonth(r.spendAt80), max: range.max, min: range.min })}</p>
+            ${mixLines(view?.mix)}
             ${purchaseLine(optimum.purchase, optimum.arrivalPurchases?.length > 0)}
             ${(optimum.arrivalPurchases ?? []).map((a) => `<p>${arrivalPurchaseText(a)}</p>`).join('')}
             <p>${t('optimal.startSs', { age: r.age, date: formatMonthYear(r.startDate), benefit: formatCurrency(r.monthlyBenefit), total: formatCurrency(r.totalSocialSecurity) })}</p>
@@ -303,6 +361,27 @@ function renderCard(optimum) {
                 <span class="simulator-message" role="alert"></span>
             </p>
         </div>`;
+}
+
+// What choosing the mix decided, when the box was ticked: the chosen mix and its blend with the spend at the user's own mix
+// beside it (each with its own annuity decision), or that the user's mix was kept; then how the recommended plan did on
+// as many markets again that the search never saw. That figure doesn't change the card's colour or its note.
+function mixLines(mix) {
+    if (!mix) return '';
+    const user = Inputs.mixPercents(mix.userMix);
+    const lines = mix.kept
+        ? [t('optimal.mix.kept', user)]
+        : [
+            t('optimal.mix.chosen', { ...Inputs.mixPercents(mix.chosen), mean: formatPercent(mix.expectedReturn, 2), stdDev: formatPercent(mix.stdDev, 2) }),
+            t('optimal.mix.compare', {
+                userStocks: user.stocks, userBonds: user.bonds, userCash: user.cash,
+                yours: perMonth(mix.spendAtUserMix), chosen: perMonth(mix.spendAtChosenMix),
+            }),
+        ];
+    lines.push(`${t('optimal.mix.fresh', { paths: mix.freshPaths, rate: Math.round(mix.freshSurvivalRate * 100) })}`
+        + `<sup class="footnote"><a href="#" class="footnote-ref" aria-label="${escapeHtml(t('optimal.mix.freshAria'))}">*</a>`
+        + `<span class="footnote-tip" role="tooltip">${t('optimal.mix.freshNote')}</span></sup>`);
+    return lines.map((line) => `<p>${line}</p>`).join('');
 }
 
 // What the Optimizer decided about buying an annuity at retirement (Plus), with Tax Deferred or after-tax money, when it
@@ -417,12 +496,16 @@ optimalForm.addEventListener('submit', async (e) => {
                     break;
                 case 'result':
                     view.optimum = event.optimum;
+                    // Present only when the box was ticked
+                    view.mix = event.mix ?? null;
+                    applyMix(view.mix, request);
                     applyPurchase(event.optimum.purchase ?? null, request, event.optimum.arrivalPurchases ?? []);
                     render();
                     break;
                 case 'teaser':
                     view.teaser = event;
                     applyPurchase(null, request);
+                    applyMix(null, request);
                     render();
                     break;
                 case 'done':
@@ -479,9 +562,11 @@ function initSurvivalRange() {
 
 // "Run in Scenario runner": hand the recommendation and the inputs behind it (the asset mix included) to the Scenario
 // runner (index.html), which fills its form and runs. It re-picks the withdrawal order and conversion line with its own test.
-function simulatorHandoff(optimum) {
+// With a mix decision, the runner gets the mix the result was found at, and the user's own as userMix when it differs.
+function simulatorHandoff(optimum, mix) {
     const r = optimum.recommended;
     const q = lastRequest;
+    const allocations = mix ? allocationsOfWeights(mix.chosen) : allocationsOf(q);
     // A suggested annuity was paid for from the balances: the runner starts with what's left, and the annuity
     const bought = optimum.purchase?.amount > 0 ? optimum.purchase : null;
     const left = (field) => cents(q[field] - taken(field, bought));
@@ -536,10 +621,10 @@ function simulatorHandoff(optimum) {
                 arrival: purchase.arrivalIndex + 1,
             })),
         ],
+        // The mix the Optimizer chose, with the user's own (missing when it kept it, and in older hand-offs)
+        ...(mix && !mix.kept ? { userMix: allocationsOf(q) } : {}),
         assetMix: {
-            stockAllocation: q.stockAllocation,
-            bondAllocation: q.bondAllocation,
-            cashAllocation: q.cashAllocation,
+            ...allocations,
             stockReturn: q.stockReturn,
             stockStdDev: q.stockStdDev,
             bondReturn: q.bondReturn,
@@ -556,7 +641,7 @@ function initRunInSimulator() {
         const button = e.target.closest('.run-in-simulator');
         if (!button || !lastRequest || !view?.optimum) return;
         try {
-            sessionStorage.setItem(SIMULATOR_HANDOFF_KEY, JSON.stringify(simulatorHandoff(view.optimum)));
+            sessionStorage.setItem(SIMULATOR_HANDOFF_KEY, JSON.stringify(simulatorHandoff(view.optimum, view.mix)));
         } catch {
             button.parentElement.querySelector('.simulator-message').textContent = t('optimal.handoffFailed');
             return;
@@ -572,6 +657,7 @@ document.addEventListener('paywall:change', render);
 document.addEventListener('i18n:change', () => {
     Inputs.updateAllocation(optimalForm);
     checkSurvivalRange();
+    renderMixNote();
     Inputs.updateBalanceTotals(optimalForm);
     render();
     renderPurchaseNotes();
@@ -591,3 +677,6 @@ Inputs.initFormFootnotes(optimalForm);
 optimalForm.elements['considerAnnuities'].addEventListener('change', renderPurchaseNotes);
 initRunInSimulator();
 initSurvivalRange();
+initOptimizeMix();
+// The fresh-market line's footnote opens on a tap
+Inputs.initFormFootnotes(optimalCard);

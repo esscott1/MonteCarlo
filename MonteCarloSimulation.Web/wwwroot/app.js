@@ -1665,7 +1665,15 @@ function handoffText() {
         amount: formatCurrency(handoff.withdrawalMonthly),
         iterations: handoff.iterations,
         target: Inputs.survivalTarget(Inputs.survivalRange(handoff)),
-    }) + saleTax(handoff.annuity) + arrivalAnnuitiesText(handoff.annuities);
+    }) + chosenMixText(handoff) + saleTax(handoff.annuity) + arrivalAnnuitiesText(handoff.annuities);
+}
+
+// The Optimal page's hand-off of a mix the Optimizer chose (userMix: the visitor's own, missing when it kept theirs and in
+// older hand-offs): the sentence naming both
+function chosenMixText(handoff) {
+    if (!handoff.userMix || !handoff.assetMix) return '';
+    const user = Inputs.mixPercents(handoff.userMix);
+    return ` ${t('runner.handoff.chosenMix', { ...Inputs.mixPercents(handoff.assetMix), userStocks: user.stocks, userBonds: user.bonds, userCash: user.cash })}`;
 }
 
 function renderHandoffNote() {

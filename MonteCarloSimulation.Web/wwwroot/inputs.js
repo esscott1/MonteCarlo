@@ -389,6 +389,24 @@ window.Inputs = (() => {
         updateAllocation(form);
     }
 
+    // Fills just the three allocation fields from fractions ({ stockAllocation, bondAllocation, cashAllocation }), written as
+    // setAssetMix writes them, and redraws the total and blended lines. The Optimal page shows a mix the Optimizer chose.
+    function setAllocation(form, weights) {
+        ALLOCATIONS.forEach((name) => { form.elements[name].value = String(Number((weights[name] * 100).toFixed(4))); });
+        updateAllocation(form);
+    }
+
+    // A mix's three shares as percent text for a sentence ("75", "62.5"): { stocks, bonds, cash }. Takes the API's
+    // fractions under either name: { stockAllocation, ... } (a request) or { stocks, ... } (the Optimizer's decision).
+    function mixPercents(weights) {
+        const percent = (fraction) => String(Number((fraction * 100).toFixed(2)));
+        return {
+            stocks: percent(weights.stocks ?? weights.stockAllocation),
+            bonds: percent(weights.bonds ?? weights.bondAllocation),
+            cash: percent(weights.cash ?? weights.cashAllocation),
+        };
+    }
+
     // --- Balance totals under Your Money ---
 
     function updateBalanceTotals(form) {
@@ -632,6 +650,8 @@ window.Inputs = (() => {
         initAllocation,
         readAssetMix,
         setAssetMix,
+        setAllocation,
+        mixPercents,
         updateBalanceTotals,
         initBalanceTotals,
         initAccountTotals,
