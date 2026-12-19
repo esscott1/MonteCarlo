@@ -87,6 +87,44 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.False(HasId(html, "observe-flyout"));
         }
 
+        // The Optimal page's Asset Classes tab offers "Let the Optimizer choose the mix" (Plus: optimizer-full), unticked, with
+        // its badge (a spot that stays visible once enabled), its hint and the note the chosen mix shows; the Scenario
+        // runner has no such box
+        [Fact]
+        public async Task OptimalPage_LetsTheOptimizerChooseTheMix_OnTheAssetClassesTab()
+        {
+            string html = await GetAsync("/optimal.html");
+            var assets = Regex.Match(html, @"<div class=""tab-panel[^""]*"" role=""tabpanel"" id=""panel-assets"".*?<div class=""tab-panel", RegexOptions.Singleline).Value;
+
+            Assert.Matches(@"<label class=""checkbox-label"">\s*<input type=""checkbox"" name=""optimizeMix"" data-requires=""optimizer-full"">\s*"
+                + @"<span data-i18n=""optimal.optimizeMix"">Let the Optimizer choose the mix</span> <span class=""paid-badge"" data-feature=""optimizer-full"" hidden></span>\s*</label>", assets);
+            Assert.Contains(@"data-i18n=""optimal.optimizeMixHint""", assets);
+            Assert.Contains(@"id=""mix-note"" hidden", assets);
+            Assert.DoesNotContain("optimizeMix", await GetAsync("/index.html"));
+
+            // The request sends the box (only with the full Optimizer) and, while a chosen mix shows, the user's own mix
+            string script = await GetAsync("/optimal.js");
+            Assert.Contains("optimizeMix: Paywall.can('optimizer-full') && optimalForm.elements['optimizeMix'].checked,", script);
+            Assert.Contains("...(mixShown ? mixShown.user : {}),", script);
+            // Unticking puts the user's own mix back, and an edit makes the fields the user's own
+            Assert.Contains("if (!e.target.checked) restoreUserMix();", script);
+        }
+
+        // Run in Scenario runner hands over the mix the result was found at, and the visitor's own as userMix only when the
+        // Optimizer chose another; the runner's note names both from userMix, which older hand-offs lack
+        [Fact]
+        public async Task TheHandOff_CarriesTheChosenMix_AndTheUsersOwnWhenItDiffers()
+        {
+            string optimal = await GetAsync("/optimal.js");
+            Assert.Contains("const allocations = mix ? allocationsOfWeights(mix.chosen) : allocationsOf(q);", optimal);
+            Assert.Contains("...(mix && !mix.kept ? { userMix: allocationsOf(q) } : {}),", optimal);
+            Assert.Contains("JSON.stringify(simulatorHandoff(view.optimum, view.mix))", optimal);
+
+            string app = await GetAsync("/app.js");
+            Assert.Contains("if (!handoff.userMix || !handoff.assetMix) return '';", app);
+            Assert.Contains("+ chosenMixText(handoff) +", app);
+        }
+
         // The survival range sits above the inputs beside Simulated markets but outside its fieldset (which Free doesn't
         // see): two whole percents, 50-99 (the server's limits), defaulting to 80 and 85, locked for Free with the Plus
         // badge. The introduction and the markets hint name the range, so optimal.js words them (no data-i18n: a static

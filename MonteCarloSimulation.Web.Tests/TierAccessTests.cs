@@ -1053,6 +1053,40 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Equal("result", events[^2].GetProperty("type").GetString());
         }
 
+        // Letting the Optimizer choose the mix is the full Optimizer's: a Free visitor's ticked request is refused after
+        // validation; unticked is the teaser of a request without it; a Plus visitor's ticked request runs it
+        [Fact]
+        public async Task AFreeVisitorsTickedMixBox_IsRefused()
+        {
+            using var app = App();
+            var request = FreeOptimalRequest();
+            request.Paths = 167;
+            request.OptimizeMix = true;
+
+            var refused = await ErrorsAsync(await PostAsync(app, "/api/optimal", request), HttpStatusCode.Forbidden);
+            Assert.Equal("Letting the Optimizer choose the mix is a Plus feature.", refused.GetProperty("optimizeMix")[0].GetString());
+
+            // An invalid request is a 400 first, as for every input
+            request.Years = 0;
+            var invalid = await ErrorsAsync(await PostAsync(app, "/api/optimal", request), HttpStatusCode.BadRequest);
+            Assert.True(invalid.TryGetProperty("years", out _));
+            Assert.False(invalid.TryGetProperty("optimizeMix", out _));
+            request.Years = FreeOptimalRequest().Years;
+
+            // Unticked (the page's locked box): the teaser, exactly as before
+            var unticked = FreeOptimalRequest();
+            unticked.Paths = 167;
+            var teaser = await EventsAsync(await PostAsync(app, "/api/optimal", unticked));
+            Assert.Equal("teaser", teaser[^2].GetProperty("type").GetString());
+            Assert.False(teaser[^2].TryGetProperty("mix", out _));
+
+            // Plus may tick it
+            string plus = await UnlockAsync(Client(app), "plus", PlusCode);
+            var events = await EventsAsync(await PostAsync(app, "/api/optimal", request, plus));
+            Assert.Equal("result", events[^2].GetProperty("type").GetString());
+            Assert.True(events[^2].TryGetProperty("mix", out _));
+        }
+
         [Fact]
         public async Task AnUnknownAnnuitantGender_IsA400()
         {
