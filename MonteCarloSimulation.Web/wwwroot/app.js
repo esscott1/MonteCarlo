@@ -860,13 +860,15 @@ function renderRunDetailTable(yearDetails, conversionsEnabled, taxDetail, failed
 }
 
 // One line per run. A run's year table is built the first time it's expanded (initRunToggles): building all of them
-// up front took seconds for 99 runs, and most are never opened.
-function renderPerRunTable(result) {
-    const rows = result.runs.map((run, i) => {
+// up front took seconds for 99 runs, and most are never opened. Each heading is a button that sorts the runs by its
+// column (initRunSort, RunSort in run-sort.js); each run's line and year-table row share a tbody, so a re-sort moves them
+// together and an open run stays open. `sort` is view.sort: drawn in that order, the sorted heading marked.
+function renderPerRunTable(result, sort) {
+    const lines = result.runs.map((run, i) => {
         const failureNote = run.failed
             ? `<span class="failure">${t('runner.run.failed', { year: run.failureYear })}</span>`
             : '<span class="success">&mdash;</span>';
-        return `
+        return `<tbody class="run-group" data-run="${i}">
             <tr>
                 <td><button type="button" class="run-toggle" data-run="${i}" aria-expanded="false">${i + 1} <span class="run-toggle-icon">&#9656;</span></button></td>
                 <td>${formatCurrency(run.endingBalance)}</td>
@@ -880,18 +882,27 @@ function renderPerRunTable(result) {
             <tr class="run-detail-row" hidden>
                 <td colspan="8"></td>
             </tr>
-        `;
-    }).join('');
+        </tbody>`;
+    });
 
     return `
-        <table class="run-table">
+        <table class="run-table run-results">
             <thead>
-                <tr>${['run', 'endingBalance', 'lowestBalance', 'avgReturn', 'avgTaxRate', 'highestReturn', 'lowestReturn', 'failureYear']
-                    .map((key) => `<th>${t(`runner.table.${key}`)}</th>`).join('')}</tr>
+                <tr>${RunSort.COLUMNS.map((key) => {
+                    const sorted = sort?.column === key;
+                    return `<th scope="col" data-column="${key}"${sorted ? ` aria-sort="${sort.direction}"` : ''}>`
+                        + `<button type="button" class="sort-button" data-column="${key}">${t(`runner.table.${key}`)}</button>`
+                        + (sorted ? sortArrow(sort.direction) : '') + '</th>';
+                }).join('')}</tr>
             </thead>
-            <tbody>${rows}</tbody>
+            ${RunSort.order(result.runs, sort).map((i) => lines[i]).join('')}
         </table>
     `;
+}
+
+// The sorted heading's arrow: a symbol for sighted visitors, hidden from screen readers, which read the th's aria-sort
+function sortArrow(direction) {
+    return `<span class="sort-arrow" aria-hidden="true">${direction === 'descending' ? '&#9660;' : '&#9650;'}</span>`;
 }
 
 // Which accounts the engine drew from: the order it ran (with Automatic, the one it picked for these inputs) and
@@ -1131,7 +1142,7 @@ function renderView() {
         const { parameters, output, taxDetail } = view;
         results.innerHTML =
             renderSummary(view) +
-            renderPerRunTable(output.result) +
+            renderPerRunTable(output.result, view.sort) +
             renderDetail(output, parameters.enableRothConversions, taxDetail);
         Paywall.decorate(results);
     }
@@ -1224,6 +1235,38 @@ function initRunToggles() {
         button.setAttribute('aria-expanded', String(!expanded));
         button.querySelector('.run-toggle-icon').innerHTML = expanded ? '&#9656;' : '&#9662;';
     });
+}
+
+// A results-table heading click (or Enter/Space on its button): the next sort goes on view, so a language or tier redraw
+// keeps it and new results start without one. The run groups move in place and only the headings' aria-sort and arrow
+// change: open runs, built year tables and the focused button are left as they are. Only the groups out of place move
+// (RunSort.moves), open ones last of all: a moved open run's year table is laid out again, most of a re-sort's time.
+function initRunSort() {
+    results.addEventListener('click', (e) => {
+        const button = e.target.closest('.sort-button');
+        if (!button || view?.kind !== 'results') return;
+        view.sort = RunSort.next(view.sort, button.dataset.column);
+        applyRunSort(button.closest('table'));
+    });
+}
+
+function applyRunSort(table) {
+    const groups = [...table.querySelectorAll(':scope > tbody.run-group')];
+    const byRun = new Map(groups.map((group) => [Number(group.dataset.run), group]));
+    const current = groups.map((group) => Number(group.dataset.run));
+    const open = (run) => !byRun.get(run).querySelector(':scope > .run-detail-row').hidden;
+    for (const [run, before] of RunSort.moves(current, RunSort.order(view.output.result.runs, view.sort), open)) {
+        table.insertBefore(byRun.get(run), before === null ? null : byRun.get(before));
+    }
+    for (const th of table.querySelectorAll(':scope > thead th[data-column]')) {
+        th.querySelector('.sort-arrow')?.remove();
+        if (th.dataset.column === view.sort.column) {
+            th.setAttribute('aria-sort', view.sort.direction);
+            th.insertAdjacentHTML('beforeend', sortArrow(view.sort.direction));
+        } else {
+            th.removeAttribute('aria-sort');
+        }
+    }
 }
 
 function initEditFlyout() {
@@ -2082,6 +2125,7 @@ initAnnuity();
 initAnnuityRate();
 Inputs.initCollapsibleInputs(form);
 initRunToggles();
+initRunSort();
 initFootnotes();
 Inputs.initFormFootnotes(form);
 initSummaryToggle();
