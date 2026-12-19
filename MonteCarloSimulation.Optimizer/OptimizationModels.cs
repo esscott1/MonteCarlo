@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using MonteCarloSimulation.Core;
 
 namespace MonteCarloSimulation.Optimizer
@@ -17,7 +18,36 @@ namespace MonteCarloSimulation.Optimizer
         // The survival range aimed for: the search maximizes the spend at its midpoint, and every claiming age's
         // SpendAt85/SpendAtMidpoint/SpendAt80 hold the spends at its maximum, midpoint and minimum. 80-85 by default.
         public SurvivalRange Survival { get; init; } = SurvivalRange.Default;
+        // Let the Optimizer choose the stocks/bonds/cash allocation too (the Optimal page's box, Plus): the template's own
+        // mix is searched exactly as without it, then the grid's mixes (MixSearch), and the result is the whole plan at the
+        // mix that allows the most spending at the range's midpoint - the template's own unless another is strictly better.
+        // Needs Template.AssetMix. False by default: the search is exactly the one without it.
+        public bool OptimizeMix { get; init; }
     }
+
+    // A stocks/bonds/cash split, as fractions (0.75 = 75%)
+    public sealed record MixWeights(double Stocks, double Bonds, double Cash)
+    {
+        public static MixWeights Of(AssetMix mix) => new(mix.StockWeight, mix.BondWeight, mix.CashWeight);
+    }
+
+    // What choosing the mix decided. Chosen is the mix the result was found at (a 5%-grid mix, or UserMix when Kept: no
+    // searched mix's whole plan, annuity purchases included, allowed strictly more at the range's midpoint), and
+    // ExpectedReturn/StdDev what it blends to with the user's returns. SpendAtUserMix is the recommendation at the user's
+    // own mix (exactly the search without OptimizeMix) and SpendAtChosenMix the result's, both annual midpoint spends.
+    // MixesScreened counts the grid mixes screened. FreshSurvivalRate is the share of FreshPaths markets the search never
+    // saw (paths N to 2N-1, N its own count) that survive the whole recommended plan at its recommended spend.
+    public sealed record MixDecision(
+        MixWeights Chosen,
+        double ExpectedReturn,
+        double StdDev,
+        MixWeights UserMix,
+        bool Kept,
+        double SpendAtUserMix,
+        double SpendAtChosenMix,
+        int MixesScreened,
+        int FreshPaths,
+        double FreshSurvivalRate);
 
     // A SPIA bought on the Retire On date with Tax Deferred money (a qualified annuity: no tax at purchase, every payment
     // ordinary income), in multiples of Step up to the whole Tax Deferred balance. MonthlyPer100k is the current best
@@ -142,8 +172,14 @@ namespace MonteCarloSimulation.Optimizer
         public Action<int, int>? StepDone { get; init; }
     }
 
+    // Mix: what choosing the mix decided (OptimizationInputs.OptimizeMix), null without it and then not written, so a
+    // result without it serializes exactly as before
     public sealed record OptimizationResult(
         SpendOptimum Optimum,
         IReadOnlyList<BenefitAtAge> BenefitByAge,
-        int Paths);
+        int Paths)
+    {
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public MixDecision? Mix { get; init; }
+    }
 }

@@ -65,7 +65,18 @@ namespace MonteCarloSimulation.Optimizer
         // the best COLA one). The finalists are one per kind of candidate present, so a Tax Deferred COLA left out before
         // 59½ (Annuity.ColaAllowedFromTaxDeferred) is a kind fewer. Known before the run: a stage the plan's annuity limit
         // cuts reports its steps at once.
+        //
+        // Choosing the mix too (OptimizeMix) takes 2T + A + 2 steps, T being the count without it and A the claiming ages
+        // weighed: today's whole search at the user's mix (T), the coarse and fine screens of the grid (1 each), the two
+        // finalist mixes searched before purchases (A each), and the purchase stages at the better one (T - A, reported at
+        // once when it doesn't beat the user's mix before purchases). The purchase stages' steps don't depend on the mix.
         public static int TotalSteps(OptimizationInputs inputs)
+        {
+            int steps = PlanSteps(inputs);
+            return inputs.OptimizeMix ? 2 * steps + AgesWeighed(inputs.Template).Count + 2 : steps;
+        }
+
+        private static int PlanSteps(OptimizationInputs inputs)
         {
             int ages = AgesWeighed(inputs.Template).Count;
             if (inputs.Purchase is not { } options) return ages;
@@ -98,39 +109,25 @@ namespace MonteCarloSimulation.Optimizer
         // spend, the best level one and the best COLA one are searched in full,
         // and the better is kept only if it raises the midpoint spend. Stages stop once the plan holds
         // AnnuityPurchase.MaxAnnuities annuities.
+        //
+        // With OptimizeMix, that whole search runs first at the user's mix, exactly as without it, and then ChooseMix
+        // weighs the grid's mixes (MixSearch) against it.
         public static OptimizationResult Optimize(OptimizationInputs inputs, OptimizationListener? listener, CancellationToken cancellationToken)
         {
             var template = inputs.Template;
+            if (inputs.OptimizeMix && template.AssetMix is null)
+                throw new ArgumentException("Choosing the mix needs the template's asset mix.", nameof(inputs));
             // The market's paths, drawn once for every spend, claiming age, candidate and purchase
             var paths = PathSimulator.SeededPaths(template, inputs.Paths);
-            var options = inputs.Purchase;
-            var candidates = options is null ? [] : AnnuityPurchase.Candidates(template, options);
             var progress = new Progress(listener, TotalSteps(inputs));
 
             try
             {
                 var without = Plan(inputs, template, paths, progress, cancellationToken);
-                if (options is null)
-                    return new OptimizationResult(without.Optimum, BenefitByAge(inputs.SocialSecurity), inputs.Paths);
-
-                var (best, current, decision) = candidates.Count == 0
-                    ? (without, template, null)
-                    : BuyOnRetireOn(inputs, options, candidates, without, paths, progress, cancellationToken);
-                var bought = new List<AnnuityPurchaseDecision>();
-                foreach (var opportunity in AnnuityPurchase.ArrivalOpportunities(template, options))
-                {
-                    var stage = AnnuityPurchase.ArrivalCandidates(opportunity, options);
-                    if (current.Annuities.Count >= AnnuityPurchase.MaxAnnuities)
-                    {
-                        progress.Done(ArrivalSteps(stage, AgesWeighed(template).Count));
-                        continue;
-                    }
-                    if (BuyWithArrival(inputs, options, opportunity, stage, current, best, paths, progress, cancellationToken) is not { } kept) continue;
-                    (best, current) = (kept.Plan, kept.Template);
-                    bought.Add(kept.Decision);
-                }
-                return new OptimizationResult(best.Optimum with { Purchase = decision, ArrivalPurchases = bought.Count == 0 ? [] : bought.ToArray() },
-                    BenefitByAge(inputs.SocialSecurity), inputs.Paths);
+                var whole = Purchases(inputs, template, without, paths, progress, cancellationToken);
+                if (!inputs.OptimizeMix)
+                    return new OptimizationResult(whole.Optimum, BenefitByAge(inputs.SocialSecurity), inputs.Paths);
+                return ChooseMix(inputs, without, whole, progress, cancellationToken);
             }
             catch (AggregateException e) when (cancellationToken.IsCancellationRequested
                 && e.Flatten().InnerExceptions.All(inner => inner is OperationCanceledException))
@@ -139,13 +136,167 @@ namespace MonteCarloSimulation.Optimizer
             }
         }
 
+        // A whole plan: the search of the plan with every purchase kept (Best), its template with those annuities, and its
+        // recommendation with the purchase decisions
+        private sealed record WholePlan(PlanResult Best, SimulationParameters Template, SpendOptimum Optimum);
+
+        // The purchase stages on top of `without` (the plan without a purchase, searched on `template` and `paths`): the
+        // Retire On purchase, then one after each money arrival. Without purchase options, the plan as it is.
+        private static WholePlan Purchases(
+            OptimizationInputs inputs, SimulationParameters template, PlanResult without, double[][] paths, Progress progress,
+            CancellationToken cancellationToken)
+        {
+            var options = inputs.Purchase;
+            if (options is null) return new WholePlan(without, template, without.Optimum);
+
+            var candidates = AnnuityPurchase.Candidates(template, options);
+            var (best, current, decision) = candidates.Count == 0
+                ? (without, template, null)
+                : BuyOnRetireOn(inputs, template, options, candidates, without, paths, progress, cancellationToken);
+            var bought = new List<AnnuityPurchaseDecision>();
+            foreach (var opportunity in AnnuityPurchase.ArrivalOpportunities(template, options))
+            {
+                var stage = AnnuityPurchase.ArrivalCandidates(opportunity, options);
+                if (current.Annuities.Count >= AnnuityPurchase.MaxAnnuities)
+                {
+                    progress.Done(ArrivalSteps(stage, AgesWeighed(template).Count));
+                    continue;
+                }
+                if (BuyWithArrival(inputs, options, opportunity, stage, current, best, paths, progress, cancellationToken) is not { } kept) continue;
+                (best, current) = (kept.Plan, kept.Template);
+                bought.Add(kept.Decision);
+            }
+            return new WholePlan(best, current,
+                best.Optimum with { Purchase = decision, ArrivalPurchases = bought.Count == 0 ? [] : bought.ToArray() });
+        }
+
+        // Choosing the mix, after the user's mix's whole search (`userWithout` before purchases, `user` with them): screen
+        // the 10% grid's mixes, then the 5% neighbours of the best few, at the user's plan's recommended claiming age, order,
+        // conversion line and spend (one run per path, each mix on its own paths: path i draws the same random numbers at
+        // every mix, only the blend differs); search the best two other than the user's in full before purchases; when the
+        // better beats the user's mix before purchases, run the purchase stages at it; and keep its whole plan only when its
+        // midpoint spend is strictly higher than the user's. Then the kept plan's survival on fresh markets.
+        private static OptimizationResult ChooseMix(
+            OptimizationInputs inputs, PlanResult userWithout, WholePlan user, Progress progress, CancellationToken cancellationToken)
+        {
+            var template = inputs.Template;
+            var userMix = MixWeights.Of(template.AssetMix!);
+            var probe = userWithout.Optimum.Recommended;
+
+            var coarse = ScreenMixes(inputs, MixSearch.Grid(MixSearch.CoarseStep), probe, cancellationToken);
+            progress.Done();
+            var near = MixSearch.Rank(coarse).Take(MixSearch.CoarseFinalists)
+                .SelectMany(score => MixSearch.Neighbours(score.Mix))
+                .Distinct()
+                .OrderBy(mix => mix.Stocks).ThenBy(mix => mix.Bonds)
+                .ToList();
+            var fine = ScreenMixes(inputs, near, probe, cancellationToken);
+            progress.Done();
+
+            var finalists = MixSearch.Rank([.. coarse, .. fine]).Where(score => score.Mix != userMix).Take(MixSearch.Finalists).ToList();
+            var at = finalists.Select(score => MixSearch.At(template, score.Mix)).ToList();
+            var atPaths = at.Select(t => PathSimulator.SeededPaths(t, inputs.Paths)).ToList();
+            var searched = Plans(inputs, at, atPaths, progress, cancellationToken);
+
+            // The better finalist before purchases: the higher midpoint spend, then the steadier mix, then the grid order
+            int best = 0;
+            for (int i = 1; i < searched.Length; i++)
+            {
+                double spend = searched[i].Optimum.Recommended.SpendAtMidpoint, bestSpend = searched[best].Optimum.Recommended.SpendAtMidpoint;
+                if (spend > bestSpend || (spend == bestSpend && Steadier(finalists[i], finalists[best]))) best = i;
+            }
+
+            var winner = user;
+            var chosenMix = userMix;
+            if (searched[best].Optimum.Recommended.SpendAtMidpoint > userWithout.Optimum.Recommended.SpendAtMidpoint)
+            {
+                var chosen = Purchases(inputs, at[best], searched[best], atPaths[best], progress, cancellationToken);
+                if (ChosenWins(user.Optimum, chosen.Optimum)) (winner, chosenMix) = (chosen, finalists[best].Mix);
+            }
+            else
+            {
+                progress.Done(PlanSteps(inputs) - AgesWeighed(template).Count);
+            }
+
+            var chosenAssetMix = winner.Template.AssetMix!;
+            return new OptimizationResult(winner.Optimum, BenefitByAge(inputs.SocialSecurity), inputs.Paths)
+            {
+                Mix = new MixDecision(
+                    chosenMix,
+                    chosenAssetMix.ExpectedReturn,
+                    chosenAssetMix.StdDev,
+                    userMix,
+                    Kept: ReferenceEquals(winner, user),
+                    user.Optimum.Recommended.SpendAtMidpoint,
+                    winner.Optimum.Recommended.SpendAtMidpoint,
+                    coarse.Count + fine.Count,
+                    inputs.Paths,
+                    FreshSurvival(inputs, winner, cancellationToken))
+            };
+        }
+
+        // A finalist tie: the lower blended standard deviation, then the lower stock and bond shares
+        private static bool Steadier(MixSearch.Score a, MixSearch.Score b) =>
+            a.StdDev != b.StdDev ? a.StdDev < b.StdDev
+                : a.Mix.Stocks != b.Mix.Stocks ? a.Mix.Stocks < b.Mix.Stocks
+                : a.Mix.Bonds < b.Mix.Bonds;
+
+        // Whether the chosen mix's whole plan replaces the user's: only a strictly higher midpoint spend (a tie keeps the
+        // user's mix), so choosing the mix never recommends less than the search without it
+        internal static bool ChosenWins(SpendOptimum user, SpendOptimum chosen) =>
+            chosen.Recommended.SpendAtMidpoint > user.Recommended.SpendAtMidpoint;
+
+        // Each mix, every path run once at the probe's claiming age, order, conversion line and midpoint spend, on that mix's
+        // own paths: the paths surviving and the after-tax money they left
+        private static List<MixSearch.Score> ScreenMixes(
+            OptimizationInputs inputs, IReadOnlyList<MixWeights> mixes, ClaimingAgeResult probe, CancellationToken cancellationToken)
+        {
+            var scores = new MixSearch.Score[mixes.Count];
+            Parallel.For(0, mixes.Count,
+                new ParallelOptions { CancellationToken = cancellationToken, MaxDegreeOfParallelism = Environment.ProcessorCount },
+                m =>
+                {
+                    var at = MixSearch.At(inputs.Template, mixes[m]);
+                    var simulator = new PathSimulator(at, probe.StartDate, probe.MonthlyBenefit, probe.WithdrawalStrategy, probe.RothConversionTarget,
+                        PathSimulator.SeededPaths(at, inputs.Paths));
+                    int survivors = 0;
+                    double left = 0;
+                    for (int path = 0; path < inputs.Paths; path++)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        var (survived, afterTax) = simulator.Probe(probe.SpendAtMidpoint, path);
+                        if (!survived) continue;
+                        survivors++;
+                        left += afterTax;
+                    }
+                    scores[m] = new MixSearch.Score(mixes[m], survivors, left, at.AssetMix!.StdDev);
+                });
+            return [.. scores];
+        }
+
+        // The whole recommended plan (its annuities, claiming age, order and conversion line) at its recommended spend, on
+        // markets the search never saw: paths N to 2N-1, drawn at its mix. The share that survives.
+        private static double FreshSurvival(OptimizationInputs inputs, WholePlan plan, CancellationToken cancellationToken)
+        {
+            var r = plan.Optimum.Recommended;
+            int n = inputs.Paths;
+            var fresh = RunSimulator.SeededReturns(plan.Template, RetirementTimeline.Build(plan.Template).Count, n, n);
+            var check = new PathSimulator(plan.Template, r.StartDate, r.MonthlyBenefit, r.WithdrawalStrategy, r.RothConversionTarget, fresh);
+            int survivors = 0;
+            for (int path = 0; path < n; path++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (check.Survives(r.SpendAtMidpoint, path)) survivors++;
+            }
+            return (double)survivors / n;
+        }
+
         // The Retire On stage: the best plan with or without a purchase from today's balances, its template, and the
         // decision
         private static (PlanResult Best, SimulationParameters Template, AnnuityPurchaseDecision Decision) BuyOnRetireOn(
-            OptimizationInputs inputs, AnnuityPurchaseOptions options, IReadOnlyList<AnnuityCandidate> candidates, PlanResult without,
-            double[][] paths, Progress progress, CancellationToken cancellationToken)
+            OptimizationInputs inputs, SimulationParameters template, AnnuityPurchaseOptions options, IReadOnlyList<AnnuityCandidate> candidates,
+            PlanResult without, double[][] paths, Progress progress, CancellationToken cancellationToken)
         {
-            var template = inputs.Template;
             var finalists = ScreenPurchases(inputs, candidates,
                 c => AnnuityPurchase.Apply(template, options, c.Amount, c.Cola, c.Funding), without,
                 ranked => ByKind(options)
@@ -242,30 +393,41 @@ namespace MonteCarloSimulation.Optimizer
 
         // Every claiming age's best spend for this template (one step each), then its recommendation
         private static PlanResult Plan(
-            OptimizationInputs inputs, SimulationParameters template, double[][] paths, Progress progress, CancellationToken cancellationToken)
+            OptimizationInputs inputs, SimulationParameters template, double[][] paths, Progress progress, CancellationToken cancellationToken) =>
+            Plans(inputs, [template], [paths], progress, cancellationToken)[0];
+
+        // The same for several templates (each with its own paths) at once: one loop over every (template, claiming age),
+        // so more claiming ages share the cores. Each age is searched exactly as for one template alone.
+        private static PlanResult[] Plans(
+            OptimizationInputs inputs, IReadOnlyList<SimulationParameters> templates, IReadOnlyList<double[][]> paths, Progress progress,
+            CancellationToken cancellationToken)
         {
             var curve = inputs.SocialSecurity;
-            var ages = AgesWeighed(template);
-            var byAge = new ClaimingAgeResult[ages.Count];
+            var ages = templates.Select(AgesWeighed).ToArray();
+            var byAge = ages.Select(a => new ClaimingAgeResult[a.Count]).ToArray();
             // The app's Automatic choices expand to every (order, conversion target) pair, up to 8.
-            var candidates = AutomaticStrategy.Candidates(template);
+            var candidates = templates.Select(AutomaticStrategy.Candidates).ToArray();
+            var work = new List<(int Plan, int Age)>();
+            for (int p = 0; p < templates.Count; p++)
+                for (int i = 0; i < ages[p].Count; i++) work.Add((p, i));
 
             // NoBuffering hands out the claiming ages one at a time, in order. Capped at one worker per core:
             // uncapped, the loop takes every thread-pool thread it can get, starving the web server's own work
             // (including streaming these results) until it finishes.
             Parallel.ForEach(
-                Partitioner.Create(Enumerable.Range(0, ages.Count), EnumerablePartitionerOptions.NoBuffering),
+                Partitioner.Create(work, EnumerablePartitionerOptions.NoBuffering),
                 new ParallelOptions { CancellationToken = cancellationToken, MaxDegreeOfParallelism = Environment.ProcessorCount },
-                i =>
+                item =>
                 {
-                    int age = ages[i];
-                    var start = template.Birthdate.AddYears(age);
+                    var (p, i) = item;
+                    int age = ages[p][i];
+                    var start = templates[p].Birthdate.AddYears(age);
                     double monthly = curve.MonthlyBenefitAtAge(age);
-                    byAge[i] = BestCandidate(inputs, template, age, start, monthly, candidates, paths, cancellationToken);
+                    byAge[p][i] = BestCandidate(inputs, templates[p], age, start, monthly, candidates[p], paths[p], cancellationToken);
                     progress.Done();
                 });
 
-            return OptimumFor(inputs, template, byAge, paths);
+            return templates.Select((template, p) => OptimumFor(inputs, template, byAge[p], paths[p])).ToArray();
         }
 
         // The purchases worth a full search: each one (`apply` gives the plan with it) at each claiming age (that age's

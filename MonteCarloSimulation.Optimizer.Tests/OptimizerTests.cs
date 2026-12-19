@@ -1260,6 +1260,247 @@ namespace MonteCarloSimulation.Optimizer.Tests
             Assert.Equal(3, AnnuityPurchase.ArrivalCandidates(opportunities[2], options).Count(c => c.Cola));
         }
 
+        // --- Choosing the mix (OptimizeMix) ---
+
+        // The default mix with other weights, typed in by hand: the template the Optimal page's request would build
+        private static SimulationParameters MixedAt(double stocks, double bonds, double cash)
+        {
+            var mix = DefaultMix with { StockWeight = stocks, BondWeight = bonds, CashWeight = cash };
+            return Template(mix.ExpectedReturn, mix.StdDev, mix);
+        }
+
+        private static OptimizationInputs Ticked(OptimizationInputs inputs, bool optimizeMix = true) => new()
+        {
+            Template = inputs.Template, SocialSecurity = inputs.SocialSecurity, Paths = inputs.Paths, Purchase = inputs.Purchase,
+            Survival = inputs.Survival, OptimizeMix = optimizeMix
+        };
+
+        [Fact]
+        public void TheGrid_IsEveryWholePercentMixSummingTo100_InStockThenBondOrder()
+        {
+            var fine = MixSearch.Grid(5);
+            var coarse = MixSearch.Grid(10);
+
+            Assert.Equal(231, fine.Count);
+            Assert.Equal(66, coarse.Count);
+            Assert.Equal(fine.Count, fine.Distinct().Count());
+            foreach (var mix in fine)
+            {
+                // Each weight is the double the page sends for that whole percent typed in (percent / 100)
+                foreach (var weight in new[] { mix.Stocks, mix.Bonds, mix.Cash })
+                {
+                    int percent = (int)Math.Round(weight * 100);
+                    Assert.Equal(0, percent % 5);
+                    Assert.Equal(percent / 100.0, weight);
+                }
+                Assert.InRange(mix.Stocks + mix.Bonds + mix.Cash, 1 - 1e-12, 1 + 1e-12);
+            }
+            Assert.Equal(fine.OrderBy(m => m.Stocks).ThenBy(m => m.Bonds), fine);
+            Assert.All(coarse, mix => Assert.Contains(mix, fine));
+        }
+
+        [Fact]
+        public void Neighbours_AreTheFivePointStepsAroundAMix_ThatTheCoarseGridLacks()
+        {
+            var around = MixSearch.Neighbours(MixSearch.Percents(60, 30, 10));
+            Assert.Equal(
+                new[] { (55, 30, 15), (55, 35, 10), (60, 25, 15), (60, 35, 5), (65, 25, 10), (65, 30, 5) }
+                    .Select(p => MixSearch.Percents(p.Item1, p.Item2, p.Item3)),
+                around);
+
+            // At a corner, only the mixes inside the grid
+            Assert.Equal(new[] { MixSearch.Percents(95, 0, 5), MixSearch.Percents(95, 5, 0) }, MixSearch.Neighbours(MixSearch.Percents(100, 0, 0)));
+        }
+
+        [Fact]
+        public void AMixsTemplate_ChangesOnlyTheWeights_AndItsPathsAreTheMixTypedInByHand()
+        {
+            var template = Mixed();
+            var at = MixSearch.At(template, MixSearch.Percents(75, 20, 5));
+            var byHand = MixedAt(0.75, 0.20, 0.05);
+
+            Assert.Equal(byHand.AssetMix, at.AssetMix);
+            Assert.Equal(byHand.Mean, at.Mean);
+            Assert.Equal(byHand.StdDev, at.StdDev);
+            Assert.Equal(template.InitialTaxableBalance, at.InitialTaxableBalance);
+            Assert.Equal(DefaultMix, template.AssetMix);
+            Assert.Equal(PathSimulator.SeededPaths(byHand, 20), PathSimulator.SeededPaths(at, 20));
+            // Every mix draws the same random numbers: only the blend differs
+            Assert.NotEqual(PathSimulator.SeededPaths(template, 20)[3], PathSimulator.SeededPaths(at, 20)[3]);
+        }
+
+        [Fact]
+        public void ChoosingTheMix_Takes2TPlusAPlus2Steps()
+        {
+            var plain = new OptimizationInputs { Template = Mixed(), SocialSecurity = Defaults, Paths = 40 };
+            Assert.Equal(9, SpendingOptimizer.TotalSteps(plain));
+            Assert.Equal(2 * 9 + 9 + 2, SpendingOptimizer.TotalSteps(Ticked(plain)));
+
+            var buying = WithPurchase(700, paths: 40);
+            int t = SpendingOptimizer.TotalSteps(buying);
+            Assert.True(t > 9);
+            Assert.Equal(2 * t + 9 + 2, SpendingOptimizer.TotalSteps(Ticked(buying)));
+
+            // While working, A is the ages weighed
+            var working = new OptimizationInputs { Template = Working(new DateOnly(2030, 6, 30)), SocialSecurity = Defaults, Paths = 40 };
+            int ages = SpendingOptimizer.AgesWeighed(working.Template).Count;
+            Assert.Equal(3 * ages + 2, SpendingOptimizer.TotalSteps(Ticked(working)));
+        }
+
+        // Unticked is the search exactly as before: no decision, nothing new in the JSON
+        [Fact]
+        public void Unticked_IsExactlyTheSearchWithoutTheBox()
+        {
+            var inputs = WithPurchase(700, paths: 40);
+            var result = SpendingOptimizer.Optimize(Ticked(inputs, optimizeMix: false));
+
+            Assert.Null(result.Mix);
+            Assert.Equal(Json(SpendingOptimizer.Optimize(inputs)), Json(result));
+            Assert.DoesNotContain("Mix\"", Json(result));
+        }
+
+        [Fact]
+        public void ChoosingTheMix_WithoutAnAssetMix_Throws()
+        {
+            var inputs = new OptimizationInputs { Template = Volatile(), SocialSecurity = Defaults, Paths = 20, OptimizeMix = true };
+            Assert.Throws<ArgumentException>(() => SpendingOptimizer.Optimize(inputs));
+        }
+
+        // Ticked, with purchases: every step heard once against the total; never less than unticked; the result is exactly the
+        // Optimizer's with the chosen mix typed in by hand (FR-008); and the same twice (SC-005)
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ChoosingTheMix_NeverRecommendsLess_AndIsTheChosenMixTypedInByHand(bool purchases)
+        {
+            var plain = purchases
+                ? WithArrival(500_000, 8, MoneyKind.AfterTax, rate: 800, cola: true, retireRate: 700, paths: 40)
+                : new OptimizationInputs { Template = Mixed(), SocialSecurity = Defaults, Paths = 40 };
+            var ticked = Ticked(plain);
+            var progress = new List<(int Completed, int Total)>();
+            var listener = new OptimizationListener { StepDone = (completed, total) => { lock (progress) progress.Add((completed, total)); } };
+
+            var result = SpendingOptimizer.Optimize(ticked, listener, CancellationToken.None);
+            var unticked = SpendingOptimizer.Optimize(plain);
+
+            int steps = SpendingOptimizer.TotalSteps(ticked);
+            Assert.Equal(Enumerable.Range(1, steps), progress.Select(p => p.Completed).Order());
+            Assert.All(progress, p => Assert.Equal(steps, p.Total));
+
+            var mix = result.Mix!;
+            Assert.False(mix.Kept);
+            Assert.Equal(new MixWeights(0.6, 0.3, 0.1), mix.UserMix);
+            Assert.Contains(mix.Chosen, MixSearch.Grid(5));
+            Assert.NotEqual(mix.UserMix, mix.Chosen);
+            Assert.Equal(unticked.Optimum.Recommended.SpendAtMidpoint, mix.SpendAtUserMix);
+            Assert.Equal(result.Optimum.Recommended.SpendAtMidpoint, mix.SpendAtChosenMix);
+            Assert.True(mix.SpendAtChosenMix > mix.SpendAtUserMix);
+            Assert.InRange(mix.MixesScreened, 66 + 1, 66 + 18);
+
+            var byHand = MixedAt(mix.Chosen.Stocks, mix.Chosen.Bonds, mix.Chosen.Cash);
+            byHand.MoneyArrivals = plain.Template.MoneyArrivals;
+            Assert.Equal(byHand.AssetMix!.ExpectedReturn, mix.ExpectedReturn);
+            Assert.Equal(byHand.AssetMix.StdDev, mix.StdDev);
+            var typed = SpendingOptimizer.Optimize(new OptimizationInputs
+            {
+                Template = byHand, SocialSecurity = plain.SocialSecurity, Paths = plain.Paths, Purchase = plain.Purchase
+            });
+            Assert.Equal(Json(typed with { Mix = null }), Json(result with { Mix = null }));
+
+            Assert.Equal(Json(result), Json(SpendingOptimizer.Optimize(ticked)));
+        }
+
+        // A market where the user's own mix is best (all cash, the highest return and no volatility): no other mix beats it,
+        // so it's kept and the result is exactly the unticked one
+        [Fact]
+        public void WhenNoMixBeatsTheUsers_ItsKept_AndTheResultIsTheUntickedOne()
+        {
+            var mix = new AssetMix
+            {
+                StockWeight = 0, BondWeight = 0, CashWeight = 1,
+                StockMean = 0.02, StockStdDev = 0.2, BondMean = 0.01, BondStdDev = 0.1, CashMean = 0.06, CashStdDev = 0,
+                StockBondCorrelation = 0.1
+            };
+            var plain = new OptimizationInputs { Template = Template(mix.ExpectedReturn, mix.StdDev, mix), SocialSecurity = Defaults, Paths = 40 };
+
+            var result = SpendingOptimizer.Optimize(Ticked(plain));
+
+            Assert.True(result.Mix!.Kept);
+            Assert.Equal(result.Mix.UserMix, result.Mix.Chosen);
+            Assert.Equal(result.Mix.SpendAtUserMix, result.Mix.SpendAtChosenMix);
+            Assert.Equal(mix.ExpectedReturn, result.Mix.ExpectedReturn);
+            Assert.Equal(Json(SpendingOptimizer.Optimize(plain)), Json(result with { Mix = null }));
+        }
+
+        // A 90-95 range chooses by the 92.5% spend: the result is the hand-typed run at its mix for that range
+        [Fact]
+        public void ChoosingTheMix_ForA90To95Range_IsThatRangesSearchAtTheChosenMix()
+        {
+            var plain = new OptimizationInputs { Template = Mixed(), SocialSecurity = Defaults, Paths = 40, Survival = new SurvivalRange(90, 95) };
+
+            var result = SpendingOptimizer.Optimize(Ticked(plain));
+
+            var chosen = result.Mix!.Chosen;
+            var typed = SpendingOptimizer.Optimize(new OptimizationInputs
+            {
+                Template = MixedAt(chosen.Stocks, chosen.Bonds, chosen.Cash), SocialSecurity = Defaults, Paths = 40, Survival = new SurvivalRange(90, 95)
+            });
+            Assert.Equal(Json(typed), Json(result with { Mix = null }));
+            Assert.True(result.Mix.SpendAtChosenMix >= SpendingOptimizer.Optimize(plain).Optimum.Recommended.SpendAtMidpoint);
+        }
+
+        [Fact]
+        public void ATie_KeepsTheUsersMix()
+        {
+            var age = new ClaimingAgeResult(67, new DateOnly(2033, 1, 1), 3_900, 1e6, 70_000, 72_000, 74_000, WithdrawalStrategy.TaxOptimized, RothConversionTarget.Bracket12);
+            var user = new SpendOptimum(age, 0.825, [age]);
+
+            Assert.False(SpendingOptimizer.ChosenWins(user, user with { Recommended = age with { SpendAtMidpoint = 72_000 } }));
+            Assert.False(SpendingOptimizer.ChosenWins(user, user with { Recommended = age with { SpendAtMidpoint = 71_900 } }));
+            Assert.True(SpendingOptimizer.ChosenWins(user, user with { Recommended = age with { SpendAtMidpoint = 72_100 } }));
+        }
+
+        // The fresh-market figure: paths N to 2N-1 at the chosen mix, the whole recommended plan run once each at its spend
+        [Fact]
+        public void TheFreshMarketCheck_RunsTheRecommendedPlanOnTheNextNPaths()
+        {
+            const int n = 40;
+            var plain = new OptimizationInputs { Template = Mixed(), SocialSecurity = Defaults, Paths = n };
+
+            var result = SpendingOptimizer.Optimize(Ticked(plain));
+
+            var chosen = result.Mix!.Chosen;
+            var template = MixedAt(chosen.Stocks, chosen.Bonds, chosen.Cash);
+            var r = result.Optimum.Recommended;
+            // Paths N to 2N-1: the 2N paths drawn from the start, less the first N
+            var fresh = PathSimulator.SeededPaths(template, 2 * n)[n..];
+            var simulator = new PathSimulator(template, r.StartDate, r.MonthlyBenefit, r.WithdrawalStrategy, r.RothConversionTarget, fresh);
+            int survivors = Enumerable.Range(0, n).Count(path => simulator.Survives(r.SpendAtMidpoint, path));
+            Assert.Equal(n, result.Mix.FreshPaths);
+            Assert.Equal((double)survivors / n, result.Mix.FreshSurvivalRate);
+        }
+
+        // Cancelling once the mix search has started stops it: no step past the screen that was finishing
+        [Fact]
+        public void ChoosingTheMix_CancelledDuringTheMixSearch_Stops()
+        {
+            var plain = new OptimizationInputs { Template = Mixed(), SocialSecurity = Defaults, Paths = 200 };
+            int t = SpendingOptimizer.TotalSteps(plain);
+            using var cancel = new CancellationTokenSource();
+            int completed = 0;
+            var listener = new OptimizationListener
+            {
+                StepDone = (done, _) =>
+                {
+                    Interlocked.Increment(ref completed);
+                    if (done > t) cancel.Cancel();
+                }
+            };
+
+            Assert.ThrowsAny<OperationCanceledException>(() => SpendingOptimizer.Optimize(Ticked(plain), listener, cancel.Token));
+            Assert.InRange(completed, t + 1, t + 2);
+        }
+
         [Fact]
         public void BeforeFiftyNineAndAHalf_TheStepsCountTheKindsLeft_AndTheListenerHearsEveryStep_AndNoTaxDeferredColaIsBought()
         {
