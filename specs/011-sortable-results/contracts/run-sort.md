@@ -1,0 +1,40 @@
+# Contract: `window.RunSort` and the results table's markup
+
+## `run-sort.js` (no DOM, no text; loaded after `run-story.js`, before `app.js`)
+
+```text
+RunSort.COLUMNS                     -> ['run', 'endingBalance', 'lowestBalance', 'avgReturn',
+                                        'avgTaxRate', 'highestReturn', 'lowestReturn', 'failureYear']
+RunSort.key(run, index, column)     -> number   the cell's figure as shown (data-model.md); Infinity for a survivor's failure year
+RunSort.order(runs, sort)           -> number[] run indices in display order; sort null/undefined -> 0..n-1
+RunSort.next(sort, column)          -> { column, direction: 'ascending' | 'descending' }
+```
+
+`order` never changes `runs`. An unknown column throws.
+
+## The per-run table (`renderPerRunTable`, `#results`)
+
+```html
+<table class="run-table run-results">
+  <thead><tr>
+    <th scope="col" data-column="run" aria-sort="ascending">
+      <button type="button" class="sort-button" data-column="run">Run</button>
+      <span class="sort-arrow" aria-hidden="true">▲</span>
+    </th>
+    <th scope="col" data-column="endingBalance">
+      <button type="button" class="sort-button" data-column="endingBalance">Ending Balance</button>
+    </th>
+    …
+  </tr></thead>
+  <tbody class="run-group" data-run="0">
+    <tr>… the run's line (button.run-toggle data-run="0") …</tr>
+    <tr class="run-detail-row" hidden><td colspan="8"></td></tr>
+  </tbody>
+  …
+</table>
+```
+
+- Only the sorted heading carries `aria-sort` and the arrow (▲ ascending, ▼ descending).
+- The button's text is `t('runner.table.<column>')`, so its accessible name is the heading in the page's language.
+- A re-sort moves the table's own `tbody.run-group` elements and updates the headings; nothing is re-rendered.
+- The year tables inside `run-detail-row` and the last successful run's table keep plain headings with no buttons.
