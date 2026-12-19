@@ -49,6 +49,9 @@ function escapeHtml(value) {
 // landed in, which take nothing from the balances entered), or null before a result that weighed a purchase.
 let bought = null;
 
+// True once Remove took the last result's purchase out of the inputs, until the next result: the Annuity tab says so
+let removed = false;
+
 // What a decision's purchase took from one balance field (Inputs.purchaseTaken): by default the last result's
 const taken = (field, decision = bought?.decision) => Inputs.purchaseTaken(decision, field);
 
@@ -154,6 +157,7 @@ function initOptimizeMix() {
 function applyPurchase(decision, request, arrivals = []) {
     const el = optimalForm.elements;
     bought = decision || arrivals.length ? { decision, full: request, arrivals } : null;
+    removed = false;
     const amount = decision?.amount > 0 ? decision.amount : 0;
     Object.keys(Inputs.PURCHASE_FIELDS).forEach((field) => {
         el[field].value = formatWithCommas(String(cents(request[field] - taken(field))));
@@ -166,6 +170,16 @@ function applyPurchase(decision, request, arrivals = []) {
     el['boughtCola'].checked = amount > 0 && decision.annualIncrease > 0;
     // Ticked for a qualified annuity, bought with Tax Deferred money; unticked for one bought with after-tax money
     el['annuityTaxDeferred'].checked = !(amount > 0 && decision.source?.funding === 'AfterTax');
+    renderPurchaseNotes();
+}
+
+// Remove (Annuity tab): takes the last result's purchases out of the inputs - each balance field back to what was entered
+// before the run, the notes and the tab's purchase cleared - so Find optimal sends the balances as they stand and decides
+// afresh. The result card, table and curve stay as they were.
+function removePurchase() {
+    if (!bought) return;
+    applyPurchase(null, bought.full);
+    removed = true;
     renderPurchaseNotes();
 }
 
@@ -213,6 +227,12 @@ function renderPurchaseNotes() {
     const list = document.getElementById('bought-arrivals');
     list.hidden = arrivals.length === 0;
     list.querySelector('ul').innerHTML = arrivals.map((a) => `<li>${arrivalPurchaseText(a)}</li>`).join('');
+    // Remove shows while the inputs hold a purchase from the last result: at the plan start or after money arrives
+    document.getElementById('annuity-remove').hidden = !(decision?.amount > 0 || arrivals.length > 0);
+    if (removed && result) {
+        status.innerHTML = t('optimal.annuity.removed');
+        return;
+    }
     if (view?.teaser) {
         status.innerHTML = annuityTeaserLine(view.teaser);
         Paywall.decorate(status);
@@ -675,6 +695,7 @@ Inputs.sizeInputs(optimalForm);
 Inputs.initCollapsibleInputs(optimalForm);
 Inputs.initFormFootnotes(optimalForm);
 optimalForm.elements['considerAnnuities'].addEventListener('change', renderPurchaseNotes);
+document.getElementById('annuity-remove').addEventListener('click', removePurchase);
 initRunInSimulator();
 initSurvivalRange();
 initOptimizeMix();

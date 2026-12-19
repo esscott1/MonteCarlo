@@ -378,6 +378,11 @@ body.wide {
     grid-column: 1 / -1;
 }
 
+/* The Optimal page's Remove button, on its own line under the Annuity tab's status, as wide as its text */
+#annuity-remove {
+    justify-self: start;
+}
+
 /* Text and date inputs on the input tabs: the number inputs' border, and a little room inside it */
 .tabs-tile input:is([type="text"], [type="date"]) {
     padding: 0.2rem 0.35rem;

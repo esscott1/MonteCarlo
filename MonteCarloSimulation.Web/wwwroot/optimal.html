@@ -263,6 +263,8 @@
                     <p class="annuity-status span-all" id="annuity-not-yet" data-i18n="optimal.annuity.notYet">Nothing considered yet: select Find optimal.</p>
                     <p class="annuity-status span-all" id="annuity-off" data-i18n="optimal.annuity.off" hidden>Annuity purchases are off: the Optimizer won't consider buying one.</p>
                     <p class="annuity-status span-all" id="annuity-status" hidden></p>
+                    <!-- Takes away what the last result's purchase put into the inputs, so Find optimal decides afresh (optimal.js) -->
+                    <button type="button" id="annuity-remove" class="secondary-button span-all" data-i18n="optimal.annuity.remove" hidden>Remove this annuity</button>
                     <label><span data-i18n="optimal.annuity.bought">Annuity bought</span>
                         <input type="text" class="display-only" name="annuityInvestment" value="0" data-size-as="1,000,000" readonly>
                     </label>
