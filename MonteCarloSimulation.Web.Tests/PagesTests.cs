@@ -195,6 +195,9 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Contains(@"id=""roth-purchase-note"" hidden", Panel("panel-money"));
             // What it bought after money arrives: a list on the Annuity tab, hidden until a result buys one
             Assert.Matches(@"<div id=""bought-arrivals"" class=""span-all"" hidden>\s*<p class=""annuity-status"" data-i18n=""optimal.annuity.arrivalsHeading"">[^<]+</p>\s*<ul class=""bought-arrivals-list""></ul>", annuity);
+            // Remove (#134): a real button, right after the status line, hidden until a result buys an annuity; it takes the
+            // purchase out of the inputs so Find optimal decides afresh
+            Assert.Matches(@"id=""annuity-status"" hidden></p>\s*(<!--[^>]*-->\s*)?<button type=""button"" id=""annuity-remove""[^>]* data-i18n=""optimal.annuity.remove"" hidden>", annuity);
 
             // The Optimizer finds the spend, so there's no withdrawal to enter; and there are no preset scenarios to pick
             Assert.DoesNotContain(@"name=""withdrawal""", html);

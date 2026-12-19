@@ -34,3 +34,9 @@ A Remove button on the Optimal page's Annuity tab. All in `optimal.js` and `opti
 - `MonteCarloSimulation.Web.Tests/PagesTests.cs`: the button's markup.
 - `docs/i18n-review.csv`: regenerated.
 - `CLAUDE.md`: one sentence on Remove in the Optimal page's "Re-running starts over" passage.
+
+## Implementation notes
+
+- `optimal.annuity.remove` is in `es.json` only: it's static page text (the button's `data-i18n` in `optimal.html`, whose English is the source), and the i18n test refuses a static key in `en.json`. `optimal.annuity.removed` (from `t()`) is in both.
+- The handler reuses `applyPurchase(null, bought.full)`, which already writes the full balances (with no decision nothing is taken), clears the Annuity tab's fields and sets `bought = null`; it then sets `removed` and redraws.
+- One small rule in `styles.css` (`#annuity-remove { justify-self: start; }`): the button spans the tab's grid on its own line (`span-all`), and a grid item would otherwise stretch to the full width.

@@ -70,6 +70,7 @@
   "optimal.annuity.statusCola": "It has a COLA: the payment rises 2% each January, starting about 10% below a level annuity's.",
   "optimal.annuity.statusNone": "Buying an annuity wouldn&rsquo;t raise your spend, so none was bought ({count} options checked, rates as of {asOf}).",
   "optimal.annuity.statusNoneAtRetirement": "Buying an annuity at plan date wouldn&rsquo;t raise your spend, so none was bought then ({count} options checked, rates as of {asOf}).",
+  "optimal.annuity.removed": "Annuity removed: the balances are back to what you entered. Find optimal will decide again.",
   "optimal.tdPurchaseNote": "{amount} of {full} bought the annuity. Find optimal adds it back and decides again.",
   "optimal.brokeragePurchaseNote": "{amount} of {full} paid for the annuity, about {tax} of it estimated tax on the gains sold. Find optimal adds it back and decides again.",
   "optimal.rothPurchaseNote": "{amount} of {full} paid for the annuity. Find optimal adds it back and decides again.",
