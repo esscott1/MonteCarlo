@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading.Channels;
 using Microsoft.AspNetCore.Http.Features;
 using MonteCarloSimulation.Optimizer;
@@ -39,7 +40,7 @@ namespace MonteCarloSimulation.Web
                     var result = SpendingOptimizer.Optimize(inputs, listener, cancellationToken);
                     events.Writer.TryWrite(teaser
                         ? OptimalTeaserEvent.For(result.Optimum)
-                        : new OptimalResultEvent(result.Optimum));
+                        : new OptimalResultEvent(result.Optimum) { Mix = result.Mix });
                     events.Writer.TryWrite(new OptimalDoneEvent());
                     events.Writer.TryComplete();
                 }
@@ -89,7 +90,13 @@ namespace MonteCarloSimulation.Web
 
     public sealed record OptimalProgressEvent(int Completed, int Total) : OptimalStreamEvent("progress");
 
-    public sealed record OptimalResultEvent(SpendOptimum Optimum) : OptimalStreamEvent("result");
+    // Mix: what choosing the mix decided, only when the request asked for it (written only then, so a result without it is
+    // byte for byte what it was before the box existed)
+    public sealed record OptimalResultEvent(SpendOptimum Optimum) : OptimalStreamEvent("result")
+    {
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public MixDecision? Mix { get; init; }
+    }
 
     // The Free Optimizer's answer: the recommended (82.5%) spend per month, as the $500 range it falls in - the plan
     // without an annuity purchase, which a Free visitor can act on - and, when buying an annuity would add $100 a month or

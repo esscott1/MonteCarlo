@@ -137,6 +137,13 @@
                         </label>
                         <p class="total-line" id="blended-line">Blended: 6.50% expected return, 11.58% std. dev.</p>
                         <p class="subgroup-hint"><span data-free-only="custom-returns" data-i18n="paywall.returnsSet">Returns, std. devs and the correlation are set for you; the allocation is yours.</span><span data-requires="custom-returns" data-locked="hide" hidden data-i18n="paywall.returnsYours">Returns, std. devs and the correlation are yours to change.</span></p>
+                        <!-- Plus: the Optimizer chooses the three allocation percentages too (optimal.js); unticked by default, not remembered -->
+                        <label class="checkbox-label">
+                            <input type="checkbox" name="optimizeMix" data-requires="optimizer-full">
+                            <span data-i18n="optimal.optimizeMix">Let the Optimizer choose the mix</span> <span class="paid-badge" data-feature="optimizer-full" hidden></span>
+                        </label>
+                        <p class="subgroup-hint" data-i18n="optimal.optimizeMixHint">It finds the split of stocks, bonds and cash that allows the most spending at your survival target. The returns, std. devs and correlation stay as entered.</p>
+                        <p class="subgroup-hint mix-note" id="mix-note" hidden></p>
                     </fieldset>
                 </div>
 

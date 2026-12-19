@@ -115,6 +115,16 @@ namespace MonteCarloSimulation.Web
             return errors;
         }
 
+        // Letting the Optimizer choose the mix is the full Optimizer's (Plus): a Free visitor's page holds the box unticked.
+        // /api/optimal's own check, asked after validation.
+        public static Dictionary<string, string> LockedOptimizeMix(OptimalRequest request, Access access)
+        {
+            var errors = new Dictionary<string, string>();
+            if (request.OptimizeMix && !access.Can(Features.OptimizerFull))
+                errors["optimizeMix"] = "Letting the Optimizer choose the mix is a Plus feature.";
+            return errors;
+        }
+
         public const string CustomReturnsMessage = "Changing returns, std. devs and the correlation is a Plus feature.";
 
         // A Free visitor enters one total per account, so whatever split the request carries, the server splits each total

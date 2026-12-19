@@ -480,5 +480,67 @@ namespace MonteCarloSimulation.Web.Tests
             usual.Paths = 167;
             Assert.Equal(SpendingOptimizer.TotalSteps(usual.ToInputs(purchase)), events[0].GetProperty("totalSteps").GetInt32());
         }
+
+        // --- Letting the Optimizer choose the mix ---
+
+        [Fact]
+        public void TheOptimizerChoosesTheMix_OnlyWhenAsked()
+        {
+            var request = DefaultRequest();
+            Assert.False(request.ToInputs().OptimizeMix);
+            request.OptimizeMix = true;
+            Assert.True(request.ToInputs().OptimizeMix);
+        }
+
+        // Unticked, sent as false or left out, the stream is exactly what it was before the box: the same start and result
+        // lines, the same progress, and no mix in the result
+        [Fact]
+        public async Task Unticked_OrLeftOut_StreamsExactlyTheSameLines_WithNoMix()
+        {
+            var request = DefaultRequest();
+            request.Paths = 167;
+            var json = System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(request, AppJsonOptions))!.AsObject();
+            Assert.False(json["optimizeMix"]!.GetValue<bool>());
+            json.Remove("optimizeMix");
+            using var response = await factory.CreateClient().PostAsync("/api/optimal", new StringContent(json.ToJsonString(), Encoding.UTF8, "application/json"));
+            var leftOut = (await response.Content.ReadAsStringAsync()).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+
+            var unticked = await StreamAsync(request);
+
+            Assert.Equal(leftOut[0], unticked[0]);
+            Assert.Equal(leftOut[^2], unticked[^2]);
+            Assert.Equal(leftOut[^1], unticked[^1]);
+            Assert.Equal(leftOut.Skip(1).SkipLast(2).Order(), unticked.Skip(1).SkipLast(2).Order());
+            Assert.False(JsonDocument.Parse(unticked[^2]).RootElement.TryGetProperty("mix", out _));
+        }
+
+        // Ticked: 2 x 56 + 9 + 2 steps for the defaults, each heard once, and the result and its mix decision exactly the
+        // Optimizer's
+        [Fact]
+        public async Task Ticked_StreamsEveryStepOfTheMixSearch_AndTheOptimizersResultAndMix()
+        {
+            var request = DefaultRequest();
+            request.Paths = 167;
+            request.OptimizeMix = true;
+
+            var events = (await StreamAsync(request)).Select(line => JsonDocument.Parse(line).RootElement).ToList();
+
+            var inputs = request.ToInputs(await TestSpiaRates.PurchaseFor(factory, request));
+            int total = SpendingOptimizer.TotalSteps(inputs);
+            Assert.Equal(2 * 56 + 9 + 2, total);
+            Assert.Equal(total, events[0].GetProperty("totalSteps").GetInt32());
+            var progress = events.Where(e => e.GetProperty("type").GetString() == "progress").ToList();
+            Assert.Equal(Enumerable.Range(1, total), progress.Select(p => p.GetProperty("completed").GetInt32()).Order());
+
+            var expected = SpendingOptimizer.Optimize(inputs);
+            var result = events[^2];
+            Assert.Equal("result", result.GetProperty("type").GetString());
+            Assert.Equal(JsonSerializer.Serialize(expected.Optimum, AppJsonOptions), result.GetProperty("optimum").GetRawText());
+            Assert.Equal(JsonSerializer.Serialize(expected.Mix, AppJsonOptions), result.GetProperty("mix").GetRawText());
+            var mix = result.GetProperty("mix");
+            Assert.Equal(0.6, mix.GetProperty("userMix").GetProperty("stocks").GetDouble());
+            Assert.True(mix.GetProperty("spendAtChosenMix").GetDouble() >= mix.GetProperty("spendAtUserMix").GetDouble());
+            Assert.Equal(167, mix.GetProperty("freshPaths").GetInt32());
+        }
     }
 }
