@@ -38,6 +38,9 @@ namespace MonteCarloSimulation.Web
         // not the JSON reader's unkeyed one.
         public double? SurvivalMin { get; set; }
         public double? SurvivalMax { get; set; }
+        // The Asset Classes tab's "Let the Optimizer choose the mix" (Plus: optimizer-full): the Optimizer also chooses the
+        // stocks/bonds/cash allocation, starting from (and compared with) the one sent. Omitted means false.
+        public bool OptimizeMix { get; set; }
 
         public bool AnnuitantIsFemale => string.Equals(AnnuitySex?.Trim(), "female", StringComparison.OrdinalIgnoreCase);
 
@@ -154,7 +157,8 @@ namespace MonteCarloSimulation.Web
                 SocialSecurity = new SocialSecurityCurve(SocialSecurityAt62, SocialSecurityAt67, SocialSecurityAt70),
                 Paths = Paths ?? SpendingOptimizer.DefaultPaths,
                 Purchase = purchase,
-                Survival = ToSurvivalRange()
+                Survival = ToSurvivalRange(),
+                OptimizeMix = OptimizeMix
             };
         }
     }
