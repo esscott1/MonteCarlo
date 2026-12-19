@@ -841,6 +841,61 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Contains("Enable Gordon", observe);
         }
 
+        // The Scenario runner's per-run table sorts by a column heading (#132): run-sort.js orders the runs by the figure each
+        // cell shows, with no DOM or text of its own, and app.js draws the headings as buttons and moves the runs' rows.
+        [Fact]
+        public async Task ScenarioRunner_ResultsTable_SortsByTheFigureEachCellShows()
+        {
+            string html = await GetAsync("/index.html");
+            string app = await GetAsync("/app.js");
+            string sort = await GetAsync("/run-sort.js");
+
+            // Loaded after run-story.js and before app.js, which uses it
+            int storyScript = html.IndexOf("<script src=\"run-story.js\"></script>");
+            int sortScript = html.IndexOf("<script src=\"run-sort.js\"></script>");
+            int appScript = html.IndexOf("<script src=\"app.js\"></script>");
+            Assert.True(storyScript > 0 && storyScript < sortScript && sortScript < appScript);
+
+            // No page and no text: it orders, app.js draws (a plain "t(" would also match next( and Set()
+            Assert.Contains("window.RunSort", sort);
+            Assert.DoesNotContain("document", sort);
+            Assert.DoesNotContain("I18n", sort);
+            Assert.DoesNotMatch(@"\bt\(", sort);
+
+            // The page orders and toggles through it, and marks the sorted heading for sight and for screen readers
+            Assert.Contains("RunSort.order(", app);
+            Assert.Contains("RunSort.next(", app);
+            Assert.Contains("aria-sort", app);
+            Assert.Contains("sort-arrow", app);
+            Assert.Contains(@"class=""sort-button""", app);
+
+            // The keys are the cells' own figures: the same currency format and percent expression in both files...
+            const string currency = "{ style: 'currency', currency: 'USD', maximumFractionDigits: 0 }";
+            const string percent = "(Number(value) * 100).toFixed(2)";
+            Assert.Contains(currency, app);
+            Assert.Contains(currency, sort);
+            Assert.Contains(percent, app);
+            Assert.Contains(percent, sort);
+            // ...of the fields the keys read
+            foreach (string cell in new[]
+            {
+                "formatCurrency(run.endingBalance)", "formatCurrency(run.lowestBalanceValue)",
+                "formatPercent(run.averageAnnualReturn)", "formatPercent(run.averageTaxRate)",
+                "formatPercent(run.highestReturnValue)", "formatPercent(run.lowestReturnValue)",
+            })
+            {
+                Assert.Contains(cell, app);
+            }
+            foreach (string field in new[]
+            {
+                "run.endingBalance", "run.lowestBalanceValue", "run.averageAnnualReturn", "run.averageTaxRate",
+                "run.highestReturnValue", "run.lowestReturnValue", "run.failureYear",
+            })
+            {
+                Assert.Contains(field, sort);
+            }
+        }
+
         [Fact]
         public async Task AccessPage_FromASharedLink_OffersToContinueWithoutACode_AndGoesBackInThisTab()
         {
