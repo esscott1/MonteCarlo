@@ -37,7 +37,7 @@
 
 **Independent Test**: quickstart.md step 3; the accessibility tree in both languages.
 
-- [ ] T009 [US2] Review MonteCarloSimulation.Web/wwwroot/app.js after T006: the sort never re-renders the `thead` or a button (focus stays on the activated button) and unsorted headings have no `aria-sort` attribute at all (removed, not "none"); verified with the keyboard and the accessibility tree, in English and Spanish, in the browser check (T014, quickstart step 3)
+- [X] T009 [US2] Review MonteCarloSimulation.Web/wwwroot/app.js after T006: the sort never re-renders the `thead` or a button (focus stays on the activated button) and unsorted headings have no `aria-sort` attribute at all (removed, not "none"); verified with the keyboard and the accessibility tree, in English and Spanish, in the browser check (T014, quickstart step 3)
 
 ## Phase 5: User Story 3 - Open runs and redraws keep their place (P2)
 
@@ -45,7 +45,7 @@
 
 **Independent Test**: quickstart.md steps 4, 6-8.
 
-- [ ] T010 [US3] Confirm in MonteCarloSimulation.Web/wwwroot/app.js that `initRunToggles` still finds each detail row inside its `tbody.run-group` and that the only `kind: 'results'` view is made fresh (no `sort`) in the submit handler, so every new result starts unsorted; verified in the browser check (T014)
+- [X] T010 [US3] Confirm in MonteCarloSimulation.Web/wwwroot/app.js that `initRunToggles` still finds each detail row inside its `tbody.run-group` and that the only `kind: 'results'` view is made fresh (no `sort`) in the submit handler, so every new result starts unsorted; verified in the browser check (T014)
 
 ## Phase 6: User Story 4 - Same for every tier (P2)
 
@@ -53,13 +53,13 @@
 
 **Independent Test**: quickstart.md step 10.
 
-- [ ] T011 [US4] No code beyond Phases 3-5 (no feature check, no column differs by tier); verified as Free and as Plus in the browser check (T014)
+- [X] T011 [US4] No code beyond Phases 3-5 (no feature check, no column differs by tier); verified as Free and as Plus in the browser check (T014)
 
 ## Phase 7: Polish & cross-cutting
 
-- [ ] T012 [P] Describe the sort in CLAUDE.md's Scenario runner "Results performance" passage, where the per-run table is described (FR-015): `run-sort.js` (`window.RunSort`, no DOM, before app.js, not in the i18n `SCRIPTS` since it has no `t()`, `tools/run-sort/run-sort.test.mjs`), keys as the cells show them (its own copy of the currency format, which `PagesTests` keeps equal to app.js's), ties in run order, survivors after failures, `view.sort`'s lifetime (kept by language and tier redraws, gone with new results), a `tbody.run-group` per run moved on a re-sort so open runs aren't rebuilt, `aria-sort` and the arrow; and that the year tables don't sort
-- [ ] T013 Run `node tools/i18n/review-sheet.mjs` (no change expected), `dotnet test MonteCarlo.sln -c Release` and, from Git Bash, `node --test .github/scripts/*.test.mjs tools/*/*.test.mjs`; all pass
-- [ ] T014 Browser check through the local web app with headless Chrome, every step of quickstart.md (99 runs; each column both ways, ties, Failure Year; Enter/Space, focus, the accessibility tree in both languages, `aria-sort` and the arrow; open runs not rebuilt; a re-sort with five open timed under 100 ms; Spanish; tier change; new run resets; errors reset; 375 px and desktop widths; Free's preview cells; year-table headings inert; no request on a sort); record the results and the timing for the PR; stop everything started
+- [X] T012 [P] Describe the sort in CLAUDE.md's Scenario runner "Results performance" passage, where the per-run table is described (FR-015): `run-sort.js` (`window.RunSort`, no DOM, before app.js, not in the i18n `SCRIPTS` since it has no `t()`, `tools/run-sort/run-sort.test.mjs`), keys as the cells show them (its own copy of the currency format, which `PagesTests` keeps equal to app.js's), ties in run order, survivors after failures, `view.sort`'s lifetime (kept by language and tier redraws, gone with new results), a `tbody.run-group` per run moved on a re-sort so open runs aren't rebuilt, `aria-sort` and the arrow; and that the year tables don't sort
+- [X] T013 Run `node tools/i18n/review-sheet.mjs` (no change expected), `dotnet test MonteCarlo.sln -c Release` and, from Git Bash, `node --test .github/scripts/*.test.mjs tools/*/*.test.mjs`; all pass
+- [X] T014 Browser check through the local web app with headless Chrome, every step of quickstart.md (99 runs; each column both ways, ties, Failure Year; Enter/Space, focus, the accessibility tree in both languages, `aria-sort` and the arrow; open runs not rebuilt; a re-sort with five open timed under 100 ms; Spanish; tier change; new run resets; errors reset; 375 px and desktop widths; Free's preview cells; year-table headings inert; no request on a sort); record the results and the timing for the PR; stop everything started
 - [ ] T015 Commit, push, open the PR (`Closes #132`; first check none exists for the branch) with the browser check's results, wait for CI to pass; never merge (the owner does)
 
 ## Dependencies
