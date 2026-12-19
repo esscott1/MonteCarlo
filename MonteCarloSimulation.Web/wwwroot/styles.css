@@ -1087,12 +1087,13 @@ button[type="submit"]:hover {
     position: relative;
 }
 
+/* 0.5rem: the triangle is about 1em wide, so it fits the 0.6rem padding with room to spare beside wrapped text */
 .sort-arrow {
     position: absolute;
-    right: 0.1rem;
+    right: 0.05rem;
     top: 50%;
     transform: translateY(-50%);
-    font-size: 0.6rem;
+    font-size: 0.5rem;
     line-height: 1;
     pointer-events: none;
 }

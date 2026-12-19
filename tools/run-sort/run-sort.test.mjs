@@ -1,6 +1,6 @@
 // Checks the Scenario runner's results-table sort (wwwroot/run-sort.js; run by ci.yml: node --test): each column's key
-// is the figure its cell shows, the order for every column both ways, ties in run order, failures and survivors, and
-// what a heading click does next.
+// is the figure its cell shows, the order for every column both ways, ties in run order, failures and survivors, what a
+// heading click does next, and the fewest moves that rearrange the table, keeping open runs in place where they can.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -11,7 +11,7 @@ import vm from 'node:vm';
 const script = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'MonteCarloSimulation.Web', 'wwwroot', 'run-sort.js');
 const context = { window: {} };
 vm.runInNewContext(readFileSync(script, 'utf8'), context);
-const { COLUMNS, key, order, next } = context.window.RunSort;
+const { COLUMNS, key, order, next, moves } = context.window.RunSort;
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 // The page's own formatters, as app.js has them (formatCurrency's usdFormat, formatPercent without its "%")
@@ -207,4 +207,60 @@ test('next: a first click sorts ascending, the same heading toggles, another hea
     assert.deepEqual(plain(next({ column: 'avgReturn', direction: 'descending' }, 'avgReturn')), { column: 'avgReturn', direction: 'ascending' });
     assert.deepEqual(plain(next({ column: 'avgReturn', direction: 'descending' }, 'failureYear')), { column: 'failureYear', direction: 'ascending' });
     assert.deepEqual(plain(next({ column: 'avgReturn', direction: 'ascending' }, 'failureYear')), { column: 'failureYear', direction: 'ascending' });
+});
+
+// Applies moves() the way app.js does (insertBefore), on an array
+function rearrange(current, ops) {
+    const rows = [...current];
+    for (const [run, before] of ops) {
+        rows.splice(rows.indexOf(run), 1);
+        rows.splice(before === null ? rows.length : rows.indexOf(before), 0, run);
+    }
+    return rows;
+}
+const none = () => false;
+
+test('moves rearranges the table into the target order', () => {
+    const cases = [
+        [[0, 1, 2, 3, 4], [4, 3, 2, 1, 0]],
+        [[0, 1, 2, 3, 4], [2, 0, 4, 1, 3]],
+        [[3, 1, 4, 0, 2], [0, 1, 2, 3, 4]],
+        [[0], [0]],
+        [[], []],
+    ];
+    for (const [current, target] of cases) {
+        for (const open of [none, (run) => run % 2 === 0, () => true]) {
+            assert.deepEqual(rearrange(current, plain(moves(current, target, open))), target, `${current} -> ${target}`);
+        }
+    }
+    // 99 runs in many orders, as the page has them
+    let seed = 7;
+    const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    for (let trial = 0; trial < 50; trial++) {
+        const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+        const current = shuffle([...Array(99).keys()]);
+        const target = shuffle([...Array(99).keys()]);
+        const openRuns = new Set(shuffle([...Array(99).keys()]).slice(0, 5));
+        assert.deepEqual(rearrange(current, plain(moves(current, target, (run) => openRuns.has(run)))), target);
+    }
+});
+
+test('moves leaves a table already in order alone, and moves the fewest runs', () => {
+    assert.deepEqual(plain(moves([0, 1, 2, 3], [0, 1, 2, 3], none)), []);
+    // Only run 3 is out of place
+    assert.deepEqual(plain(moves([3, 0, 1, 2], [0, 1, 2, 3], none)), [[3, null]]);
+    // A reversal keeps one run in place
+    assert.equal(moves([0, 1, 2, 3, 4], [4, 3, 2, 1, 0], none).length, 4);
+});
+
+test('moves keeps open runs in place where their order among themselves allows', () => {
+    const current = [0, 1, 2, 3, 4, 5, 6, 7];
+    const target = [7, 6, 1, 5, 4, 3, 2, 0];
+    // Runs 1 and 5 keep their order, so both stay, though more closed runs could have stayed otherwise
+    const open = (run) => run === 1 || run === 5;
+    const moved = plain(moves(current, target, open)).map(([run]) => run);
+    assert.ok(!moved.includes(1) && !moved.includes(5), `moved ${moved}`);
+    // In a reversal only one of them can stay
+    const reversed = plain(moves(current, [...current].reverse(), open)).map(([run]) => run);
+    assert.equal(reversed.filter((run) => run === 1 || run === 5).length, 1);
 });

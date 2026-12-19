@@ -142,3 +142,8 @@ spec.md is unchanged: nothing in it is factually wrong.
 Point for the owner, not blocking: the spec's defaults in Clarifications still stand to be confirmed, the most visible being that the sort survives a language or tier switch while open runs close.
 
 **Verdict: APPROVED**
+
+### Implementation notes (2026-12-18, coding agent)
+
+1. **A re-sort moves only the runs out of place, not every run with one `append`** (§2, contract, T006). In the browser check, with Plus, 99 runs and five open, one `append` of all 99 `tbody`s took a median 101-120 ms click to next frame (5-14 of 30 sorts under 100 ms, FR-011): a moved `tbody` is detached and re-attached, so each open year table is laid out again from scratch, which was most of the time (the script itself took about 20 ms). `run-sort.js` now also has `RunSort.moves(current, target, open)`, a pure function pinned by the Node test (it always yields the target order, moves nothing when already in order, moves the fewest runs, and keeps open runs in place where their order among themselves allows): the heaviest set of runs already in target order stays, an open run outweighing every closed one, and the rest are moved one `insertBefore` each. Measured alternately in the same session: a median of 61-66 ms, 25-30 of 30 sorts under 100 ms. Nothing else changes: no `innerHTML`, focus stays on the button, open runs stay open and aren't rebuilt. `PagesTests` also pins `RunSort.moves(` in `app.js`.
+2. **The arrow is 0.5rem at `right: 0.05rem`, not about 0.6rem at 0.1rem** (§3, T007). The triangle is about 1em wide (9.5 px at 0.6rem), which overran the 9.6 px padding by 1.5 px and touched wrapped heading text at 375 px. At 0.5rem it clears the text by 0.9 px at 375 px.

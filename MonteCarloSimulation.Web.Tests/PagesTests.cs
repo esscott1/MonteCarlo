@@ -865,6 +865,8 @@ namespace MonteCarloSimulation.Web.Tests
             // The page orders and toggles through it, and marks the sorted heading for sight and for screen readers
             Assert.Contains("RunSort.order(", app);
             Assert.Contains("RunSort.next(", app);
+            // A re-sort moves only the run groups out of place, keeping open runs where it can
+            Assert.Contains("RunSort.moves(", app);
             Assert.Contains("aria-sort", app);
             Assert.Contains("sort-arrow", app);
             Assert.Contains(@"class=""sort-button""", app);

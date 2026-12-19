@@ -60,5 +60,37 @@ window.RunSort = (() => {
         return { column, direction };
     }
 
-    return { COLUMNS, key, order, next };
+    // How to rearrange the table from `current` to `target` (both run indices, in order) moving as little as possible:
+    // the heaviest set of runs already in target order stays put, an open run (`open(run)`) outweighing every closed one,
+    // because a moved open run's year table is laid out again from scratch, which is most of a re-sort's time. The rest
+    // are moved, each as [run, the run to insert it before, or null for the end], applied in the order given.
+    function moves(current, target, open) {
+        const n = current.length;
+        const place = new Map(target.map((run, k) => [run, k]));
+        const at = current.map((run) => place.get(run));
+        const weight = current.map((run) => (open(run) ? n + 1 : 1));
+        const best = new Array(n);
+        const previous = new Array(n).fill(-1);
+        let last = -1;
+        for (let i = 0; i < n; i++) {
+            best[i] = weight[i];
+            for (let j = 0; j < i; j++) {
+                if (at[j] < at[i] && best[j] + weight[i] > best[i]) {
+                    best[i] = best[j] + weight[i];
+                    previous[i] = j;
+                }
+            }
+            if (last < 0 || best[i] > best[last]) last = i;
+        }
+        const stays = new Set();
+        for (let i = last; i >= 0; i = previous[i]) stays.add(current[i]);
+        // From the end up, each run that moves goes just before the run that follows it
+        const result = [];
+        for (let k = target.length - 1; k >= 0; k--) {
+            if (!stays.has(target[k])) result.push([target[k], k + 1 < target.length ? target[k + 1] : null]);
+        }
+        return result;
+    }
+
+    return { COLUMNS, key, order, next, moves };
 })();

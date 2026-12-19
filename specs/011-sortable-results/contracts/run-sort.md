@@ -8,6 +8,8 @@ RunSort.COLUMNS                     -> ['run', 'endingBalance', 'lowestBalance',
 RunSort.key(run, index, column)     -> number   the cell's figure as shown (data-model.md); Infinity for a survivor's failure year
 RunSort.order(runs, sort)           -> number[] run indices in display order; sort null/undefined -> 0..n-1
 RunSort.next(sort, column)          -> { column, direction: 'ascending' | 'descending' }
+RunSort.moves(current, target, open) -> [run, beforeRun | null][]  the fewest insertBefore moves from current to target order,
+                                        open runs (open(run) true) kept in place where their order allows
 ```
 
 `order` never changes `runs` and returns a new array. An unknown column throws. `run-sort.js` touches no `document` and calls no `I18n` or `t()` (it only assigns `window.RunSort`); it holds its own `Intl.NumberFormat` with `app.js`'s `usdFormat` options (research §1), and is not in the i18n test's `SCRIPTS` list because it has no `t()`.
@@ -36,6 +38,6 @@ RunSort.next(sort, column)          -> { column, direction: 'ascending' | 'desce
 
 - Only the sorted heading carries `aria-sort` and the arrow (`&#9650;` ▲ ascending, `&#9660;` ▼ descending); a re-sort removes the attribute (`removeAttribute`, never `aria-sort="none"`) and the arrow from the others.
 - The button's text is `t('runner.table.<column>')`, so its accessible name is the heading in the page's language.
-- A re-sort moves the table's own groups (`table.querySelectorAll(':scope > tbody.run-group')`, never a year table's `tbody`) with one `table.append(...)` in `RunSort.order` and updates the headings' `aria-sort` and arrow (`:scope > thead th[data-column]`); it never sets `innerHTML` on the table, the `thead` or a button, so the activated button keeps focus and nothing is re-rendered.
+- A re-sort moves the table's own groups (`table.querySelectorAll(':scope > tbody.run-group')`, never a year table's `tbody`) into `RunSort.order`, only those out of place (`RunSort.moves`, one `insertBefore` each; plan.md, implementation note 1), and updates the headings' `aria-sort` and arrow (`:scope > thead th[data-column]`); it never sets `innerHTML` on the table, the `thead` or a button, so the activated button keeps focus and nothing is re-rendered.
 - The run's line is unchanged from today: `button.run-toggle[data-run]` holds the run's index into `result.runs`, which a sort doesn't change, so `initRunToggles` (detail row = the line's `nextElementSibling`) works as before.
 - The year tables inside `run-detail-row` and the last successful run's table keep plain headings with no buttons.
