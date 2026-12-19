@@ -4,7 +4,7 @@
 
 **Feature Branch**: `feature/130-optimize-mix`
 
-**Depends on**: #126 (`specs/009-survival-target`, PR #129, not yet merged): the user-chosen survival range whose midpoint this feature maximizes. The branch is cut from `feature/126-survival-target`.
+**Depends on**: #126 (`specs/009-survival-target`, PR #129, merged 2026-12-18): the user-chosen survival range whose midpoint this feature maximizes. The branch is cut from `feature/126-survival-target`.
 
 **Created**: 2026-12-18
 
