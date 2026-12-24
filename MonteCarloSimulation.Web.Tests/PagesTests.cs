@@ -299,6 +299,34 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.False(HasId(html, "scenario-options"));
         }
 
+        // Hide chart (#136): one button above the two tiles hides the chart so the inputs take the whole width; the Optimal page has none
+        [Fact]
+        public async Task ScenarioRunner_ChartCanBeHidden_SoTheInputsTakeTheWidth()
+        {
+            string html = await GetAsync("/index.html");
+            string optimal = await GetAsync("/optimal.html");
+            string css = await GetAsync("/styles.css");
+            string script = await GetAsync("/app.js");
+
+            // The button sits between the Your inputs summary and the layout, outside the chart tile and the grid; its label
+            // is two static spans, one hidden at a time, and aria-expanded says whether the chart is shown
+            string aboveTiles = html[html.IndexOf(@"<summary data-i18n=""runner.yourInputs"">", StringComparison.Ordinal)..html.IndexOf(@"<div class=""inputs-layout"">", StringComparison.Ordinal)];
+            Assert.Matches(@"<button type=""button"" id=""chart-toggle"" class=""secondary-button"" aria-controls=""chart-tile"" aria-expanded=""true""><span data-i18n=""runner.graph.hide"">[^<]+</span><span data-i18n=""runner.graph.show"" hidden>[^<]+</span></button>", aboveTiles);
+            Assert.Single(Regex.Matches(html, @"id=""chart-toggle"""));
+            // The tile keeps class="graph-tile" first and gains the id the button controls
+            Assert.Matches(@"<section class=""graph-tile"" id=""chart-tile""", html);
+            Assert.DoesNotContain("chart-toggle", optimal);
+            Assert.DoesNotContain("chart-hidden", optimal);
+
+            // The tile's display: flex would override [hidden], and the hidden chart's layout gives the inputs the one column
+            Assert.Matches(@"\.graph-tile\[hidden\]\s*\{[^}]*display:\s*none", css);
+            Assert.Matches(@"\.inputs-layout\.chart-hidden\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)", css);
+
+            Assert.Contains("getElementById('chart-toggle')", script);
+            Assert.Contains("'chart-hidden'", script);
+            Assert.Contains("initChartToggle();", script);
+        }
+
         [Theory]
         [InlineData("/optimal.html")]
         [InlineData("/model-info.html")]

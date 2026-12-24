@@ -1536,6 +1536,25 @@ function initChart() {
     document.getElementById('inputs-section').addEventListener('toggle', (e) => { if (e.target.open) renderChart(); });
 }
 
+function initChartToggle() {
+    // Hide chart gives the inputs the whole width; Show chart redraws it for its tile's width, since chart.js sizes from
+    // the box and the box had none. Nothing is stored, so each load starts shown.
+    const button = document.getElementById('chart-toggle');
+    const tile = document.getElementById('chart-tile');
+    const layout = tile.parentElement;
+    const hideLabel = button.querySelector('[data-i18n="runner.graph.hide"]');
+    const showLabel = button.querySelector('[data-i18n="runner.graph.show"]');
+    button.addEventListener('click', () => {
+        const hide = !tile.hidden;
+        tile.hidden = hide;
+        layout.classList.toggle('chart-hidden', hide);
+        button.setAttribute('aria-expanded', String(!hide));
+        hideLabel.hidden = hide;
+        showLabel.hidden = !hide;
+        if (!hide) renderChart();
+    });
+}
+
 // "Run in Scenario runner" on the Optimal page: it leaves its recommendation and the inputs behind it (the asset mix
 // included) in sessionStorage. Read it once (so a reload doesn't re-run), fill the form, explain where the values came from, and run.
 const SIMULATOR_HANDOFF_KEY = 'simulatorHandoff';
@@ -2113,6 +2132,7 @@ window.addEventListener('pageshow', (e) => { if (e.persisted) Paywall.ready.then
 Inputs.initTabs(form, 'runnerTab');
 Inputs.initAllocation(form);
 initChart();
+initChartToggle();
 Inputs.initMoneyInputs();
 Inputs.initBalanceTotals(form);
 Inputs.initAccountTotals(form);

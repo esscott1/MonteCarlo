@@ -197,6 +197,8 @@
   "runner.cashReturnLabel": "Rendimiento del efectivo %",
   "runner.cashStdDevLabel": "Desv. est. del efectivo %",
   "runner.graph.title": "Saldo del portafolio",
+  "runner.graph.hide": "Ocultar gráfico",
+  "runner.graph.show": "Mostrar gráfico",
   "runner.chart.legendUpper": "Superior: percentil 90",
   "runner.chart.legendMiddle": "Media: mediana",
   "runner.chart.legendLower": "Inferior: percentil 10",

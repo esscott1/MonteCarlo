@@ -563,6 +563,21 @@ body.wide {
     flex-direction: column;
 }
 
+/* The Scenario runner's Hide chart: the tile's display: flex would override [hidden], and the inputs take the one column */
+.graph-tile[hidden] {
+    display: none;
+}
+
+.inputs-layout.chart-hidden {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.chart-toggle-row {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 0.5rem;
+}
+
 .graph-title {
     font-size: 1rem;
     margin: 0 0 0.5rem;
