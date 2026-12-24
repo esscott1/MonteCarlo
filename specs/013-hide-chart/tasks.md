@@ -12,7 +12,7 @@ description: "Tasks: Hide the Scenario runner's balance chart to give the inputs
 
 **Scope guard**: everything under the spec's "Out of scope" stays out. In particular: no change to `chart.js`, `optimal.html`, `optimal.js`, any server, API or Core code; no localStorage/sessionStorage; no animation; no new colours (use the `styles.css` tokens and the existing `.secondary-button`).
 
-**Files**: UTF-8, no BOM, CRLF line endings in the working copy; keep each file's existing BOM state. No prices or dollar costs in anything committed.
+**Files**: UTF-8 with CRLF line endings in the working copy; keep each file's existing BOM state: `index.html`, `styles.css`, `app.js` and `docs/i18n-review.csv` start with a BOM, `es.json`, `PagesTests.cs` and `CLAUDE.md` don't. No prices or dollar costs in anything committed.
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -41,7 +41,7 @@ None: the feature adds one control to an existing page; nothing blocks it beyond
 
 **Independent Test**: quickstart.md steps 1-4 at a 1200px window: Hide chart makes the inputs tile at least twice as wide (SC-001); Run while hidden keeps it hidden; Show chart brings back the 40/60 layout with the latest run's balances drawn to fit.
 
-### Test for User Story 1 (write first; it fails until T003-T006 are done)
+### Test for User Story 1 (write first; it fails until T003-T005 are done; T006's Spanish is checked by the i18n test in T010)
 
 - [ ] T002 [US1] Add a `[Fact]` `ScenarioRunner_ChartCanBeHidden_SoTheInputsTakeTheWidth` to `MonteCarloSimulation.Web.Tests/PagesTests.cs`, right after `ScenarioRunner_InputsAreTabbed_BesideTheChartTile` (about line 302), with a one-line comment above it in the file's style. It reads `/index.html`, `/optimal.html`, `/styles.css` and `/app.js` with `GetAsync` and asserts, without pinning any English text (agent handlers may edit page text, so match it with `[^<]+`):
   - The button sits between the Your inputs summary and the layout: take `html[html.IndexOf(@"<summary data-i18n=""runner.yourInputs"">", StringComparison.Ordinal)..html.IndexOf(@"<div class=""inputs-layout"">", StringComparison.Ordinal)]` and `Assert.Matches` on it: `<button type="button" id="chart-toggle" class="secondary-button" aria-controls="chart-tile" aria-expanded="true"><span data-i18n="runner.graph.hide">[^<]+</span><span data-i18n="runner.graph.show" hidden>[^<]+</span></button>` (as a C# verbatim regex string with doubled quotes).
