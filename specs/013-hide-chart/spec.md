@@ -6,7 +6,7 @@
 
 **Created**: 2026-12-24
 
-**Status**: Approved
+**Status**: Approved (minimal-scope review by agent 2, under the owner's multi-agent pipeline of 2026-12-24)
 
 **Input**: The owner's request (2026-12-24): "On the Scenario runner page, make the balance chart presentation hideable/collapsible so more horizontal room is available for the input information. While the chart is hidden, the inputs tile uses the room the chart took; the visitor can show the chart again. Scope: the Scenario runner only. Every tier (Free). Nothing about the simulation, its results or the API changes. Keep the scope minimal."
 
@@ -17,6 +17,8 @@ On the Scenario runner, the Your inputs section shows the tabbed inputs tile on 
 ## Clarifications
 
 ### Session 2026-12-24
+
+Answered by the minimal-scope reviewing agent, not the owner, under the owner's pipeline.
 
 - Q: Should the hide/show control also appear on screens narrower than 900px, where the chart is already below the inputs and hiding it gains no width? → A: Yes, it works the same at every width (no width-specific rule).
 - Q: Should the page remember that the chart was hidden on the next visit or reload? → A: No; every page load starts with the chart shown.
@@ -62,6 +64,7 @@ A visitor filling in the Scenario runner's inputs wants more room for them. They
 ## Assumptions
 
 - **Placement and look** are the plan's choice: one button near the top of the Your inputs section's tiles (not in its "Your inputs" heading, which folds the section), using the page's existing button styles and colour tokens.
+- **Today's layout** (FR-002, US1) means the 40/60 split beside each other and the stack below 900px, with the new button added.
 - **Display only**: hiding changes nothing about the inputs, the request, the simulation or the results; the chart keeps updating while hidden.
 
 ## Out of scope
