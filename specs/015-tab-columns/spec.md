@@ -12,9 +12,9 @@
 
 ## Background
 
-Since #136 a visitor can hide the Scenario runner's balance chart, and the inputs tile then takes the whole width of the Your inputs section (about 1,170px in a 1,200px window). Each tab still lays its fields out in at most two columns, so in the wide tile each column is very wide and sparse: on Demographics, the Birthdate field starts around the middle of the page.
+Since #136 a visitor can hide the Scenario runner's balance chart, and the inputs tile then takes the whole width of the Your inputs section (about 1,170px in a 1,200px window, up to 1,200px in windows about 1,232px and wider). Each tab still lays its fields out in at most two columns, so in the wide tile each column is very wide and sparse: on Demographics, the Birthdate field starts around the middle of the page.
 
-With the chart shown, the inputs tile is never wider than about 870px today (about 460px beside the chart in a 1,200px window; the full page width only when the tiles stack, below a 900px window). The Optimal page shares the tabs' markup and layout rules but has no Hide chart, so its tile has those same widths.
+With the chart shown, the inputs tile is never wider than 868px today (about 851px with a classic Windows scrollbar): about 460px beside the chart in a 1,200px window, and the full page width only when the tiles stack, in a window 900px wide or narrower. The Optimal page shares the tabs' markup and layout rules but has no Hide chart, so its tile has those same widths.
 
 ## Clarifications
 
@@ -24,6 +24,7 @@ Answered by the minimal-scope reviewing agent (agent 2), not the owner, under th
 
 - Q: Should each annuity's own fields on the Annuity tab (Plus) also use more columns in a wide tile? → A: No. Only Demographics and Your Money change; the Annuity tab keeps today's layout at every width.
 - Q: In three or more columns, what order do Your Money's three balance boxes take? → A: The order they have in the page today (Tax Deferred, Roth, Brokerage, the order keyboard and screen-reader users already meet), side by side with no empty gap; no box is moved in the page.
+- Q: Demographics' filing status runs across the whole tab between Birthdate and Horizon, so with nothing moved its first row can only hold two fields; how do three fit? → A: In the wide layout only, the filing status takes one cell in its place (for example Plan start date, Birthdate, Filing status in the first row and Horizon, Iterations below in three columns), with nothing moved in the page. Rejected: filling cells out of order (what's seen would differ from keyboard and screen-reader order), and keeping it full width (rows of two, which doesn't meet the request).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -37,7 +38,7 @@ A visitor on a desktop hides the chart to give the inputs more room. Demographic
 
 **Acceptance Scenarios**:
 
-1. **Given** the chart hidden in a 1,200px-wide window, **When** the visitor opens Demographics, **Then** its fields sit at least three to a row, in today's order, with the filing status still across the whole tab.
+1. **Given** the chart hidden in a 1,200px-wide window, **When** the visitor opens Demographics, **Then** its fields sit at least three to a row, in today's order, the filing status taking one cell in its place.
 2. **Given** the chart hidden in a 1,200px-wide window, **When** the visitor opens Your Money, **Then** Tax Deferred, Roth and Brokerage sit side by side in that order with no empty gap, and the grand total stays across the whole tab below them.
 3. **Given** the chart hidden, **When** the visitor opens Asset Classes, Other Income, Employment or Annuity, **Then** each looks as it does today.
 4. **Given** the chart shown (at any window width), or a window narrow enough that the tiles stack, **When** the visitor opens any tab, **Then** its layout is exactly today's.
@@ -52,7 +53,7 @@ A visitor on a desktop hides the chart to give the inputs more room. Demographic
 
 - **FR-001**: When the inputs tile itself (not the window) is wider than it can be today with the chart shown, Demographics and Your Money MUST lay out their fields and boxes in more than two columns, at most four.
 - **FR-002**: Wherever the inputs tile is no wider than it can be today with the chart shown, on either page and at any window width, every tab's layout MUST be exactly today's.
-- **FR-003**: In more columns, fields and boxes MUST keep today's order in the page; parts that today run across the whole tab (Demographics' filing status, Your Money's grand total) MUST still do so; and no box may leave an empty gap that today's layout doesn't have (Your Money's Roth box, which today spans the two rows beside Tax Deferred and Brokerage, included).
+- **FR-003**: In more columns, fields and boxes MUST keep today's order in the page; parts that today run across the whole tab MUST still do so (Your Money's grand total), except Demographics' filing status, which takes one cell in its place; and no box may leave an empty gap that today's layout doesn't have (Your Money's Roth box, which today spans the two rows beside Tax Deferred and Brokerage, included), so Your Money uses exactly three columns. An unfilled end of a tab's last row is not a gap.
 - **FR-004**: All other tabs (Asset Classes, Other Income, Employment, Annuity) MUST keep today's layout at every width.
 
 ## Success Criteria *(mandatory)*
@@ -65,8 +66,8 @@ A visitor on a desktop hides the chart to give the inputs more room. Demographic
 
 ## Assumptions
 
-- **"Wide" means wider than the tile can be today with the chart shown**, about 870px, so FR-002 holds everywhere the chart is shown. The exact threshold, and whether three or four columns are used at a given width, are the plan's choice within FR-001 and FR-002.
-- **The Optimal page needs no exception.** It shares the tabs' rules, but its tile never gets wider than about 870px, so FR-002 keeps it exactly as today.
+- **"Wide" means wider than the tile can be today with the chart shown**, 868px, so FR-002 holds everywhere the chart is shown. The exact threshold, and whether three or four columns are used at a given width, are the plan's choice within FR-001 and FR-002.
+- **The Optimal page needs no exception.** It shares the tabs' rules, but its tile never gets wider than 868px, so FR-002 keeps it exactly as today.
 - **Display only**: field sizes, labels, values, the request, the simulation, the results, translations and paid features don't change; every tier sees the same layout.
 
 ## Out of scope
