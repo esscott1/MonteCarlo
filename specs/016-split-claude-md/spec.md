@@ -14,7 +14,7 @@
 
 `CLAUDE.md` at the repo root is the project's guide for agents: what the app is and its goal, the commands, the working rules and a detailed description of every part of the code. On 2026-12-24 it is 138,537 bytes. Claude Code loads the root `CLAUDE.md` in full when a session starts in the repo, so every agent and sub-agent starts with all of it, whatever its task touches.
 
-Committed files that point at `CLAUDE.md` or rely on its content (on 2026-12-24): the constitution (it calls `CLAUDE.md` "the detailed guide to the code and the working rules" and requires the two to agree), the `/feature` skill (it sends agents to `CLAUDE.md` for the encoding and staging rules and the "Standing procedure once a PR has been merged"), and the two reviewer agents in `.claude/agents/` (they check `CLAUDE.md` for the documented architecture and the intentional quirks). No test, workflow or script reads `CLAUDE.md`. #138 lands first and may add more such references, so the set this feature updates is *the pointing files*: every committed file outside `specs/` and `docs/` that names `CLAUDE.md`, found by a search of `master` when coding starts.
+Committed files that point at `CLAUDE.md` or rely on its content (on 2026-12-24): the constitution (it calls `CLAUDE.md` "the detailed guide to the code and the working rules" and requires the two to agree), the `/feature` skill (it sends agents to `CLAUDE.md` for the encoding and staging rules and the "Standing procedure once a PR has been merged"), and the two reviewer agents in `.claude/agents/` (they check `CLAUDE.md` for the documented architecture and the intentional quirks). No test, workflow or script reads `CLAUDE.md`. Other merges may add more such references, so the set this feature updates is *the pointing files*: every committed file outside `specs/` and `docs/` that names `CLAUDE.md`, found by a search of `master` when coding starts.
 
 **Terms used here.** *The guide*: `CLAUDE.md` as it stands on `master` when this feature's coding starts. *The index*: the new, short root `CLAUDE.md`. *Area documents*: the new files that hold each area's detail. *Start-up context*: every repo file Claude Code loads when a session starts at the repo root: the root `CLAUDE.md`, its `@` imports (recursively), any `CLAUDE.local.md`, and any `.claude/rules/` file without a `paths:` restriction. The owner's user-level `~/.claude/CLAUDE.md` and auto-memory are outside the measure.
 
@@ -26,7 +26,7 @@ These were answered by the minimal-scope reviewing agent (agent 2), not the owne
 
 - Q: The paid-tiers text in the guide gives the tier price labels in dollars, and the owner's standing rule forbids prices or dollar costs in committed files; how does the move handle them? → A: The move deletes the two parenthesized dollar figures after Plus and Pro. The same bullet already says each tier's price label is config (`Tiers` in appsettings.json), so no sentence is added. It is the move's one content correction, listed with the other rewordings.
 - Q: Besides the start-up context, must each area's reading set (the index plus that area's documents) stay under a size budget? → A: No. Only the start-up context is measured; area documents are read on demand, and their size follows from the text they hold, which moves as written.
-- Q: Which constitution version bump does the change need? → A: PATCH, from whatever version the constitution has when coding starts (#138 may amend it first): the change rewords how it refers to `CLAUDE.md` and extends its agreement rule to the area documents, and adds, removes or redefines no principle.
+- Q: Which constitution version bump does the change need? → A: PATCH, from whatever version the constitution has when coding starts: the change rewords how it refers to `CLAUDE.md` and extends its agreement rule to the area documents, and adds, removes or redefines no principle.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -61,7 +61,7 @@ The constitution, the `/feature` skill and the reviewer agents still point to th
 
 ### Edge Cases
 
-- **The guide changes before coding starts** (#138 and #139 both edit it): the split starts from `master`'s `CLAUDE.md` at that time, so their edits are carried over; this spec does not depend on today's wording.
+- **The guide changes before coding starts** (#139 has edited it since; other branches may too): the split starts from `master`'s `CLAUDE.md` at that time, so their edits are carried over; this spec does not depend on today's wording.
 - **Guidance that belongs to two areas** (the Optimizer's hand-off to the Scenario runner, Free-tier locks mirrored by shared links): it has one home and the other area points to it.
 
 ## Requirements *(mandatory)*
@@ -90,11 +90,11 @@ The constitution, the `/feature` skill and the reviewer agents still point to th
 ## Assumptions
 
 - **How guidance loads** (Claude Code): the `CLAUDE.md` files from the working directory up to the repo root load at session start; a subdirectory's `CLAUDE.md` loads only when files in it are read; a file imported with `@path` loads eagerly; `CLAUDE.local.md` loads at start; a `.claude/rules/` file loads at start unless a `paths:` restriction makes it load only when matching files are read. The plan verifies any of these it relies on, `.claude/rules/` with and without `paths:` included, before using it.
-- **The size target**: 25,000 bytes. The cross-cutting parts of today's guide come to about 13,000 bytes, leaving room for the map, the documentation rule and #138's additions.
+- **The size target**: 25,000 bytes. The cross-cutting parts of today's guide come to about 13,000 bytes, leaving room for the map and the documentation rule.
 - **What counts as cross-cutting**: rules that apply whatever area a task touches stay in the index; everything else moves. Where borderline content goes (the intentional quirks, the allocation-free hot-path rule, the test-project paragraph) is the plan's call, within FR-005, FR-006 and SC-001.
 - **Text moves as written**: no rewording beyond FR-004's allowed edits; stale facts are carried over, not corrected.
 - **Where the area documents live and how many there are** is the plan's choice, within FR-003 and FR-008.
-- **Sequencing**: coding starts after #138 (delegated gates) and #139 (more tab columns) merge.
+- **Sequencing**: #139 (more tab columns) has merged and #138 was abandoned; coding starts from `master` whenever the owner chooses.
 - **Agent handlers**: the automated change-request handler starts from the same root `CLAUDE.md`, so it gains the smaller start-up context with no change to its prompt or workflow.
 
 ## Out of scope

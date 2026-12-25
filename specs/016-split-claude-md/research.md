@@ -39,11 +39,11 @@ So a plain file under a root folder stays out of the start-up context as long as
 
 ## R4. What stays in the index
 
-**Decision**: the guide's sections up to and including Deployment, whole (What this is, Goal, Commands with the test-project paragraph and the Windows gotcha, Git branch hygiene, Spec Kit, Deployment), then the Architecture heading with its one-sentence project count, the map, a Terms section and the documentation rule. Whatever #138 adds to those sections stays with them.
+**Decision**: the guide's sections up to and including Deployment, whole (What this is, Goal, Commands with the test-project paragraph and the Windows gotcha, Git branch hygiene, Spec Kit, Deployment), then the Architecture heading with its one-sentence project count, the map, a Terms section and the documentation rule. Whatever later merges add to those sections stays with them.
 
 **Rationale**: FR-001's list is exactly those sections. The test-project paragraph (about 2.2 KB) is borderline but sits inside Commands, says which tests guard what, and keeps "Commands stays whole" a simple rule; the budget allows it. The intentional quirks move to `engine.md` (they describe engine behaviour; one is about the Scenario runner's last-successful-run table, and `web.md` points to them), and the two reviewer agents' references are updated to say so.
 
-**Size estimate**: the kept sections are 11,611 bytes today; the map (about 2.8 KB), Terms (about 0.3 KB) and documentation rule (about 0.8 KB) bring it to about 15.5 KB, leaving about 9 KB for #138's additions under the 25,000-byte SC-001 limit.
+**Size estimate**: the kept sections are 11,611 bytes today; the map (about 2.8 KB), Terms (about 0.3 KB) and documentation rule (about 0.8 KB) bring it to about 15.5 KB, leaving about 9 KB of room under the 25,000-byte SC-001 limit.
 
 ## R5. Map format
 
