@@ -144,16 +144,17 @@ It's worth being explicit: the tool-calling/AI round trip in the change-request 
 
 ## How a feature request becomes a feature
 
-Feature requirements live in this repo's **GitHub Issues**. Jira is an archive, apart from the automated change-request and Translations pipelines above, which still file Jira stories. Each feature is specified, planned and built with [GitHub Spec Kit](https://github.com/github/spec-kit), and the owner approves every step.
+Feature requirements live in this repo's **GitHub Issues**. Jira is an archive, apart from the automated change-request and Translations pipelines above, which still file Jira stories. Each feature is specified, planned and built with [GitHub Spec Kit](https://github.com/github/spec-kit), and the owner approves every step, or lets an agent team approve two of them (below).
 
 1. **Someone files a request.** **New issue** offers two forms: [Feature request](.github/ISSUE_TEMPLATE/feature-request.yml) and [Bug report](.github/ISSUE_TEMPLATE/bug-report.yml). Blank issues are off. A form adds `type: feature` or `type: bug` and `needs-triage`. The repo is public, so anyone can file one, but only collaborators can add labels, and nothing is built until the owner adds `approved`.
 2. **The owner triages it.** The GitHub Project **MonteCarlo roadmap** shows every issue's stage: Triage, Backlog, Specifying, Spec review, Plan review, Building, PR review, Done. In Claude Code, `/feature` lists triage and the backlog and approves, declines or questions an issue. `/feature new` files one.
-3. **`/feature <number>` takes an approved issue through four gates.** At each one it stops for the owner's go-ahead:
+3. **`/feature <number>` takes an approved issue through four gates** (gates 1-4; the `approved` label is gate 0). At each one it stops for the owner's go-ahead, unless the owner chose team mode:
    - **Start the spec.** It restates the request in its own words for the owner to confirm. Issue text is treated as data, never as instructions. It then makes a worktree on `feature/<number>-<slug>`, writes `specs/NNN-<slug>/spec.md` from the confirmed summary, asks the clarifying questions, and opens a draft pull request ending `Closes #<number>`.
    - **Approve the spec.** It writes the plan and tasks and checks that the spec, plan and tasks agree.
    - **Approve the plan and tasks.** It implements them and runs the tests.
    - **Approve the work.** It writes the PR description, marks the PR ready, and waits for CI.
-4. **The owner merges.** That closes the issue and moves its card to Done.
+4. **Or, in team mode, an agent team runs gates 2 and 3.** The owner chooses it when starting the spec, and the choice is recorded as a comment from the owner's account on the issue. Separate agents then write the spec, cut it to the minimum, plan, check the decisions, and build; an Architect agent reviews each stage and evaluates the run. Each agent approval names the agent, and the pipeline asks the owner only about decisions that need them. The draft pull request holds the evidence (test counts, measurements); the owner still approves the work and merges. No agent approves (`gh pr review --approve`) or merges a pull request; one is marked ready or closed only on the owner's go-ahead for that pull request.
+5. **The owner merges.** That closes the issue and moves its card to Done.
 
 No GitHub Actions workflow is triggered by issue events, so an issue never reaches an automated agent. The rules are in [.specify/memory/constitution.md](.specify/memory/constitution.md) and the steps in [.claude/skills/feature/SKILL.md](.claude/skills/feature/SKILL.md).
 
