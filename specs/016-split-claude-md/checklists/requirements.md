@@ -37,6 +37,7 @@
 - Minimal-scope review (agent 2, 2026-12-24): cut to 2 stories, 9 requirements and 4 success criteria. Removed the per-area size budget and the cross-area rule inventory; merged the duplicate-sentence check into SC-002, the one-home rule into FR-004/FR-005, and the documentation-rule story into FR-001 and Story 2; dropped Key Entities and edge cases already covered by a requirement. Applied the owner's standing rule on prices: the move drops the tier price labels' dollar figures. Each cut is listed under the spec's Out of scope.
 - Clarify answered 3 questions (prices, per-area budget, constitution bump), recorded under Clarifications as answered by agent 2, not the owner.
 - All items re-checked against the reviewed spec: 16/16 pass.
+- Architect fix round (2026-12-24): start-up context defined as what Claude Code loads at start (`CLAUDE.local.md` and unrestricted `.claude/rules/` files included); the pointing files found by a search when coding starts; pointer and scope rewordings allowed; rewordings listed by fragment in a committed `rewordings.md`; the price fix is deleting the two parenthesized figures. Re-checked: 16/16 pass.
 
 **Status**: Approved (minimal-scope review by agent 2, under the owner's multi-agent pipeline of 2026-12-24)
 
