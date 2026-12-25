@@ -514,7 +514,8 @@ namespace MonteCarloSimulation.Web.Tests
         }
 
         // Inputs.sizeInputs fits each field to its default, so no input on the tabs carries its own width; the boxes that
-        // hold a table, the filing status choice and the grand total span both columns of a tab
+        // hold a table, the filing status choice and the grand total span every column of a tab's two-column layout (in
+        // the wide layout with the chart hidden the filing status takes one cell: #139)
         [Theory]
         [InlineData("/index.html", "/app.js", "form")]
         [InlineData("/optimal.html", "/optimal.js", "optimalForm")]
@@ -548,7 +549,8 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.DoesNotContain("paid-badge", fieldset);
         }
 
-        // Your Money: Roth spans the second column's two rows, so Brokerage sits right under Tax Deferred in the first
+        // Your Money, in two columns: Roth spans the second column's two rows, so Brokerage sits right under Tax Deferred
+        // in the first (in the wide layout with the chart hidden the three sit in one row: #139)
         [Theory]
         [InlineData("/index.html")]
         [InlineData("/optimal.html")]
@@ -561,6 +563,39 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Equal(new[] { "subgroup", "subgroup span-two-rows", "subgroup" }, boxes.Select(m => m.Groups[1].Value));
             Assert.Equal(new[] { "", "form.roth", "form.brokerage" }, boxes.Select(m => m.Groups[2].Value));
             Assert.Contains(@"data-i18n=""form.taxDeferred""", panel[..panel.IndexOf(@"data-i18n=""form.roth""", StringComparison.Ordinal)]);
+        }
+
+        // More tab columns (#139): the inputs tile is a size container (set in CSS: the markup is captured literally), and once
+        // its content box is wider than the tile can be with the chart shown, the hidden chart's layout gives Demographics and
+        // Your Money three columns, the filing status one cell and Roth one row; no other tab changes
+        [Fact]
+        public async Task ScenarioRunner_WideInputsTile_GivesDemographicsAndYourMoneyThreeColumns()
+        {
+            string css = await GetAsync("/styles.css");
+            string runner = await GetAsync("/index.html");
+            string optimal = await GetAsync("/optimal.html");
+
+            Assert.Matches(@"(?m)^\.tabs-tile\s*\{[^}]*container-name:\s*inputs-tile;[^}]*container-type:\s*inline-size;", css);
+            Assert.Contains(@"<div class=""tabs-tile"">", runner);
+            Assert.Contains(@"<div class=""tabs-tile"">", optimal);
+
+            var wide = Assert.Single(Regex.Matches(css, @"@container inputs-tile \(min-width: (\d+)px\) \{(.*?)\r?\n\}", RegexOptions.Singleline));
+            // the spec's FR-001 threshold: 900px of content, clear of the 842px the tile can have with the chart shown
+            Assert.Equal("900", wide.Groups[1].Value);
+
+            string rules = wide.Groups[2].Value;
+            Assert.Matches(@"\.inputs-layout\.chart-hidden :is\(#panel-demographics, #panel-money\)\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)", rules);
+            Assert.Matches(@"\.inputs-layout\.chart-hidden #panel-demographics > \.filing-status\s*\{[^}]*grid-column:\s*auto", rules);
+            Assert.Matches(@"\.inputs-layout\.chart-hidden #panel-money > \.span-two-rows\s*\{[^}]*grid-row:\s*auto", rules);
+
+            string[] selectors = Regex.Matches(rules, @"([^{}]+)\{").Select(m => m.Groups[1].Value.Trim()).ToArray();
+            Assert.Equal(3, selectors.Length);
+            Assert.All(selectors, s =>
+            {
+                Assert.StartsWith(".inputs-layout.chart-hidden ", s);
+                Assert.Matches("#panel-(demographics|money)", s);
+                Assert.DoesNotMatch("panel-(assets|income|employment|annuity)|annuity|one-column", s);
+            });
         }
 
         // Other Income: one column, Social Security, then Money arriving (one row to start, each amount sized for
