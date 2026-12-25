@@ -8,7 +8,7 @@
 
 The root `CLAUDE.md` becomes a short index (what the app is, the goal, the commands, the working rules, a map, two defined terms and the rule for where documentation goes), and every other passage moves, as written, into one of ten committed area documents under a new root folder, `areas/`. Area documents load only when an agent opens them; nothing imports them (verified: research.md R1). Rules that one area documents and another must follow keep one home, with a one-line pointer in each other area's document. Every rewording is listed in `specs/016-split-claude-md/rewordings.md`. The constitution, the `/feature` skill and the two reviewer agents get their references to `CLAUDE.md` extended to the area documents. Docs only: no app code, test, workflow or script changes.
 
-**Coding starts only after #138 (delegated gates) and #139 (more tab columns) merge**, since both edit `CLAUDE.md` (and #138 the constitution and the skill). So this plan assigns content by heading and bullet lead-in, never by line number, and the first task merges `origin/master` and re-derives the assignment and the pointing-file set from `master` as it is then. The orchestrator reruns the decision reviewer's analyze at coding start.
+**Coding starts only after #138 (delegated gates) and #139 (more tab columns) merge**, since both edit `CLAUDE.md` (and #138 the constitution and the skill). So this plan assigns content by heading and bullet lead-in, never by line number; the first task (T001) merges `origin/master`, and the second (T002) re-derives the assignment and the pointing-file set from `master` as it is then. The orchestrator reruns the decision reviewer's analyze at coding start.
 
 ## Technical Context
 
@@ -59,6 +59,7 @@ specs/016-split-claude-md/
 ├── quickstart.md    # how to check the result
 ├── rewordings.md    # written during coding: every rewording (FR-004)
 ├── checklists/requirements.md
+├── decisions.md     # the decision reviewer's A/B/C list
 └── tasks.md         # /speckit-tasks
 ```
 
@@ -87,7 +88,7 @@ areas/                                      # new folder, all new files UTF-8 no
 specs/016-split-claude-md/                  # tasks.md ticks, rewordings.md
 ```
 
-**Structure Decision**: `areas/` at the root (research.md R2). The BOM states above are as of `cfd1ed0`; T001 re-checks them after the merge.
+**Structure Decision**: `areas/` at the root (research.md R2). The BOM states above are as of `cfd1ed0`; T002 re-checks them after the merge.
 
 ## Content assignment (by rule, not line number)
 
@@ -204,7 +205,7 @@ Each pointer is one list item in the "Rules from other areas" section of each do
 | P20 | Paid inputs on the pages: badges, locks and `data-requires` (`paywall.js`) | `paywall.js` in paid-tiers.md | web.md, optimizer.md |
 | P21 | Never duplicate simulation logic into the web app; a calculation changes in Core once | `Never duplicate simulation logic into the web app` in engine.md | web.md, gordon.md |
 
-The defined terms are the index's Terms section, not pointers. If T001 finds a new cross-area rule in #138/#139's text, add its pointers in the same form and list it in the PR description.
+The defined terms are the index's Terms section, not pointers. If T002 finds a new cross-area rule in #138/#139's text, add its pointers in the same form and list it in the PR description.
 
 ## Rewordings (FR-004) and `rewordings.md`
 
@@ -238,13 +239,13 @@ Known today (T002 re-derives them, grepping also for `this one`, `this guide` an
 | R15 | optimizer.md, Annuity purchase | `also the Free teaser's estimate, above` | `also the Free teaser's estimate, in [paid-tiers.md](paid-tiers.md)` (the teaser is in Paid tiers' text) |
 | R16 | index, Spec Kit (the team-mode text #138 adds) | `(this one, the constitution,` | `(this one and the area documents it maps, the constitution,` (a rule's scope widened from "this file" to the files it now covers, allowed by FR-004; a placeholder: #138's sentence "Committed files (this one, the constitution, the skills, the templates, the feature's spec, plan and tasks) win over a coordinator's brief" is on its branch, not yet on `master`, so T002 confirms or adjusts it) |
 
-Not reworded, because the target stays in the same file: "see "The retirement timeline" below" (engine.md), "the age-gating paragraph below", "(below)" for harvesting and `RothConversionTarget` (engine-model.md), "less any Roth contribution (below)" (engine-cash-flows.md), "the shared rows, below" (web.md, whose Shared inputs code section follows), "the grid above" and "the schedule study, below" (strategy-lab.md), "chooses the mix (below)" (optimizer.md). External links keep their URLs. A backticked repo path in prose (e.g. `wwwroot/model-info/strategy-lab.json`, `docs/plan-gordon-chat-bot.md`) is text, not a link, and stays as written, stale or local ones included (spec, Out of scope).
+Not reworded, because the target stays in the same file: "see "The retirement timeline" below" (engine.md), "the age-gating paragraph below", "(below)" for harvesting and `RothConversionTarget`, and "the exact same failure machinery as a negative balance (see below)", whose target, `A run "fails" the instant ...`, is placed at the end of the same file (engine-model.md), "less any Roth contribution (below)" (engine-cash-flows.md), "the shared rows, below" (web.md, whose Shared inputs code section follows), "the grid above" and "the schedule study, below" (strategy-lab.md), "chooses the mix (below)" (optimizer.md). External links keep their URLs. A backticked repo path in prose (e.g. `wwwroot/model-info/strategy-lab.json`, `docs/plan-gordon-chat-bot.md`) is text, not a link, and stays as written, stale or local ones included (spec, Out of scope).
 
 ## Pointing files
 
-Only their references to `CLAUDE.md` change (FR-006). Today's set and the edit each gets (T001 re-derives the set with `git grep -n "CLAUDE\.md" -- ':!specs' ':!docs' ':!CLAUDE.md'` on the merged branch and applies the same rule to any #138 adds: a reference whose content left the index names its new home; a general "follow `CLAUDE.md`" covers the area documents):
+Only their references to `CLAUDE.md` change (FR-006). Today's set and the edit each gets (T002 re-derives the set with `git grep -n "CLAUDE\.md" -- ':!specs' ':!docs' ':!CLAUDE.md'` on the merged branch and applies the same rule to any #138 adds: a reference whose content left the index names its new home; a general "follow `CLAUDE.md`" covers the area documents):
 
-- `.specify/memory/constitution.md` (FR-007): the preamble ("`CLAUDE.md` at the repo root is the detailed guide ... a plan should read it before choosing an approach") becomes: `CLAUDE.md` at the repo root, an index, and the area documents under `areas/` that its map lists are the detailed guide, and a plan reads the index and the documents for the areas it touches before choosing an approach (keep #138's wording around it). The Governance agreement rule becomes "This constitution and `CLAUDE.md` with its area documents must agree"; any precedence rule #138 adds that lists `CLAUDE.md` lists "`CLAUDE.md` and its area documents". Version: PATCH from whatever it is then (e.g. 3.0.0 to 3.0.1); Last Amended: the commit date. The `docs/` bullet under Development workflow stays (FR-008 is met by the preamble naming `areas/` and the index's rule that area documents are committed and `docs/` stays local).
+- `.specify/memory/constitution.md` (FR-007): the preamble ("`CLAUDE.md` at the repo root is the detailed guide ... a plan should read it before choosing an approach") becomes: `CLAUDE.md` at the repo root, an index, and the area documents under `areas/` that its map lists are the detailed guide, and a plan reads the index and the documents for the areas it touches before choosing an approach (keep #138's wording around it). The Governance agreement rule becomes "This constitution and `CLAUDE.md` with its area documents must agree"; any precedence rule #138 adds that lists `CLAUDE.md` lists "`CLAUDE.md` and its area documents". Version: PATCH from whatever it is then (e.g. 3.0.0 to 3.0.1); Last Amended: the date of the edit. The `docs/` bullet under Development workflow stays (FR-008 is met by the preamble naming `areas/` and the index's rule that area documents are committed and `docs/` stays local).
 - `.claude/skills/feature/SKILL.md`: "Follow `CLAUDE.md`: CRLF ..." becomes "Follow `CLAUDE.md` and, for the area you change, the area documents its map lists: CRLF ..." (the listed rules stay in the index). The merged-PR cleanup reference ("Standing procedure once a PR has been merged") is unchanged: that section stays in the index. Any #138 precedence rule naming `CLAUDE.md`: as for the constitution.
 - `.claude/agents/code-reviewer.md`: both "(`CLAUDE.md`, etc.)" become "(`CLAUDE.md` and the area documents its map lists, etc.)", and step 3 adds that this repo's intentional quirks are in `areas/engine.md` ("Intentional quirks — not bugs").
 - `.claude/agents/code-structure-reviewer.md`: "look for `CLAUDE.md`, `README.md`, ..." becomes "look for `CLAUDE.md` (and the area documents its map lists), `README.md`, ...", and step 1's "(`CLAUDE.md`, `README.md`, etc.)" likewise.
@@ -262,10 +263,12 @@ All scripts, the generator, the guide snapshot and the notes live in one durable
 
 ## Sequencing and branches in flight
 
-- T001 merges `origin/master` once #138 and #139 have merged (it stops and reports if either is still open), re-derives the assignment, rewordings, pointers and pointing-file set from the merged guide, and writes down any new text and where it goes (for the PR description).
+- T001 merges `origin/master` once #138 and #139 have merged (it stops and reports if either is still open); T002 re-derives the assignment, rewordings, pointers and pointing-file set from the merged guide, and writes down any new text and where it goes (for the PR description).
 - Open branches that edit the old `CLAUDE.md` (today `feature/122-gordon-ai` for PR #123, and the branches of PRs #22 and #25 if still open) will have to move their edits into the area documents when they rebase. The PR description names them; no action on those branches (spec, Out of scope).
 
 ## Choices the owner may want to weigh in on
+
+The decision reviewer's full list, with the default taken for each, is [decisions.md](decisions.md); the four below are among its group B.
 
 1. **Folder name `areas/`** (research.md R2). Alternatives: `.claude/areas/`, `guide/`. Recommendation: `areas/`.
 2. **No auto-loading for now** (research.md R1): area documents are read because the map says so. Path-scoped `.claude/rules/` stubs that point to them could be a later, separate change if agents are seen missing them. Recommendation: not in this change.

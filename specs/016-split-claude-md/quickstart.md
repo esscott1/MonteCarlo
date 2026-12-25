@@ -33,7 +33,7 @@ Spot check (User Story 1, scenarios 2 and 3): open the map, follow the Optimizer
 
 ## 3. Every reference resolves (SC-003)
 
-`node C:/src/MonteCarlo-140-scratch/refs.mjs .` checks, in `CLAUDE.md`, `areas/*.md` and the pointing files (the constitution, `.claude/skills/feature/SKILL.md`, `.claude/agents/*.md` and any other T001 found):
+`node C:/src/MonteCarlo-140-scratch/refs.mjs . .specify/memory/constitution.md .claude/skills/feature/SKILL.md .claude/agents/code-reviewer.md .claude/agents/code-structure-reviewer.md <any other pointing file T002 found>` checks, in `CLAUDE.md`, `areas/*.md` and the pointing files given:
 
 - each relative Markdown link resolves from its file (a `#fragment` matches a heading's GitHub slug); external URLs are skipped;
 - each pointer `` `anchor` in [file](file) `` has its anchor in that file; each `"Heading" in [file](file)` names a heading or bold lead-in there;
@@ -48,5 +48,5 @@ Expected: 0 failures.
 
 - `dotnet test MonteCarlo.sln -c Release`: passes (if it fails with `MSB3021`/`MSB3027`, stop the stray `MonteCarloSimulation.Web` process first). Record the pass count.
 - `node --test .github/scripts/*.test.mjs tools/*/*.test.mjs`: passes. Record the pass count.
-- `node C:/src/MonteCarlo-140-scratch/files.mjs .`: every path in `git diff --name-only origin/master...HEAD`, `git diff --name-only` and `git ls-files --others --exclude-standard` is `CLAUDE.md`, an `areas/*.md`, a pointing file or under `specs/016-split-claude-md/`; each new file starts without `EF BB BF` and has no LF without a CR before it; each changed file kept its first-bytes BOM state. Expected: 0 failures.
+- `node C:/src/MonteCarlo-140-scratch/files.mjs .`: every path in `git diff --name-only origin/master...HEAD`, `git diff --name-only`, `git diff --name-only --cached` and `git ls-files --others --exclude-standard` is `CLAUDE.md`, an `areas/*.md`, a pointing file or under `specs/016-split-claude-md/`; each new file starts without `EF BB BF` and has no LF without a CR before it; each changed file kept its first-bytes BOM state. Expected: 0 failures.
 - No prices: `git grep -n -E 'Plus \(\$|Pro \(\$' -- CLAUDE.md areas` finds nothing (the tier line's two figures are gone), and `grep -n '\$[0-9]' specs/016-split-claude-md/rewordings.md` finds nothing. The other dollar figures in the area documents are model values (balances, thresholds) moved as written, not prices.
