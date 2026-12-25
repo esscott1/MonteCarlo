@@ -16,7 +16,7 @@ No NEEDS CLARIFICATION remained after the spec's clarifications; these are the d
 
 ## 3. The threshold
 
-- **Decision**: the container's content box at least 900px (`min-width: 900px`), that is a tile of at least 926px border box (900 + 2 × 0.75rem padding + 2 × 1px border).
+- **Decision**: the container's content box at least 900px (`min-width: 900px`), that is a tile of at least 926px border box (900 + 2 × 0.75rem padding + 2 × 1px border). The spec's FR-001 and Assumptions record it: tiles of 869-925px keep today's layout.
 - **Rationale**: container queries measure the content box. With the chart shown the tile is at most 868px border box (stacked in a 900px window: 900 − 2 × 16px body padding), 842px of content; beside the chart it is about 460px. 900px is 58px clear of that, and since the stacked tile is the 900px media-query width minus paddings, its content box stays under 900px at any root font size. With the chart hidden, the tile's content box is under 900px in windows up to about 957px (so windows of 905-935px keep today's layout), and about 1,125-1,142px in a 1,200px window, where SC-001 is measured. At the threshold each of three columns is (900 − 2 × 24) ÷ 3 = 284px, wider than the widest field `Inputs.sizeInputs` gives these panels. Px, not rem, because the chart-shown maximum comes from a px media query (`max-width: 900px`): a rem threshold would move with the root font size while that maximum doesn't (at a 20px root font, 56rem would be 1,120px and never reached).
 - **Alternatives rejected**: just above 842px (e.g. 850px: meets FR-002, but windows a few pixels above 900px would jump to three columns of about 270px, and the margin to the chart-shown maximum would be a few pixels of padding arithmetic); a rem value (above).
 

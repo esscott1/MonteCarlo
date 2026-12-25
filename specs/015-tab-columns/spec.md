@@ -45,13 +45,13 @@ A visitor on a desktop hides the chart to give the inputs more room. Demographic
 
 ### Edge Cases
 
-- **Window resized while the chart is hidden**: the number of columns follows the tile's width as it changes; once the tile is no wider than it can be today with the chart shown, the layout is today's.
+- **Window resized while the chart is hidden**: the number of columns follows the tile's width as it changes; once the tile is narrower than FR-001's threshold (926px), and so whenever it is no wider than it can be today with the chart shown, the layout is today's.
 
 ## Requirements *(mandatory)*
 
 ### Functional Requirements
 
-- **FR-001**: When the inputs tile itself (not the window) is wider than it can be today with the chart shown, Demographics and Your Money MUST lay out their fields and boxes in more than two columns, at most four.
+- **FR-001**: When the inputs tile itself (not the window) is at least 926px wide (900px of content inside its padding and border), clear of the widest it can be today with the chart shown (868px), Demographics and Your Money MUST lay out their fields and boxes in more than two columns, at most four. Below that width the layout stays today's (see Assumptions).
 - **FR-002**: Wherever the inputs tile is no wider than it can be today with the chart shown, on either page and at any window width, every tab's layout MUST be exactly today's.
 - **FR-003**: In more columns, fields and boxes MUST keep today's order in the page; parts that today run across the whole tab MUST still do so (Your Money's grand total), except Demographics' filing status, which takes one cell in its place; and no box may leave an empty gap that today's layout doesn't have (Your Money's Roth box, which today spans the two rows beside Tax Deferred and Brokerage, included), so Your Money uses exactly three columns. An unfilled end of a tab's last row is not a gap.
 - **FR-004**: All other tabs (Asset Classes, Other Income, Employment, Annuity) MUST keep today's layout at every width.
@@ -66,7 +66,8 @@ A visitor on a desktop hides the chart to give the inputs more room. Demographic
 
 ## Assumptions
 
-- **"Wide" means wider than the tile can be today with the chart shown**, 868px, so FR-002 holds everywhere the chart is shown. The exact threshold, and whether three or four columns are used at a given width, are the plan's choice within FR-001 and FR-002.
+- **"Wide" starts clear of the widest the tile can be today with the chart shown**, 868px, so FR-002 holds everywhere the chart is shown. Whether three or four columns are used at a given width is the plan's choice within FR-001 and FR-002.
+- **The threshold.** FR-001 applies from the plan's threshold, a tile of 926px (900px of content); between 869px and 925px the layout stays today's. The margin keeps three cramped columns of about 270px from appearing in windows just above 900px (research.md, section 3).
 - **The Optimal page needs no exception.** It shares the tabs' rules, but its tile never gets wider than 868px, so FR-002 keeps it exactly as today.
 - **Display only**: field sizes, labels, values, the request, the simulation, the results, translations and paid features don't change; every tier sees the same layout.
 
