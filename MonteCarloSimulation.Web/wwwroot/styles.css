@@ -322,6 +322,13 @@ body.wide {
     min-width: 0;
 }
 
+/* The inputs tile is a size container, so the wide layout below follows the tile's width, not the window's (#139). Set
+   here, not in the markup, which PagesTests captures literally; inline-size containment changes no positioning */
+.tabs-tile {
+    container-name: inputs-tile;
+    container-type: inline-size;
+}
+
 .tab-list {
     display: flex;
     flex-wrap: wrap;
@@ -359,8 +366,9 @@ body.wide {
     color: var(--warn-border);
 }
 
-/* Each tab's fields and boxes in two columns where two fit (each at least half the panel and 11rem), else one.
-   Widths come from Inputs.sizeInputs. */
+/* Each tab's fields and boxes in two columns where two fit (each at least half the panel and 11rem), else one; with the
+   chart hidden in a wide tile, Demographics and Your Money take three (the @container block below). Widths come from
+   Inputs.sizeInputs. */
 .tab-panel.field-grid {
     grid-template-columns: repeat(auto-fit, minmax(max(11rem, calc((100% - 1.5rem) / 2)), 1fr));
     align-items: start;
@@ -402,9 +410,27 @@ body.wide {
 }
 
 /* A box beside two shorter ones takes both their rows, so they stack with no gap: Roth on Your Money (Tax Deferred,
-   then Brokerage, in the first column) */
+   then Brokerage, in the first column). In the wide layout below it takes one row, the three boxes side by side */
 .field-grid .span-two-rows {
     grid-row: span 2;
+}
+
+/* More tab columns (#139): with the chart hidden and the tile's content box at least 900px (with the chart shown it is
+   never wider than 842px: an 868px tile less padding and border), Demographics and Your Money take three columns in the
+   page's order: the filing status one cell in its place, Roth one row beside Tax Deferred and Brokerage, the grand total
+   still across. Scoped by id: the other tabs, the Optimal page and every chart-shown width keep the rules above. */
+@container inputs-tile (min-width: 900px) {
+    .inputs-layout.chart-hidden :is(#panel-demographics, #panel-money) {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .inputs-layout.chart-hidden #panel-demographics > .filing-status {
+        grid-column: auto;
+    }
+
+    .inputs-layout.chart-hidden #panel-money > .span-two-rows {
+        grid-row: auto;
+    }
 }
 
 /* The Annuity tab: up to three owned annuities (app.js addAnnuityRow), each a box headed "Annuity 1" with its fields in
