@@ -19,9 +19,7 @@ From Git Bash: `diff .specify/templates/tasks-template.md .specify/templates/ove
 
 ## 3. The authorization check works on #138's own record (FR-001)
 
-```bash
-gh api --paginate repos/esscott1/MonteCarlo/issues/138/comments --jq '.[] | select(.author_association == "OWNER") | select(.updated_at == .created_at) | select(.performed_via_github_app == null) | select((.body | startswith("Team mode authorized")) or (.body | startswith("Team mode withdrawn"))) | {created_at, html_url, body}'
-```
+Copy the check command from the edited skill (`.claude/skills/feature/SKILL.md`, Team mode, *Checking the authorization*), so this step tests the skill's own text, and run it from Git Bash with `<n>` replaced by `138`. It must match plan.md, Design 2 item 3, character for character.
 
 Expected: one result (comments print oldest first, so with several the last line decides), the comment posted on 2026-12-25 (UTC) beginning "Team mode authorized by the owner". The same command on an issue without a record prints nothing, which the skill reads as "ask the owner".
 
