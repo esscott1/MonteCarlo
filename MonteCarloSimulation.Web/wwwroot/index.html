@@ -72,6 +72,10 @@
 
         <details id="inputs-section" class="inputs-section" open>
         <summary data-i18n="runner.yourInputs">Your inputs</summary>
+        <!-- Hide chart gives the inputs the whole width; Show chart brings it back (app.js initChartToggle) -->
+        <div class="chart-toggle-row">
+            <button type="button" id="chart-toggle" class="secondary-button" aria-controls="chart-tile" aria-expanded="true"><span data-i18n="runner.graph.hide">Hide chart</span><span data-i18n="runner.graph.show" hidden>Show chart</span></button>
+        </div>
         <div class="inputs-layout">
             <div class="tabs-tile">
                 <div class="tab-list" role="tablist" aria-label="Your inputs" data-i18n-aria-label="runner.tabs.label">
@@ -329,7 +333,7 @@
                 </div>
             </div>
 
-            <section class="graph-tile" aria-labelledby="graph-title">
+            <section class="graph-tile" id="chart-tile" aria-labelledby="graph-title">
                 <h2 id="graph-title" class="graph-title" data-i18n="runner.graph.title">Portfolio balance</h2>
                 <p class="chart-note" id="chart-note"></p>
                 <div id="balance-chart" class="chart-box"></div>

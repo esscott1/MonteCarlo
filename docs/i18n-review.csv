@@ -130,6 +130,8 @@
 "runner.submit","index.html","Run","Simular",""
 "runner.share.top","index.html","Share scenario","Compartir escenario",""
 "runner.withdrawalTitle","index.html","Monthly spending in today's dollars.","Gasto mensual en dólares de hoy.",""
+"runner.graph.hide","index.html","Hide chart","Ocultar gráfico",""
+"runner.graph.show","index.html","Show chart","Mostrar gráfico",""
 "runner.iterations","index.html","Iterations / Runs (99 max)","Iteraciones / simulaciones (máx. 99)",""
 "runner.socialSecurityLegend","index.html","Social Security","Seguro Social",""
 "runner.initialSs","index.html","Initial SS (monthly)","Seguro Social inicial (mensual)",""
