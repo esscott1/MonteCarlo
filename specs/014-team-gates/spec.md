@@ -6,7 +6,7 @@
 
 **Created**: 2026-12-24
 
-**Status**: Approved (minimal-scope review by agent 2, under the owner's multi-agent pipeline of 2026-12-24)
+**Status**: Approved (gate 2, by the minimal-scope reviewer (agent 2) under the owner's team-mode authorization of 2026-12-24, https://github.com/esscott1/MonteCarlo/issues/138#issuecomment-8051032141)
 
 **Input**: Issue #138, written by the orchestrator from the owner's request (2026-12-24): write down the multi-agent Spec Kit team first run on #136, so it is legitimate and repeatable rather than improvised. The constitution allows **delegated gates** (in team mode, gates 2 and 3 pre-authorized for that issue, the authorization recorded, each agent approval naming itself; gate 0, gate 4 and merging stay the owner's); the `/feature` skill gets a team mode that runs the pipeline; a written precedence rule (committed files win over a coordinator's brief); Spec Kit templates standardize an evidence task, the A/B/C decision list and a process record; CLAUDE.md and the constitution agree. Open for the spec: whether to add a lighter "small lane". Source: follow-up 3 and section 3 of the #136 process review (local, in `docs/process-reviews/136-hide-chart.md`).
 
