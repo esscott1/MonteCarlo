@@ -4,7 +4,7 @@
 
 **Written by**: the decision reviewer (agent 4), 2026-12-25, after `/speckit-analyze` on spec.md, plan.md and tasks.md as of `66314ee`.
 
-Sources: analyze's open decisions, the plan's "Choices the owner may want to weigh in on", and the candidates the Architect agreed with. Coding waits for #138 and #139 to merge (T001); a second analyze runs at coding start and may update this list.
+Sources: analyze's open decisions, the plan's "Choices the owner may want to weigh in on", and the candidates the Architect agreed with. Coding waits for #138 and #139 to merge (T001); a second analyze runs after T002, before T003, and may update this list.
 
 ## A: needs the owner before coding
 
