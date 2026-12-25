@@ -12,7 +12,7 @@ The root `CLAUDE.md` becomes a short index (what the app is, the goal, the comma
 
 ## Technical Context
 
-**Language/Version**: Markdown (GitHub-flavoured). Scratchpad scripts for building and checking: Node.js (already used by the repo's `node --test` suites), run from Git Bash, not committed
+**Language/Version**: Markdown (GitHub-flavoured). Scripts for building and checking, in the scratch folder `C:/src/MonteCarlo-140-scratch`: Node.js (already used by the repo's `node --test` suites), run from Git Bash, not committed
 
 **Primary Dependencies**: none new
 
@@ -185,9 +185,9 @@ Each pointer is one list item in the "Rules from other areas" section of each do
 | P1 | A new `SimulationParameters` property must be copied by `ParametersCopy` and `Scenario.Copy`; a new property type needs a test case | `ParametersCopy` in optimizer.md; `Scenario.Copy` in strategy-lab.md | engine.md, engine-model.md, engine-cash-flows.md |
 | P2 | Republish the Strategy Lab after any change to Core's financial math | `Republish after any change to the lab or to Core's financial math` in strategy-lab.md | engine.md, engine-model.md, engine-cash-flows.md |
 | P3 | The allocation-free hot path; speed changes leave results bit-identical | "Engine components (all `internal` to Core, one job each)" in engine.md | engine-model.md, engine-cash-flows.md, optimizer.md |
-| P4 | Which per-year figures a Free visitor gets, when adding a per-year figure | `FreeRunView.TaxDetailFields` in paid-tiers.md | engine.md |
-| P5 | How to add a per-year figure or per-run stat; what `/api/run` returns | "Result shape" in engine.md | web.md, paid-tiers.md |
-| P6 | `COLA_RATE`/`COLA_FACTOR` in `app.js` equal Core's `Annuity.ColaIncrease`/`ColaFirstYearFactor` | `COLA_RATE` in web.md | engine-cash-flows.md |
+| P4 | Which per-year figures a Free visitor gets, when adding a per-year figure | `FreeRunView.TaxDetailFields` in paid-tiers.md | engine.md, engine-model.md, engine-cash-flows.md |
+| P5 | How to add a per-year figure or per-run stat; what `/api/run` returns | "Result shape" in engine.md | web.md, paid-tiers.md, engine-model.md, engine-cash-flows.md |
+| P6 | JavaScript copies of Core rules: change them with Core's (`COLA_RATE`/`COLA_FACTOR` equal `Annuity.ColaIncrease`/`ColaFirstYearFactor`; `lastArrivalYear` as `MoneyArrival.LastYear`; `fiftyNineAndAHalf` as Core works out 59½; `ssEstimatesFromClaim` and `ssShareOnDate` as `SocialSecurityCurve.FromClaim`) | `COLA_RATE`, `lastArrivalYear`, `fiftyNineAndAHalf`, `ssEstimatesFromClaim` in web.md; `ssShareOnDate` in gordon.md | engine-cash-flows.md, optimizer.md |
 | P7 | A new Scenario runner input means a new shared-link version (old links still decode) and a hand-off update | `a new input means a new version` in web.md; "Run in Scenario runner" in web.md | engine.md, engine-cash-flows.md, optimizer.md, paid-tiers.md |
 | P8 | `ScenarioLink.featuresNeeded` mirrors `FreeTier.LockedInputs`/`LockedAnnuity` | `featuresNeeded` in web.md | paid-tiers.md |
 | P9 | The pages' Free values (`data-free-value`, defaults, `data-married-value`) equal `FreeDefaults`/`AssetMixDefaults` (`PagesTests`) | `FreeTier.LockedInputs` in paid-tiers.md | web.md, optimizer.md |
@@ -202,6 +202,7 @@ Each pointer is one list item in the "Rules from other areas" section of each do
 | P18 | The run in plain words, shared by the results summary and Gordon (`RunStory`) | "The run in plain words" in web.md | gordon.md |
 | P19 | Site flags (the Enable Gordon switch lives in `SiteFlags`) | `SiteFlags` in paid-tiers.md | gordon.md |
 | P20 | Paid inputs on the pages: badges, locks and `data-requires` (`paywall.js`) | `paywall.js` in paid-tiers.md | web.md, optimizer.md |
+| P21 | Never duplicate simulation logic into the web app; a calculation changes in Core once | `Never duplicate simulation logic into the web app` in engine.md | web.md, gordon.md |
 
 The defined terms are the index's Terms section, not pointers. If T001 finds a new cross-area rule in #138/#139's text, add its pointers in the same form and list it in the PR description.
 
@@ -216,7 +217,7 @@ New: see `AssetMix` in [engine.md](engine.md)
 Why: the referenced text moved to another file
 ```
 
-Known today (T001 re-derives them; any more found go in the same file). Each Old fragment occurs exactly once in the file it is applied to:
+Known today (T002 re-derives them, grepping also for `this one`, `this guide` and `here`; any more found go in the same file). Each Old fragment occurs exactly once in the file it is applied to:
 
 | # | Where | Old fragment | New fragment |
 |---|-------|--------------|--------------|
@@ -235,6 +236,7 @@ Known today (T001 re-derives them; any more found go in the same file). Each Old
 | R13 | engine-cash-flows.md, intro line | `Cash-flow features layer on top of that:` | `Cash-flow features layer on top of the simulation model ([engine-model.md](engine-model.md)):` |
 | R14 | engine-cash-flows.md, Social Security | `(see the timeline above)` | `(see the timeline in [engine.md](engine.md))` |
 | R15 | optimizer.md, Annuity purchase | `also the Free teaser's estimate, above` | `also the Free teaser's estimate, in [paid-tiers.md](paid-tiers.md)` (the teaser is in Paid tiers' text) |
+| R16 | index, Spec Kit (the team-mode text #138 adds) | `(this one, the constitution,` | `(this one and the area documents it maps, the constitution,` (a rule's scope widened from "this file" to the files it now covers, allowed by FR-004; a placeholder: #138's sentence "Committed files (this one, the constitution, the skills, the templates, the feature's spec, plan and tasks) win over a coordinator's brief" is on its branch, not yet on `master`, so T002 confirms or adjusts it) |
 
 Not reworded, because the target stays in the same file: "see "The retirement timeline" below" (engine.md), "the age-gating paragraph below", "(below)" for harvesting and `RothConversionTarget` (engine-model.md), "less any Roth contribution (below)" (engine-cash-flows.md), "the shared rows, below" (web.md, whose Shared inputs code section follows), "the grid above" and "the schedule study, below" (strategy-lab.md), "chooses the mix (below)" (optimizer.md). External links keep their URLs. A backticked repo path in prose (e.g. `wwwroot/model-info/strategy-lab.json`, `docs/plan-gordon-chat-bot.md`) is text, not a link, and stays as written, stale or local ones included (spec, Out of scope).
 
@@ -251,7 +253,7 @@ These are pointing-file edits, not guide rewordings, so they aren't in `rewordin
 
 ## Verification (details in quickstart.md)
 
-All scripts live in the implementer's scratchpad and are not committed. The guide snapshot is `git show origin/master:CLAUDE.md`, taken right after T001's merge.
+All scripts, the generator, the guide snapshot and the notes live in one durable folder outside every repo, `C:/src/MonteCarlo-140-scratch`, so they survive the wait for the Architect's review and the Architect can read them; they are not committed (FR-009, Out of scope), and the folder is deleted when the worktree is removed. The shell tools keep no variables between calls, so commands write the path out in full. Each checker also gets one negative test on a temporary copy (a planted fault it must catch). The guide snapshot is `git show origin/master:CLAUDE.md`, taken right after T001's merge.
 
 1. **SC-001, start-up bytes** (`startup.mjs`): sum the working-copy bytes of the root `CLAUDE.md`, `CLAUDE.local.md` and `.claude/CLAUDE.md` if present, every `.claude/rules/**/*.md` without a `paths:` frontmatter, and, recursively, every file imported by a bare `@path` (outside code spans and fences) from any of them. At most 25,000. Report the index alone too.
 2. **SC-002, sentence comparison** (`compare.mjs <guide> <repo>`): both sides normalized the same way (CRLF to LF; inside the one fenced block each non-empty trimmed line is a unit; elsewhere a heading is one unit with its `#`s stripped, list markers `- `, `* `, `1. ` and leading indentation stripped, consecutive lines of a paragraph joined and split into sentences after `.`, `!` or `?` followed by whitespace, with code spans protected; whitespace collapsed). Count each unit in the guide and in the index plus `areas/*.md`; report every guide unit found fewer or more times than in the guide (missing, duplicated), after trying each `rewordings.md` entry on a missing unit; report rewordings never used; report target units not from the guide, failing on any outside the allowed new text (H1 titles, "Rules from other areas" sections, the index's Map, its Terms pointer line and "Where documentation goes"), and listing new headings for review. A missing unit whose pieces, split further at `. `, `; ` and `: `, are each found is a splitter mismatch: list it for a manual look, not as a failure.

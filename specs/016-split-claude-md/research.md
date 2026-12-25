@@ -55,7 +55,7 @@ So a plain file under a root folder stays out of the start-up context as long as
 
 ## R7. Building and checking the split
 
-**Decision**: the implementer builds the index and area documents with a generator script in its scratchpad (not committed) that cuts the guide by the assignment rules, applies `rewordings.md`, inserts the new text, and writes UTF-8 without a BOM with CRLF; then checks with three scratchpad scripts: the start-up byte count (SC-001), the sentence comparison (SC-002) and the reference check (SC-003), plus the allowed-files and encoding checks (SC-004, FR-009). Specified in `plan.md` and `quickstart.md`.
+**Decision**: the implementer builds the index and area documents with a generator script in the durable scratch folder `C:/src/MonteCarlo-140-scratch` (outside every repo, not committed) that cuts the guide by the assignment rules, applies `rewordings.md`, inserts the new text, and writes UTF-8 without a BOM with CRLF; then checks with three scripts in the same folder, each first shown to fail on a planted fault: the start-up byte count (SC-001), the sentence comparison (SC-002) and the reference check (SC-003), plus the allowed-files and encoding checks (SC-004, FR-009). Specified in `plan.md` and `quickstart.md`.
 
 **Rationale**: cutting a 138 KB file with 24 KB lines by hand edits is where text gets lost or doubled; a generator that fails when a heading or lead-in isn't found exactly once is reproducible, and can be rerun unchanged if `master` moves again before the commit. The comparison script then checks the result independently of how it was built.
 
