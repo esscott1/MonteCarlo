@@ -23,13 +23,13 @@ No NEEDS CLARIFICATION remained after the spec's clarifications. These are the p
 
 ## 4. How a session confirms the authorization came from the owner
 
-- **Decision**: an issue comment from the owner's session beginning `Team mode authorized`, checked with `gh api .../issues/<n>/comments` and accepted only when `author_association` is `OWNER`; a later `OWNER` comment beginning `Team mode withdrawn` ends it.
+- **Decision**: an issue comment from the owner's session beginning `Team mode authorized`, checked with `gh api .../issues/<n>/comments` and accepted only when `author_association` is `OWNER`, the comment was never edited (`updated_at` equals `created_at`) and no app posted it; a later such comment beginning `Team mode withdrawn` ends it. Only the coordinator session posts one, right after the owner's words; no agent posts or edits one, since every agent's `gh` runs under the owner's token and would also show `OWNER`.
 - **Rationale**: the repo is public, so anyone can comment; `author_association` is set by GitHub, not by the comment's text. The repo's owner is the only `OWNER`. #138's record (comment 8051032141, `OWNER`) already has this shape, so the check works on the issue that defines it. The withdrawal record makes the spec's edge case (team mode taken back) hold for a session that starts later.
 - **Alternatives rejected**: matching the login name only (a rename breaks it; `OWNER` is the relationship that matters); a label such as `team-mode` (collaborators can add labels, and a label holds no words or date); a PR comment (the PR is opened after the authorization must exist).
 
 ## 5. Where gate 3's approval is recorded
 
-- **Decision**: a `**Gate 3**:` line in tasks.md's header, written by the decision reviewer when no group A decision is open.
+- **Decision**: a `**Gate 3**:` line in tasks.md's header, written by the decision reviewer in its fix round after the Architect's review of the decision list, when no group A decision is open.
 - **Rationale**: it mirrors gate 2's Status line in spec.md, is committed with the files it approves, and is visible in the PR. The decision reviewer is the agent that checks the spec, plan and tasks agree and that nothing needs the owner, which is what gate 3 asks.
 - **Alternatives rejected**: the issue comment alone (not beside the files, and easy to miss at gate 4); a line in plan.md (the tasks are what the coder runs).
 
@@ -52,5 +52,5 @@ No NEEDS CLARIFICATION remained after the spec's clarifications. These are the p
 
 ## 9. The token rule
 
-- **Decision**: per stage, the sum of the total tokens each agent session's completion notice reports, fix rounds and resumed sessions included; never a context size or an estimate; "not reported" when missing.
+- **Decision**: per stage, the sum of the total tokens each agent session's completion notice reports, fix rounds and resumed sessions included (for a resumed session whose notice reports a running total, the increase since its previous notice); never a context size or an estimate; "not reported" when missing.
 - **Rationale**: the #136 record mixed context sizes with running totals. The completion notice is the one figure the coordinator can read for every session, so the rule is observable and repeatable.
