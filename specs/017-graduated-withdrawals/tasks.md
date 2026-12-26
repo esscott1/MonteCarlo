@@ -19,7 +19,7 @@ description: "Tasks for graduated withdrawals (#146)"
 
 ## Phase 1: Setup (baseline)
 
-- [ ] T001 Before any code change, record the baselines named in quickstart.md ("Before any code"), saving each result to the scratchpad `C:\Users\erics\AppData\Local\Temp\claude\s\886540339830\scratchpad\146-baseline\`, not the repo:
+- [X] T001 Before any code change, record the baselines named in quickstart.md ("Before any code"), saving each result to the scratchpad `C:\Users\erics\AppData\Local\Temp\claude\s\886540339830\scratchpad\146-baseline\`, not the repo:
   - a seeded `MonteCarloEngine.Run` output hash (three seeds of the runner's default inputs);
   - the Optimal page's default `/api/optimal` result bytes;
   - the main set's `EngineFingerprint`;
@@ -33,23 +33,23 @@ description: "Tasks for graduated withdrawals (#146)"
 
 **Purpose**: the engine applies a schedule and the API accepts it. Every story depends on this.
 
-- [ ] T002 [P] Write failing tests in new `MonteCarloSimulation.Core.Tests/WithdrawalChangeTests.cs`:
+- [X] T002 [P] Write failing tests in new `MonteCarloSimulation.Core.Tests/WithdrawalChangeTests.cs`:
   - `RetirementTimeline.Build` sets `RetirementYear.WithdrawalChange` to null before the first change, and to the latest change's amount at or after each change's year. Use changes out of order (years 20 and 5).
   - Each year's `RunYearDetail.Withdrawal` equals the amount in force × `InflationFactor` × `Fraction` (deterministic `StdDev = 0`, plan starting July 1, 2026, so year 0 is partial; a change in year 15 applies from January 1, 2041).
   - `BridgeNeed` (through a `BridgeAware` run before 59½) sums the changed amounts.
   - With an empty list, a seeded run equals the same run before the change (the existing engine tests cover this; add one explicit check comparing against `parameters.Withdrawal`).
-- [ ] T003 [P] Add a case to `MonteCarloSimulation.Core.Tests/LeanRunTests.cs`: with two withdrawal changes, `RunSimulator.Survives` matches the full `Simulate` exactly (outcome and every final balance) for each order, conversion target and funding rule.
-- [ ] T004 Create `MonteCarloSimulation.Core/WithdrawalChange.cs`: `public sealed record WithdrawalChange(int Year, double Amount)` with `public const int MaxChanges = 5;`, plus doc comments ("Amount: annual, today's dollars"; "Year: model year, 0 = the plan's first calendar year").
-- [ ] T005 In `MonteCarloSimulation.Core/SimulationParameters.cs` add `public IReadOnlyList<WithdrawalChange> WithdrawalChanges { get; set; } = [];` and `internal double WithdrawalChangeScale { get; set; } = 1;`, with comments: the scale multiplies changed amounts and only the Optimizer's `PathSimulator` sets it.
-- [ ] T006 In `MonteCarloSimulation.Core/RetirementTimeline.cs` add `double? WithdrawalChange` to `RetirementYear`. In `Build`, set it per year to the `Amount` of the change with the largest `Year` ≤ the year's index, else null. It is computed once per build, with no allocation per simulated year.
-- [ ] T007 In `MonteCarloSimulation.Core/RunSimulator.cs`:
+- [X] T003 [P] Add a case to `MonteCarloSimulation.Core.Tests/LeanRunTests.cs`: with two withdrawal changes, `RunSimulator.Survives` matches the full `Simulate` exactly (outcome and every final balance) for each order, conversion target and funding rule.
+- [X] T004 Create `MonteCarloSimulation.Core/WithdrawalChange.cs`: `public sealed record WithdrawalChange(int Year, double Amount)` with `public const int MaxChanges = 5;`, plus doc comments ("Amount: annual, today's dollars"; "Year: model year, 0 = the plan's first calendar year").
+- [X] T005 In `MonteCarloSimulation.Core/SimulationParameters.cs` add `public IReadOnlyList<WithdrawalChange> WithdrawalChanges { get; set; } = [];` and `internal double WithdrawalChangeScale { get; set; } = 1;`, with comments: the scale multiplies changed amounts and only the Optimizer's `PathSimulator` sets it.
+- [X] T006 In `MonteCarloSimulation.Core/RetirementTimeline.cs` add `double? WithdrawalChange` to `RetirementYear`. In `Build`, set it per year to the `Amount` of the change with the largest `Year` ≤ the year's index, else null. It is computed once per build, with no allocation per simulated year.
+- [X] T007 In `MonteCarloSimulation.Core/RunSimulator.cs`:
   - add `private static double PlannedWithdrawal(SimulationParameters p, RetirementYear y) => y.WithdrawalChange is double a ? a * p.WithdrawalChangeScale : p.Withdrawal;`;
   - use it for `spending` in `SimulateYear` (`PlannedWithdrawal(...) * year.InflationFactor * year.Fraction`, the same operand order as today) and in `BridgeNeed`.
 
   T002-T003 must now pass.
-- [ ] T008 [P] Copy `WithdrawalChanges` and `WithdrawalChangeScale` in `MonteCarloSimulation.Optimizer/ParametersCopy.cs`, and add the new property type's case to its test in `MonteCarloSimulation.Optimizer.Tests/OptimizerTests.cs`.
-- [ ] T009 [P] Copy `WithdrawalChanges` in `MonteCarloSimulation.StrategyLab/Scenario.cs` (`Scenario.Copy`), and add the new property type's case to its test in `MonteCarloSimulation.StrategyLab.Tests/StrategyLabTests.cs`.
-- [ ] T010 Create `MonteCarloSimulation.Web/WithdrawalChangeRequest.cs` following `MoneyArrivalRequest.cs`:
+- [X] T008 [P] Copy `WithdrawalChanges` and `WithdrawalChangeScale` in `MonteCarloSimulation.Optimizer/ParametersCopy.cs`, and add the new property type's case to its test in `MonteCarloSimulation.Optimizer.Tests/OptimizerTests.cs`.
+- [X] T009 [P] Copy `WithdrawalChanges` in `MonteCarloSimulation.StrategyLab/Scenario.cs` (`Scenario.Copy`), and add the new property type's case to its test in `MonteCarloSimulation.StrategyLab.Tests/StrategyLabTests.cs`.
+- [X] T010 Create `MonteCarloSimulation.Web/WithdrawalChangeRequest.cs` following `MoneyArrivalRequest.cs`:
   - `int Year` and `double Amount` (annual);
   - `static IReadOnlyList<WithdrawalChange> ToChanges(List<WithdrawalChangeRequest>)`, sorted by year;
   - `static void Validate(rows, retirementDate, years, retirementValid, errors)` with exactly data-model.md's rules and keys:
@@ -58,9 +58,9 @@ description: "Tasks for graduated withdrawals (#146)"
     - "amount < 0" → `withdrawalChanges[i].amount`: "Must be non-negative.";
     - "year outside 1 to last year" → `withdrawalChanges[i].year`: "Must be between 1 and {last} years after the plan starts." (last = `MoneyArrival.LastYear`, checked only when the date and horizon are valid);
     - "year repeated" → `withdrawalChanges[i].year` on each repeat: "Each year can have only one withdrawal change.".
-- [ ] T011 In `MonteCarloSimulation.Web/RunRequest.cs` add `public List<WithdrawalChangeRequest> WithdrawalChanges { get; set; } = [];`, map it in `ToParameters()`, and call `WithdrawalChangeRequest.Validate` in `Validate`.
-- [ ] T012 [P] Add `public const string GraduatedWithdrawals = "graduated-withdrawals";` in `MonteCarloSimulation.Web/Features.cs` (in the features list it keeps), and add `"graduated-withdrawals"` to `Tiers:Plus:Features` and `Tiers:Pro:Features` in `MonteCarloSimulation.Web/appsettings.json`.
-- [ ] T013 Build and run `dotnet test MonteCarlo.sln`. Repeat T001's measurements: every hash, the Optimal default bytes and the fingerprint must match exactly, and the timing must be within noise. Commit `#146 Core: withdrawal changes, the amount in force each year`.
+- [X] T011 In `MonteCarloSimulation.Web/RunRequest.cs` add `public List<WithdrawalChangeRequest> WithdrawalChanges { get; set; } = [];`, map it in `ToParameters()`, and call `WithdrawalChangeRequest.Validate` in `Validate`.
+- [X] T012 [P] Add `public const string GraduatedWithdrawals = "graduated-withdrawals";` in `MonteCarloSimulation.Web/Features.cs` (in the features list it keeps), and add `"graduated-withdrawals"` to `Tiers:Plus:Features` and `Tiers:Pro:Features` in `MonteCarloSimulation.Web/appsettings.json`.
+- [X] T013 Build and run `dotnet test MonteCarlo.sln`. Repeat T001's measurements: every hash, the Optimal default bytes and the fingerprint must match exactly, and the timing must be within noise. Commit `#146 Core: withdrawal changes, the amount in force each year`.
 
 **Checkpoint**: the engine runs a schedule, and nothing without one has changed.
 
@@ -72,11 +72,11 @@ description: "Tasks for graduated withdrawals (#146)"
 
 **Independent Test**: $7,500 with $6,500 in year 15. The year table plans the lower amount from 2041 (plan starting in 2026), More detail lists it, and survival is no lower than without the row.
 
-- [ ] T014 [P] [US1] Add a Core test in `MonteCarloSimulation.Core.Tests/WithdrawalChangeTests.cs` (SC-001, SC-002) using `RunSimulator.Survives` on the same 200 seeded paths (`SeededReturns`) for the owner's example household:
+- [X] T014 [P] [US1] Add a Core test in `MonteCarloSimulation.Core.Tests/WithdrawalChangeTests.cs` (SC-001, SC-002) using `RunSimulator.Survives` on the same 200 seeded paths (`SeededReturns`) for the owner's example household:
   - with order `TaxOptimized` and conversions off, every path that survives without a lower year-15 row also survives with it;
   - with the app's `Automatic` choice, the surviving count with the row is ≥ the count without;
   - a higher row gives ≤.
-- [ ] T015 [P] [US1] Add a Web test in new `MonteCarloSimulation.Web.Tests/GraduatedWithdrawalsTests.cs` (a Plus visitor via `PlusAppFactory`): `/api/run` with one row returns 200, echoes `parameters.withdrawalChanges`, and each run's year from the row's year on reports the changed amount inflated.
+- [X] T015 [P] [US1] Add a Web test in new `MonteCarloSimulation.Web.Tests/GraduatedWithdrawalsTests.cs` (a Plus visitor via `PlusAppFactory`): `/api/run` with one row returns 200, echoes `parameters.withdrawalChanges`, and each run's year from the row's year on reports the changed amount inflated.
 - [ ] T016 [P] [US1] Update `MonteCarloSimulation.Web.Tests/PagesTests.cs`:
   - the runner has seven tabs (Demographics, Asset Classes, Your Money, Other Income, Employment, Graduated Withdrawals, Annuity), and the Optimal page still six;
   - the new tab carries a display-only `graduated-withdrawals` badge;
@@ -109,7 +109,7 @@ description: "Tasks for graduated withdrawals (#146)"
 
 **Independent Test**: years 5 and 20 entered in reverse order apply in their own years. A repeated year, year 0, a year past the horizon and an empty field each stop the run on the tab.
 
-- [ ] T021 [P] [US2] Add Web tests in `MonteCarloSimulation.Web.Tests/GraduatedWithdrawalsTests.cs`, each 400 keyed exactly as data-model.md:
+- [X] T021 [P] [US2] Add Web tests in `MonteCarloSimulation.Web.Tests/GraduatedWithdrawalsTests.cs`, each 400 keyed exactly as data-model.md:
   - six rows → `withdrawalChanges`;
   - a negative amount → `withdrawalChanges[i].amount`;
   - year 0 and a year past `MoneyArrival.LastYear` → `withdrawalChanges[i].year`;
@@ -131,8 +131,8 @@ description: "Tasks for graduated withdrawals (#146)"
 
 **Independent Test**: as Free, the tab is badged and Add disabled, and a request with a row is a 403 on each runner endpoint.
 
-- [ ] T024 [P] [US3] Add Web tests in `MonteCarloSimulation.Web.Tests/GraduatedWithdrawalsTests.cs`: a Free visitor's request with a row is a 403 validation problem keyed `withdrawalChanges[0]` on `/api/run`, `/api/run/optimize` and `/api/run/optimize-social-security`. The same request without rows is not refused for that reason.
-- [ ] T025 [US3] Add `FreeTier.LockedWithdrawalChanges(RunRequest, Access)` in `MonteCarloSimulation.Web/FreeTier.cs`, next to `LockedAnnuity`: for each row, `withdrawalChanges[i]` → "Graduated withdrawals are a Plus feature." when `!access.Can(Features.GraduatedWithdrawals)`. Call it after `LockedAnnuity` at the three call sites in `MonteCarloSimulation.Web/Program.cs`.
+- [X] T024 [P] [US3] Add Web tests in `MonteCarloSimulation.Web.Tests/GraduatedWithdrawalsTests.cs`: a Free visitor's request with a row is a 403 validation problem keyed `withdrawalChanges[0]` on `/api/run`, `/api/run/optimize` and `/api/run/optimize-social-security`. The same request without rows is not refused for that reason.
+- [X] T025 [US3] Add `FreeTier.LockedWithdrawalChanges(RunRequest, Access)` in `MonteCarloSimulation.Web/FreeTier.cs`, next to `LockedAnnuity`: for each row, `withdrawalChanges[i]` → "Graduated withdrawals are a Plus feature." when `!access.Can(Features.GraduatedWithdrawals)`. Call it after `LockedAnnuity` at the three call sites in `MonteCarloSimulation.Web/Program.cs`.
 - [ ] T026 [US3] In `MonteCarloSimulation.Web/wwwroot/app.js`, clear the rows when the visitor loses the feature (`paywall:change`), the same way as `dropWhenLocked` for annuities (`app.js:274`), and keep `#graduated-add` locked through `data-requires`.
 - [ ] T027 [US3] Run the tests and commit `#146 Graduated withdrawals are a Plus feature, refused for Free by the server`.
 
@@ -144,13 +144,13 @@ description: "Tasks for graduated withdrawals (#146)"
 
 **Independent Test**: with rows, Optimize changes every amount by the same factor (within $1) and keeps the years; the following run lands near 80-85%.
 
-- [ ] T028 [P] [US5] Add tests in new `MonteCarloSimulation.Optimizer.Tests/GraduatedOptimizeTests.cs`:
+- [X] T028 [P] [US5] Add tests in new `MonteCarloSimulation.Optimizer.Tests/GraduatedOptimizeTests.cs`:
   - for a template with `Withdrawal = W0` and two changes, `PathSimulator.Probe(a, path)` equals (survival and after-tax money, exactly) a direct `RunSimulator.Survives` with `Withdrawal = a` and each change's amount × (a ÷ W0), with scale 1, on several paths;
   - with `W0 = 0`, probes leave the changes as entered;
   - `SpendingOptimizer.Optimize` on a template with changes completes, and a lower later change gives a `SpendAtMidpoint` ≥ the same template without it;
   - the default Optimal result is unchanged (T013's check covers bytes).
-- [ ] T029 [US5] In `MonteCarloSimulation.Optimizer/PathSimulator.cs`, store the template's `Withdrawal` as `_baseWithdrawal` in the constructor (before any probe). `Probe` and `SurvivesViaEngine` set `_parameters.WithdrawalChangeScale = _baseWithdrawal > 0 ? annualWithdrawal / _baseWithdrawal : 1` next to setting `Withdrawal`. Add a comment that this is how Optimize scales a graduated plan (research R3).
-- [ ] T030 [P] [US5] Add a Web test in `MonteCarloSimulation.Web.Tests/GraduatedWithdrawalsTests.cs`: a Plus `/api/run/optimize` with rows streams start, progress, result and done. `/api/run/optimize-social-security` with rows answers 200.
+- [X] T029 [US5] In `MonteCarloSimulation.Optimizer/PathSimulator.cs`, store the template's `Withdrawal` as `_baseWithdrawal` in the constructor (before any probe). `Probe` and `SurvivesViaEngine` set `_parameters.WithdrawalChangeScale = _baseWithdrawal > 0 ? annualWithdrawal / _baseWithdrawal : 1` next to setting `Withdrawal`. Add a comment that this is how Optimize scales a graduated plan (research R3).
+- [X] T030 [P] [US5] Add a Web test in `MonteCarloSimulation.Web.Tests/GraduatedWithdrawalsTests.cs`: a Plus `/api/run/optimize` with rows streams start, progress, result and done. `/api/run/optimize-social-security` with rows answers 200.
 - [ ] T031 [US5] In `MonteCarloSimulation.Web/wwwroot/app.js`, in Optimize's hand-off (`kind: 'optimized'`, about `app.js:1858`):
   - when the optimized request had rows and a starting monthly amount above 0, compute `factor = new monthly ÷ that monthly`, set each row's monthly amount to `Math.round(row × factor)` keeping its year, and add `handoff.scaledPercent`, shown by the note as `runner.handoff.scaled` ("Your withdrawal changes were scaled by the same amount ({percent})");
   - with a starting amount of 0 and rows, keep the rows and use `runner.handoff.startOnly`.

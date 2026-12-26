@@ -525,6 +525,39 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.False(twoErrors.TryGetProperty("annuities[0].cola", out _));
         }
 
+        // Graduated withdrawals (#146) are Plus: every row is refused on each of the Scenario runner's endpoints
+        [Fact]
+        public async Task AFreeVisitor_SendingGraduatedWithdrawals_GetsA403OnEachRow()
+        {
+            using var app = App();
+            var request = FreeRunRequest();
+            request.WithdrawalChanges = [new WithdrawalChangeRequest { Year = 5, Amount = 70_000 }, new WithdrawalChangeRequest { Year = 15, Amount = 50_000 }];
+
+            foreach (var path in new[] { "/api/run", "/api/run/optimize", "/api/run/optimize-social-security" })
+            {
+                var errors = await ErrorsAsync(await PostAsync(app, path, request), HttpStatusCode.Forbidden);
+                Assert.Equal("Graduated withdrawals are a Plus feature.", errors.GetProperty("withdrawalChanges[0]")[0].GetString());
+                Assert.Equal("Graduated withdrawals are a Plus feature.", errors.GetProperty("withdrawalChanges[1]")[0].GetString());
+            }
+
+            // Without rows the run isn't refused for them
+            using var plain = await PostAsync(app, "/api/run", FreeRunRequest());
+            Assert.Equal(HttpStatusCode.OK, plain.StatusCode);
+        }
+
+        [Fact]
+        public async Task APlusVisitor_MaySendGraduatedWithdrawals()
+        {
+            using var app = App();
+            string cookie = await UnlockAsync(Client(app), "plus", PlusCode);
+            var request = FreeRunRequest();
+            request.WithdrawalChanges = [new WithdrawalChangeRequest { Year = 5, Amount = 70_000 }];
+
+            using var response = await PostAsync(app, "/api/run", request, cookie);
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+
         // A planned purchase is an annuity too: Plus
         [Fact]
         public async Task AFreeVisitor_PlanningAnAnnuityPurchase_GetsA403()
