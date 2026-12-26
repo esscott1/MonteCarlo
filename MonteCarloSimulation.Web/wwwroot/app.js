@@ -282,6 +282,125 @@ function initAnnuity() {
     renumberAnnuities();
 }
 
+// The Graduated Withdrawals tab (Plus): up to five changes to the withdrawal, each a monthly amount in today's dollars
+// and a year after the plan starts, counted like Money arriving's (year N starts on January 1 of the plan's first calendar
+// year + N). From its year a change replaces the Monthly Withdrawal until a later one; the server sorts them. Each row is
+// made from #graduated-row-template (addWithdrawalChangeRow), its names carrying its place (graduatedAmount0,
+// graduatedYear0). Add is locked for a Free visitor (paywall.js), whose page then holds no rows.
+const MAX_WITHDRAWAL_CHANGES = 5; // Core's WithdrawalChange.MaxChanges
+
+const withdrawalChangeRows = () => [...document.querySelectorAll('#graduated-rows > .graduated-row')];
+// A row's field by its name without the index: Amount, Year
+const withdrawalChangeInput = (row, field) => row.querySelector(`[name^="graduated${field}"]`);
+
+// Each row's names and heading follow its place; Add hides at five, and the "none" line shows at none
+function renumberWithdrawalChanges() {
+    const rows = withdrawalChangeRows();
+    rows.forEach((row, i) => {
+        row.querySelectorAll('[name^="graduated"]').forEach((input) => { input.name = input.name.replace(/\d*$/, String(i)); });
+        row.querySelector('.graduated-row-title').textContent = t('runner.graduated.rowTitle', { n: i + 1 });
+    });
+    document.getElementById('graduated-add').hidden = rows.length >= MAX_WITHDRAWAL_CHANGES;
+    document.getElementById('graduated-none').hidden = rows.length > 0;
+    updateWithdrawalChanges();
+}
+
+// Each row's year, checked as the server does (WithdrawalChangeRequest.Validate): from 1 to the plan's last model year
+// (as money arriving's, Inputs.lastArrivalYear), and once each - every repeat is flagged. An empty field is left to its
+// own required check. A valid row names the calendar year its change starts in.
+function updateWithdrawalChanges() {
+    const last = Inputs.lastArrivalYear(form);
+    const retire = form.elements['retirementDate'].value;
+    const first = isIsoDate(retire) ? Number(retire.slice(0, 4)) : null;
+    const rows = withdrawalChangeRows();
+    const years = rows.map((row) => withdrawalChangeInput(row, 'Year').value);
+    rows.forEach((row, i) => {
+        const input = withdrawalChangeInput(row, 'Year');
+        const year = Number(input.value);
+        let message = '';
+        if (input.value !== '' && Number.isInteger(year)) {
+            if (year < 1 || (last !== null && year > last)) message = t('inputs.graduated.yearRange', { n: i + 1, last: last ?? 1 });
+            else if (years.filter((y) => y !== '' && Number(y) === year).length > 1) message = t('inputs.graduated.duplicate', { n: i + 1, year });
+        }
+        input.setCustomValidity(message);
+        const valid = input.value !== '' && Number.isInteger(year) && !message;
+        row.querySelector('.graduated-when').textContent = valid && first !== null ? t('runner.graduated.when', { year: first + year }) : '';
+    });
+}
+
+// A new row: given values ({ monthly, year }), or the Monthly Withdrawal five years after the latest row
+function addWithdrawalChangeRow(values) {
+    const row = document.getElementById('graduated-row-template').content.firstElementChild.cloneNode(true);
+    I18n.applyStatic(row);
+    const amount = withdrawalChangeInput(row, 'Amount');
+    const year = withdrawalChangeInput(row, 'Year');
+    if (values) {
+        amount.value = formatWithCommas(String(values.monthly));
+        year.value = values.year;
+    } else {
+        amount.value = form.elements['withdrawal'].value || amount.value;
+        const latest = Math.max(0, ...withdrawalChangeRows().map((r) => Number(withdrawalChangeInput(r, 'Year').value) || 0));
+        const last = Inputs.lastArrivalYear(form);
+        year.value = last !== null ? Math.max(1, Math.min(latest + 5, last)) : latest + 5;
+    }
+    document.getElementById('graduated-rows').append(row);
+    Inputs.initMoneyInput(amount);
+    renumberWithdrawalChanges();
+    // Locked or outlined like every other paid input, for the visitor's tier
+    window.Paywall?.applyLocks?.();
+    Inputs.sizeInputs(form);
+    return row;
+}
+
+function clearWithdrawalChanges() {
+    withdrawalChangeRows().forEach((row) => row.remove());
+    renumberWithdrawalChanges();
+}
+
+// The rows as /api/run takes them: annual amounts (monthly × 12), in the page's order
+function readWithdrawalChanges() {
+    return withdrawalChangeRows().map((row) => ({
+        year: Number(withdrawalChangeInput(row, 'Year').value),
+        amount: parseNumber(withdrawalChangeInput(row, 'Amount').value) * 12,
+    }));
+}
+
+// Replaces the rows with these (annual amounts, as a request has them)
+function setWithdrawalChanges(changes) {
+    clearWithdrawalChanges();
+    (changes ?? []).slice(0, MAX_WITHDRAWAL_CHANGES)
+        .forEach((change) => addWithdrawalChangeRow({ monthly: Math.round(change.amount / 12 * 100) / 100, year: change.year }));
+}
+
+function initGraduatedWithdrawals() {
+    const add = document.getElementById('graduated-add');
+    add.addEventListener('click', () => {
+        if (withdrawalChangeRows().length >= MAX_WITHDRAWAL_CHANGES) return;
+        const amount = withdrawalChangeInput(addWithdrawalChangeRow(), 'Amount');
+        amount.focus();
+        amount.select();
+    });
+    const rows = document.getElementById('graduated-rows');
+    rows.addEventListener('click', (e) => {
+        const remove = e.target.closest('.graduated-remove');
+        if (!remove) return;
+        remove.closest('.graduated-row').remove();
+        renumberWithdrawalChanges();
+        add.focus();
+    });
+    rows.addEventListener('input', updateWithdrawalChanges);
+    // The plan's last year and first calendar year come from the horizon and the plan start date
+    for (const name of ['retirementDate', 'years']) {
+        for (const type of ['input', 'change']) form.elements[name].addEventListener(type, updateWithdrawalChanges);
+    }
+    // A Free visitor sends no rows (the server would refuse them), so a tier that loses the feature loses its rows
+    const dropWhenLocked = () => { if (!Paywall.can('graduated-withdrawals')) clearWithdrawalChanges(); };
+    document.addEventListener('paywall:change', dropWhenLocked);
+    Paywall.ready.then(dropWhenLocked);
+    document.addEventListener('i18n:change', renumberWithdrawalChanges);
+    renumberWithdrawalChanges();
+}
+
 // The app's one COLA, as Core's Annuity has it (ColaIncrease, ColaFirstYearFactor; PagesTests keeps them equal): 2% each
 // January, and a first year's payment 10% below a level annuity's for the same money.
 const COLA_RATE = 0.02;
@@ -936,6 +1055,19 @@ function employmentLine(parameters) {
     return `<p>${t('runner.employmentLine', { amount: formatCurrency(job.monthlyGross), start: formatAsOf(job.start), end: formatAsOf(job.end) })}</p>`;
 }
 
+// The run's withdrawal changes, by year: each one's monthly amount in today's dollars, its year and calendar year
+function graduatedLine(parameters) {
+    const changes = [...(parameters.withdrawalChanges ?? [])].sort((a, b) => a.year - b.year);
+    if (!changes.length) return '';
+    const retired = new Date(`${parameters.retirementDate}T00:00:00Z`).getUTCFullYear();
+    const list = changes.map((change) => t('runner.graduatedLine.change', {
+        amount: formatCurrency(change.amount / 12),
+        year: change.year,
+        calendarYear: retired + change.year,
+    })).join('; ');
+    return `<p>${t('runner.graduatedLine', { changes: list })}</p>`;
+}
+
 // The annuities the run included: what each pays from when, any yearly increase, and how its payments are taxed; a
 // planned one also when and with what it's bought, and how many runs bought it in full (else the share they bought on
 // average, and how many fell short before its purchase)
@@ -1054,7 +1186,7 @@ function renderSummary(view) {
         cash: formatAllocation(mix.cashWeight * 100),
         mean: formatPercent(parameters.mean),
         stdDev: formatPercent(parameters.stdDev),
-    })}</p>${parameters.filingStatus === 'MarriedJoint' ? `<p>${t('runner.filingMarried')}</p>` : ''}${employmentLine(parameters)}${arrivalsLine(parameters)}${annuityLine(parameters, result)}`;
+    })}</p>${parameters.filingStatus === 'MarriedJoint' ? `<p>${t('runner.filingMarried')}</p>` : ''}${graduatedLine(parameters)}${employmentLine(parameters)}${arrivalsLine(parameters)}${annuityLine(parameters, result)}`;
 
     if (result.outOfMoneyCount > 0) {
         const survival = 1 - (result.outOfMoneyCount / parameters.iterations);
@@ -1431,6 +1563,8 @@ function runRequest() {
         iterations: Number(formData.get('iterations')),
         // Entered per month; the model and API work in annual amounts.
         withdrawal: parseNumber(formData.get('withdrawal')) * 12,
+        // The Graduated Withdrawals tab's changes (none for a Free visitor, whose rows are cleared)
+        withdrawalChanges: readWithdrawalChanges(),
         birthdate: formData.get('birthdate'),
         retirementDate: formData.get('retirementDate'),
         initialTaxableBalance: parseNumber(formData.get('initialTaxableBalance')),
@@ -1627,6 +1761,8 @@ function applySimulatorHandoff() {
     form.elements['enableRothConversions'].checked = h.enableRothConversions;
     clearAnnuities();
     addHandoffAnnuities(h.annuities);
+    // The Optimal page has no withdrawal changes, so its plan runs without any
+    clearWithdrawalChanges();
     Inputs.setAssetMix(form, h.assetMix);
     updateBalanceTotals();
     Inputs.refreshAccountTotals(form);
@@ -1691,6 +1827,12 @@ function arrivalAnnuitiesText(annuities) {
     })}`).join('') + ` ${t('runner.handoff.futureRate')}`;
 }
 
+// Optimize's sentence about the withdrawal changes it scaled with the starting amount, or kept when that was 0
+function scaledText(scaled) {
+    if (!scaled) return '';
+    return ` ${scaled.startOnly ? t('runner.handoff.startOnly') : t('runner.handoff.scaled', { percent: percent1(scaled.factor) })}`;
+}
+
 function handoffText() {
     const saleTax = (annuity) => (annuity?.saleTax > 0.5 ? ` ${t('runner.handoff.saleTax', { tax: formatCurrency(annuity.saleTax) })}` : '');
     if (handoff.kind === 'shared')
@@ -1719,7 +1861,8 @@ function handoffText() {
                 cola: a.cola ? t('runner.optimized.cola') : '',
             })}` : '')
             + saleTax(a)
-            + arrivalAnnuitiesText(handoff.annuities);
+            + arrivalAnnuitiesText(handoff.annuities)
+            + scaledText(handoff.scaled);
     }
     // The Optimal page's hand-off: the spend survived the midpoint of the range it was found with (82.5% without one)
     return t('runner.handoff', {
@@ -1855,7 +1998,19 @@ function applyOptimized(optimum, request) {
     // after money arrives lower no balance entered here: they're paid from it in each market on their date
     const annuities = [...(annuity ? [annuity] : []), ...arrivalHandoffAnnuities(optimum)];
     addHandoffAnnuities(annuities);
-    handoff = { kind: 'optimized', withdrawalMonthly: monthly, recommendedAge: r.age, annuity, annuities };
+    // Withdrawal changes: Optimize found one factor for the starting amount and every change (PathSimulator), so each
+    // change is the one entered times the starting amount's factor, years kept. With a starting amount of 0 it found the
+    // start alone and the changes stay as entered.
+    const changes = request.withdrawalChanges ?? [];
+    let scaled = null;
+    if (changes.length > 0 && request.withdrawal > 0) {
+        const factor = r.spendAtMidpoint / request.withdrawal;
+        setWithdrawalChanges(changes.map((change) => ({ year: change.year, amount: Math.round(change.amount / 12 * factor) * 12 })));
+        scaled = { factor };
+    } else if (changes.length > 0) {
+        scaled = { startOnly: true };
+    }
+    handoff = { kind: 'optimized', withdrawalMonthly: monthly, recommendedAge: r.age, annuity, annuities, scaled };
 }
 
 // Optimize Social Security (Other Income, Plus: the full Optimizer's choice of claiming age). Its flyout holds the
@@ -2101,6 +2256,9 @@ function applyScenarioRequest(r) {
         refreshAnnuityRate();
     }
 
+    // The withdrawal changes (version 4 links; older ones have none), unless they're locked
+    if (!document.getElementById('graduated-add').classList.contains('locked')) setWithdrawalChanges(r.withdrawalChanges ?? []);
+
     // Field by field rather than Inputs.setAssetMix, which would also fill a Free visitor's locked returns
     ['stockAllocation', 'bondAllocation', 'cashAllocation', 'stockReturn', 'stockStdDev', 'bondReturn', 'bondStdDev', 'cashReturn', 'cashStdDev']
         .forEach((name) => set(name, String(Number((r[name] * 100).toFixed(4)))));
@@ -2141,6 +2299,7 @@ Inputs.initMoneyArrivals(form);
 Inputs.sizeInputs(form);
 initSocialSecurityDefault();
 initEmployment();
+initGraduatedWithdrawals();
 initAnnuity();
 initAnnuityRate();
 Inputs.initCollapsibleInputs(form);

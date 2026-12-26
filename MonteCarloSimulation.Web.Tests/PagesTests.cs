@@ -156,7 +156,7 @@ namespace MonteCarloSimulation.Web.Tests
         {
             string html = await GetAsync("/optimal.html");
 
-            // The runner's six tabs, in order; the first is selected
+            // The runner's tabs but Graduated Withdrawals, in order; the first is selected
             var tabs = Regex.Matches(html, @"role=""tab"" id=""(tab-\w+)"" aria-controls=""(panel-\w+)"" aria-selected=""(\w+)""");
             Assert.Equal(new[] { "tab-demographics", "tab-assets", "tab-money", "tab-income", "tab-employment", "tab-annuity" }, tabs.Select(m => m.Groups[1].Value));
             Assert.Equal(new[] { "true", "false", "false", "false", "false", "false" }, tabs.Select(m => m.Groups[3].Value));
@@ -241,13 +241,14 @@ namespace MonteCarloSimulation.Web.Tests
         {
             string html = await GetAsync("/index.html");
 
-            // Six tabs, in order, each controlling its panel; the first is selected
+            // Seven tabs, in order, each controlling its panel (Annuity last); the first is selected
             var tabs = Regex.Matches(html, @"role=""tab"" id=""(tab-\w+)"" aria-controls=""(panel-\w+)"" aria-selected=""(\w+)""");
-            Assert.Equal(new[] { "tab-demographics", "tab-assets", "tab-money", "tab-income", "tab-employment", "tab-annuity" }, tabs.Select(m => m.Groups[1].Value));
-            Assert.Equal(new[] { "true", "false", "false", "false", "false", "false" }, tabs.Select(m => m.Groups[3].Value));
-            // The Annuity tab is Plus: a pill in its label, only to look at (the tab is already a button); its text in a
-            // span, so switching language doesn't replace the pill
+            Assert.Equal(new[] { "tab-demographics", "tab-assets", "tab-money", "tab-income", "tab-employment", "tab-graduated", "tab-annuity" }, tabs.Select(m => m.Groups[1].Value));
+            Assert.Equal(new[] { "true", "false", "false", "false", "false", "false", "false" }, tabs.Select(m => m.Groups[3].Value));
+            // The Annuity and Graduated Withdrawals tabs are Plus: a pill in each label, only to look at (the tab is already
+            // a button); its text in a span, so switching language doesn't replace the pill
             Assert.Matches(@"id=""tab-annuity""[^>]*><span data-i18n=""runner.tab.annuity"">[^<]*</span> <span class=""paid-badge tab-badge"" data-feature=""annuity"" data-display-only hidden></span></button>", html);
+            Assert.Matches(@"id=""tab-graduated""[^>]*><span data-i18n=""runner.tab.graduated"">[^<]*</span> <span class=""paid-badge tab-badge"" data-feature=""graduated-withdrawals"" data-display-only hidden></span></button>", html);
             foreach (Match tab in tabs)
                 Assert.True(HasId(html, tab.Groups[2].Value));
 
@@ -272,6 +273,13 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.All(new[] { "annuityMonthlyAmount", "annuityInvestment", "annuityPaidWith", "annuityPurchaseDate", "annuityType", "annuityStartDate", "annuityTaxDeferred", "annuityCola", "annuitySex" },
                 name => Assert.Contains($@"name=""{name}""", Panel("panel-annuity")));
             Assert.Contains(@"id=""annuity-add""", Panel("panel-annuity"));
+            // Graduated Withdrawals: its rows' fields in their template (app.js numbers them), Add to make one, a badge spot
+            // that stays visible once enabled, and no rows to start
+            string graduated = Panel("panel-graduated");
+            Assert.All(new[] { "graduatedAmount", "graduatedYear" }, name => Assert.Contains($@"name=""{name}""", graduated));
+            Assert.Contains(@"<template id=""graduated-row-template"">", graduated);
+            Assert.Contains(@"<span class=""paid-badge"" data-feature=""graduated-withdrawals"" hidden></span>", graduated);
+            Assert.Matches(@"<div class=""graduated-rows"" id=""graduated-rows""></div>", graduated);
 
             // Asset Classes: each class's allocation (60/30/10), return and std. dev. (8/19, 4.5/4, 3.5/1),
             // and the stock-bond correlation (0.1)
@@ -463,6 +471,8 @@ namespace MonteCarloSimulation.Web.Tests
             {
                 // A Free visitor can't add an annuity: Add annuity is locked (paywall.js disables a locked button)
                 Assert.Matches(@"id=""annuity-add"" data-requires=""annuity""", html);
+                // Nor a withdrawal change
+                Assert.Matches(@"id=""graduated-add"" data-requires=""graduated-withdrawals""", html);
                 Assert.Matches(@"name=""annuityCola""[^>]*data-requires=""annuity-cola"" data-free-value=""false""", html);
             }
             // Both pages: the annuitant's gender (Pro) locks at Male

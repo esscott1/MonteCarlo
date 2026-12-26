@@ -470,6 +470,39 @@ body.wide {
     display: none;
 }
 
+/* The Graduated Withdrawals tab (Scenario runner): up to five changes (app.js addWithdrawalChangeRow), each a box headed
+   "Change 1" with its monthly amount and year side by side, and the calendar year it starts in under them */
+.graduated-head {
+    margin: 0;
+}
+
+.graduated-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.graduated-rows:empty,
+#graduated-none[hidden] {
+    display: none;
+}
+
+.field-grid fieldset.graduated-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.5rem 0.75rem;
+    padding: 0.5rem 0.75rem 0.75rem;
+}
+
+.graduated-when {
+    flex-basis: 100%;
+}
+
+.graduated-when:empty {
+    display: none;
+}
+
 /* The Optimizer's read-only Annuity tab: what it decided, shown in fields nobody edits */
 .tabs-tile input.display-only {
     border: 1px solid var(--border);

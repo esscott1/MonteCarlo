@@ -1,8 +1,10 @@
 // A Scenario runner link (Share scenario): the inputs of a run, as /api/run takes them, packed into the page's hash -
-// index.html#s=3.<base64url> - so the link holds every number and nothing is stored. The values only, no field names,
+// index.html#s=4.<base64url> - so the link holds every number and nothing is stored. The values only, no field names,
 // joined by ~ in a version's fixed order. A version's order never changes: a new input means a new version beside it,
-// which old links still decode with. Version 3 (written now): version 2's values, then the job - its gross monthly pay,
-// and when that's above 0 its start and end dates (EMPLOYMENT_FIELDS). Version 2 (read only): FIELDS, then the
+// which old links still decode with. Version 4 (written now): version 3's values, then the Graduated Withdrawals tab's
+// changes (a count, 0 to 5, then each one's WITHDRAWAL_CHANGE_FIELDS: its monthly amount and its year). Version 3 (read
+// only): version 2's values, then the job - its gross monthly pay, and when that's above 0 its start and end dates
+// (EMPLOYMENT_FIELDS); it opens with no withdrawal changes, as do versions 1 and 2. Version 2 (read only): FIELDS, then the
 // money-arriving rows (a count, then each row's ARRIVAL_FIELDS) and the annuities (a count, then each one's
 // ANNUITY_FIELDS); it opens with no job. Version 1 (read only): one inheritance among its fields and an annuity whose
 // values follow when it's included; it opens as one row of each, with no job.
@@ -12,7 +14,7 @@
 // Also which paid features a link's inputs use (mirroring FreeTier.LockedInputs/LockedAnnuity and SplitAccounts), so
 // app.js can send a visitor without them to the access page first. No page text here; app.js says what happened.
 window.ScenarioLink = (function () {
-    const VERSION = '3';
+    const VERSION = '4';
     const MAX_ROWS = 3;
 
     // [request field, how it's written]: num as is, monthly the annual amount ÷ 12 (as the page shows it), pct a fraction
@@ -43,6 +45,9 @@ window.ScenarioLink = (function () {
     const ANNUITY_FIELDS = [...V1_ANNUITY_FIELDS, ['paidWith', PAID_WITH], ['purchaseDate', 'date?']];
     // Version 3's job, after the annuities: the pay, then its dates only when there's pay
     const EMPLOYMENT_FIELDS = [['monthlyGross', 'num'], ['startDate', 'date'], ['endDate', 'date']];
+    // Version 4's withdrawal changes, after the job: each one's amount per month (as the page shows it) and its year
+    const WITHDRAWAL_CHANGE_FIELDS = [['amount', 'monthly'], ['year', 'num']];
+    const MAX_WITHDRAWAL_CHANGES = 5;
 
     // Version 1's order: FIELDS with the one inheritance after the Social Security start date and the annuity flag last,
     // then, when it's flagged, the annuity's values (V1_ANNUITY_FIELDS)
@@ -94,6 +99,7 @@ window.ScenarioLink = (function () {
     function encode(request) {
         const arrivals = (request.moneyArrivals ?? []).slice(0, MAX_ROWS);
         const annuities = (request.annuities ?? []).slice(0, MAX_ROWS);
+        const changes = (request.withdrawalChanges ?? []).slice(0, MAX_WITHDRAWAL_CHANGES);
         const values = [
             ...FIELDS.map(([name, how]) => write(request[name], how)),
             String(arrivals.length),
@@ -105,6 +111,8 @@ window.ScenarioLink = (function () {
             ...(request.employment?.monthlyGross > 0
                 ? EMPLOYMENT_FIELDS.map(([name, how]) => write(request.employment[name], how))
                 : ['0']),
+            String(changes.length),
+            ...changes.flatMap((change) => WITHDRAWAL_CHANGE_FIELDS.map(([name, how]) => write(change[name], how))),
         ];
         return `s=${VERSION}.${toBase64Url(values.join('~'))}`;
     }
@@ -129,16 +137,16 @@ window.ScenarioLink = (function () {
         return true;
     }
 
-    // A count of rows: 0 to 3, nothing else
-    const count = (text) => (/^[0-3]$/.test(text ?? '') ? Number(text) : undefined);
+    // A count of rows: 0 to 3 (0 to 5 withdrawal changes), nothing else
+    const count = (text, max = MAX_ROWS) => (/^\d$/.test(text ?? '') && Number(text) <= max ? Number(text) : undefined);
 
-    // Versions 2 and 3: version 3 adds the job after the annuities
+    // Versions 2, 3 and 4: version 3 adds the job after the annuities, and version 4 the withdrawal changes after the job
     function decodeV2(values, version) {
         const request = {};
         if (!readInto(request, FIELDS, values, 0)) return null;
         let at = FIELDS.length;
-        const rows = (fields) => {
-            const n = count(values[at++]);
+        const rows = (fields, max) => {
+            const n = count(values[at++], max);
             if (n === undefined) return null;
             const list = [];
             for (let i = 0; i < n; i++, at += fields.length) {
@@ -155,7 +163,8 @@ window.ScenarioLink = (function () {
         if (request.annuities.some((annuity) => annuity.type === 'dia' && !annuity.startDate)) return null;
         request.annuities = request.annuities.map((annuity) => mapArrivalPurchase(annuity, request));
         request.employment = null;
-        if (version === '3') {
+        request.withdrawalChanges = [];
+        if (version !== '2') {
             const pay = read(values[at], 'num');
             if (pay === undefined || pay < 0) return null;
             if (pay > 0) {
@@ -166,6 +175,10 @@ window.ScenarioLink = (function () {
             } else {
                 at += 1;
             }
+        }
+        if (version === '4') {
+            request.withdrawalChanges = rows(WITHDRAWAL_CHANGE_FIELDS, MAX_WITHDRAWAL_CHANGES);
+            if (!request.withdrawalChanges) return null;
         }
         return at === values.length ? request : null;
     }
@@ -205,6 +218,7 @@ window.ScenarioLink = (function () {
         request.moneyArrivals = newMoney !== 0 ? [{ amount: newMoney, years: yearNewMoney, kind: 'afterTax' }] : [];
         request.annuities = withAnnuity ? [annuity] : [];
         request.employment = null;
+        request.withdrawalChanges = [];
         return request;
     }
 
@@ -212,7 +226,7 @@ window.ScenarioLink = (function () {
     // is taken whole or not at all.
     function decode(hash) {
         const m = /^#?s=(\d+)\.([A-Za-z0-9_-]+)$/.exec(hash || '');
-        if (!m || !['1', '2', VERSION].includes(m[1])) return null;
+        if (!m || !['1', '2', '3', VERSION].includes(m[1])) return null;
         let values;
         try {
             values = fromBase64Url(m[2]).split('~');
@@ -237,6 +251,7 @@ window.ScenarioLink = (function () {
         if (Object.keys(defaults.assetMix).some((name) => Math.abs(request[name] - defaults.assetMix[name]) > 1e-9)) needed.push('custom-returns');
         if (annuities.length > 0) needed.push('annuity');
         if (annuities.some((annuity) => annuity.cola)) needed.push('annuity-cola');
+        if ((request.withdrawalChanges ?? []).length > 0) needed.push('graduated-withdrawals');
         const shares = defaults.shares;
         if (shares) {
             const roth = request.initialRothBasis + request.initialRothUnrealizedGain;

@@ -77,12 +77,12 @@ description: "Tasks for graduated withdrawals (#146)"
   - with the app's `Automatic` choice, the surviving count with the row is ≥ the count without;
   - a higher row gives ≤.
 - [X] T015 [P] [US1] Add a Web test in new `MonteCarloSimulation.Web.Tests/GraduatedWithdrawalsTests.cs` (a Plus visitor via `PlusAppFactory`): `/api/run` with one row returns 200, echoes `parameters.withdrawalChanges`, and each run's year from the row's year on reports the changed amount inflated.
-- [ ] T016 [P] [US1] Update `MonteCarloSimulation.Web.Tests/PagesTests.cs`:
+- [X] T016 [P] [US1] Update `MonteCarloSimulation.Web.Tests/PagesTests.cs`:
   - the runner has seven tabs (Demographics, Asset Classes, Your Money, Other Income, Employment, Graduated Withdrawals, Annuity), and the Optimal page still six;
   - the new tab carries a display-only `graduated-withdrawals` badge;
   - the panel has a visible badge spot that stays when enabled;
   - `#graduated-add` has `data-requires="graduated-withdrawals"`.
-- [ ] T017 [US1] In `MonteCarloSimulation.Web/wwwroot/index.html` add, between Employment and Annuity:
+- [X] T017 [US1] In `MonteCarloSimulation.Web/wwwroot/index.html` add, between Employment and Annuity:
   - the `tab-graduated` button, with its text in a `data-i18n="runner.tab.graduated"` span plus `<span class="paid-badge tab-badge" data-feature="graduated-withdrawals" data-display-only hidden></span>`;
   - `panel-graduated` with:
     - a heading carrying a visible `paid-badge` spot;
@@ -91,13 +91,13 @@ description: "Tasks for graduated withdrawals (#146)"
     - `<template id="graduated-row-template">`: a `fieldset.graduated-row` with a legend, a Monthly amount money field, a Year of retirement number field (min 1) and a Remove button.
 
   Use `data-i18n` keys throughout and no width styles.
-- [ ] T018 [US1] In `MonteCarloSimulation.Web/wwwroot/app.js` (research R6):
+- [X] T018 [US1] In `MonteCarloSimulation.Web/wwwroot/app.js` (research R6):
   - `initGraduatedWithdrawals()`, `addWithdrawalChangeRow(values)`, `renumberWithdrawalChanges()` (names `graduatedAmount{i}`/`graduatedYear{i}`, legends "Change {n}"), `readWithdrawalChanges()` (annual = monthly × 12), `setWithdrawalChanges(rows)` and `clearWithdrawalChanges()`;
   - money formatting and `Inputs.sizeInputs` for new rows;
   - add `withdrawalChanges: Paywall.can('graduated-withdrawals') ? readWithdrawalChanges() : []` to the submit payload (next to `withdrawal`, about `app.js:1433`);
   - call init at startup.
-- [ ] T019 [US1] In `MonteCarloSimulation.Web/wwwroot/app.js`, add a More detail line `graduatedLine(parameters)` from the echoed `parameters.withdrawalChanges`, sorted by year: each change's monthly amount in today's dollars, its year and its calendar year. Leave it out when there are none.
-- [ ] T020 [US1] Run the tests (T014-T016 pass) and commit `#146 Graduated Withdrawals tab: one change applies from its year`.
+- [X] T019 [US1] In `MonteCarloSimulation.Web/wwwroot/app.js`, add a More detail line `graduatedLine(parameters)` from the echoed `parameters.withdrawalChanges`, sorted by year: each change's monthly amount in today's dollars, its year and its calendar year. Leave it out when there are none.
+- [X] T020 [US1] Run the tests (T014-T016 pass) and commit `#146 Graduated Withdrawals tab: one change applies from its year`.
 
 **Checkpoint**: US1 works for a Plus visitor.
 
@@ -116,12 +116,12 @@ description: "Tasks for graduated withdrawals (#146)"
   - a repeated year → both rows' `.year`.
 
   Two valid rows out of order → 200, applied by year.
-- [ ] T022 [US2] In `MonteCarloSimulation.Web/wwwroot/app.js`:
+- [X] T022 [US2] In `MonteCarloSimulation.Web/wwwroot/app.js`:
   - `#graduated-add` hides at `WithdrawalChange` max 5 and `#graduated-none` shows at 0;
   - Remove renumbers;
   - `updateWithdrawalChangeValidity()` sets custom validity per row: year required, 1 to `Inputs`' last-year helper (as the money rows use for `inputs.arrivalYearsMax`), no repeated year (each repeat), amount required and ≥ 0. Keys: `inputs.graduated.yearRange`, `.duplicate`, `.required`.
   - It runs on row input and on horizon or plan-start changes, so an invalid row opens the tab through `initTabs`.
-- [ ] T023 [US2] Run the tests and commit `#146 Several withdrawal changes, checked before running`.
+- [X] T023 [US2] Run the tests and commit `#146 Several withdrawal changes, checked before running`.
 
 ---
 
@@ -133,8 +133,8 @@ description: "Tasks for graduated withdrawals (#146)"
 
 - [X] T024 [P] [US3] Add Web tests in `MonteCarloSimulation.Web.Tests/GraduatedWithdrawalsTests.cs`: a Free visitor's request with a row is a 403 validation problem keyed `withdrawalChanges[0]` on `/api/run`, `/api/run/optimize` and `/api/run/optimize-social-security`. The same request without rows is not refused for that reason.
 - [X] T025 [US3] Add `FreeTier.LockedWithdrawalChanges(RunRequest, Access)` in `MonteCarloSimulation.Web/FreeTier.cs`, next to `LockedAnnuity`: for each row, `withdrawalChanges[i]` → "Graduated withdrawals are a Plus feature." when `!access.Can(Features.GraduatedWithdrawals)`. Call it after `LockedAnnuity` at the three call sites in `MonteCarloSimulation.Web/Program.cs`.
-- [ ] T026 [US3] In `MonteCarloSimulation.Web/wwwroot/app.js`, clear the rows when the visitor loses the feature (`paywall:change`), the same way as `dropWhenLocked` for annuities (`app.js:274`), and keep `#graduated-add` locked through `data-requires`.
-- [ ] T027 [US3] Run the tests and commit `#146 Graduated withdrawals are a Plus feature, refused for Free by the server`.
+- [X] T026 [US3] In `MonteCarloSimulation.Web/wwwroot/app.js`, clear the rows when the visitor loses the feature (`paywall:change`), the same way as `dropWhenLocked` for annuities (`app.js:274`), and keep `#graduated-add` locked through `data-requires`.
+- [X] T027 [US3] Run the tests and commit `#146 Graduated withdrawals are a Plus feature, refused for Free by the server`.
 
 ---
 
@@ -151,10 +151,10 @@ description: "Tasks for graduated withdrawals (#146)"
   - the default Optimal result is unchanged (T013's check covers bytes).
 - [X] T029 [US5] In `MonteCarloSimulation.Optimizer/PathSimulator.cs`, store the template's `Withdrawal` as `_baseWithdrawal` in the constructor (before any probe). `Probe` and `SurvivesViaEngine` set `_parameters.WithdrawalChangeScale = _baseWithdrawal > 0 ? annualWithdrawal / _baseWithdrawal : 1` next to setting `Withdrawal`. Add a comment that this is how Optimize scales a graduated plan (research R3).
 - [X] T030 [P] [US5] Add a Web test in `MonteCarloSimulation.Web.Tests/GraduatedWithdrawalsTests.cs`: a Plus `/api/run/optimize` with rows streams start, progress, result and done. `/api/run/optimize-social-security` with rows answers 200.
-- [ ] T031 [US5] In `MonteCarloSimulation.Web/wwwroot/app.js`, in Optimize's hand-off (`kind: 'optimized'`, about `app.js:1858`):
+- [X] T031 [US5] In `MonteCarloSimulation.Web/wwwroot/app.js`, in Optimize's hand-off (`kind: 'optimized'`, about `app.js:1858`):
   - when the optimized request had rows and a starting monthly amount above 0, compute `factor = new monthly ÷ that monthly`, set each row's monthly amount to `Math.round(row × factor)` keeping its year, and add `handoff.scaledPercent`, shown by the note as `runner.handoff.scaled` ("Your withdrawal changes were scaled by the same amount ({percent})");
   - with a starting amount of 0 and rows, keep the rows and use `runner.handoff.startOnly`.
-- [ ] T032 [US5] Run the tests and commit `#146 Optimize scales a graduated plan by one factor`.
+- [X] T032 [US5] Run the tests and commit `#146 Optimize scales a graduated plan by one factor`.
 
 ---
 
@@ -164,19 +164,19 @@ description: "Tasks for graduated withdrawals (#146)"
 
 **Independent Test**: share two rows and reopen: the same rows. A pinned v3 link opens with none.
 
-- [ ] T033 [P] [US4] In `tools/scenario-link/scenario-link.test.mjs`:
+- [X] T033 [P] [US4] In `tools/scenario-link/scenario-link.test.mjs`:
   - keep the v1/v2/v3 pins and add a pinned version 4 link with two rows;
   - a round trip of rows;
   - v1-v3 decoding to `withdrawalChanges: []`;
   - `featuresNeeded` including `graduated-withdrawals` only with rows.
-- [ ] T034 [US4] In `MonteCarloSimulation.Web/wwwroot/scenario-link.js`, add version 4 (contracts/scenario-link-v4.md): `WITHDRAWAL_CHANGE_FIELDS` (monthly whole dollars, year), the count and then the rows after the job. `encode` writes 4, `decode` reads 1-4 (earlier versions give none), and `featuresNeeded` adds `graduated-withdrawals`.
-- [ ] T035 [US4] In `MonteCarloSimulation.Web/wwwroot/app.js`, `applyScenarioRequest` and `applySimulatorHandoff` call `setWithdrawalChanges(request.withdrawalChanges ?? [])`, skipping it when the inputs are locked (a Free visitor's run gets no rows). Run the Node tests and commit `#146 Shared links carry withdrawal changes (version 4)`.
+- [X] T034 [US4] In `MonteCarloSimulation.Web/wwwroot/scenario-link.js`, add version 4 (contracts/scenario-link-v4.md): `WITHDRAWAL_CHANGE_FIELDS` (monthly whole dollars, year), the count and then the rows after the job. `encode` writes 4, `decode` reads 1-4 (earlier versions give none), and `featuresNeeded` adds `graduated-withdrawals`.
+- [X] T035 [US4] In `MonteCarloSimulation.Web/wwwroot/app.js`, `applyScenarioRequest` and `applySimulatorHandoff` call `setWithdrawalChanges(request.withdrawalChanges ?? [])`, skipping it when the inputs are locked (a Free visitor's run gets no rows). Run the Node tests and commit `#146 Shared links carry withdrawal changes (version 4)`.
 
 ---
 
 ## Phase 8: Polish & cross-cutting
 
-- [ ] T036 Add every new key used above (`runner.tab.graduated`, `runner.graduated.*`, `inputs.graduated.*`, the More detail line, `runner.handoff.scaled`/`.startOnly`, `server.*` templates for the new server messages, and `field.*` names for `withdrawalChanges`) to `MonteCarloSimulation.Web/wwwroot/i18n/en.json` and `es.json`. Run `node tools/i18n/review-sheet.mjs` to update `docs/i18n-review.csv`.
+- [X] T036 Add every new key used above (`runner.tab.graduated`, `runner.graduated.*`, `inputs.graduated.*`, the More detail line, `runner.handoff.scaled`/`.startOnly`, `server.*` templates for the new server messages, and `field.*` names for `withdrawalChanges`) to `MonteCarloSimulation.Web/wwwroot/i18n/en.json` and `es.json`. Run `node tools/i18n/review-sheet.mjs` to update `docs/i18n-review.csv`.
 - [ ] T037 Update `CLAUDE.md` in the same terms as the code:
   - the runner's tab list (seven tabs, Graduated Withdrawals before Annuity);
   - the engine (`WithdrawalChanges`, `RetirementYear.WithdrawalChange`, `PlannedWithdrawal`, the scale);

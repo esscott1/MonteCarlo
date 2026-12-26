@@ -84,6 +84,7 @@
                     <button type="button" role="tab" id="tab-money" aria-controls="panel-money" aria-selected="false" tabindex="-1" data-i18n="runner.tab.money">Your Money</button>
                     <button type="button" role="tab" id="tab-income" aria-controls="panel-income" aria-selected="false" tabindex="-1" data-i18n="runner.tab.income">Other Income</button>
                     <button type="button" role="tab" id="tab-employment" aria-controls="panel-employment" aria-selected="false" tabindex="-1" data-i18n="runner.tab.employment">Employment</button>
+                    <button type="button" role="tab" id="tab-graduated" aria-controls="panel-graduated" aria-selected="false" tabindex="-1"><span data-i18n="runner.tab.graduated">Graduated Withdrawals</span> <span class="paid-badge tab-badge" data-feature="graduated-withdrawals" data-display-only hidden></span></button>
                     <button type="button" role="tab" id="tab-annuity" aria-controls="panel-annuity" aria-selected="false" tabindex="-1"><span data-i18n="runner.tab.annuity">Annuity</span> <span class="paid-badge tab-badge" data-feature="annuity" data-display-only hidden></span></button>
                 </div>
 
@@ -260,6 +261,29 @@
                         <p class="subgroup-hint" data-i18n="form.employment.hint">Pay is taxed (federal income tax, Social Security and Medicare). What's left after your monthly spending is saved to Brokerage.</p>
                         <p class="subgroup-hint" id="employment-ss-note" data-i18n="form.employment.earningsTest" hidden>Social Security starts while you're still working and before 67. The model doesn't hold back benefits for earnings (Social Security's earnings test), so check the start date with SSA.</p>
                     </fieldset>
+                </div>
+
+                <div class="tab-panel field-grid one-column" role="tabpanel" id="panel-graduated" aria-labelledby="tab-graduated" hidden>
+                    <p class="graduated-head"><span data-i18n="runner.graduated.heading">Withdrawal changes</span> <span class="paid-badge" data-feature="graduated-withdrawals" hidden></span></p>
+                    <p class="subgroup-hint" data-i18n="runner.graduated.intro">The Monthly Withdrawal is what you spend at the start. Each change replaces it from January 1 of its year until a later change, in today's dollars, inflated like the Monthly Withdrawal.</p>
+                    <div class="graduated-rows" id="graduated-rows"></div>
+                    <p class="subgroup-hint" id="graduated-none" data-i18n="runner.graduated.none">No changes: the Monthly Withdrawal applies every year. Add up to five.</p>
+                    <div>
+                        <button type="button" class="secondary-button graduated-add" id="graduated-add" data-requires="graduated-withdrawals" data-i18n="runner.graduated.add">Add withdrawal change</button>
+                    </div>
+                    <!-- One withdrawal change (app.js addWithdrawalChangeRow): its names get the row's number -->
+                    <template id="graduated-row-template">
+                        <fieldset class="subgroup graduated-row">
+                            <legend class="annuity-row-head"><span class="graduated-row-title"></span> <button type="button" class="link-button graduated-remove" data-i18n="runner.graduated.remove">Remove</button></legend>
+                            <label><span data-i18n="runner.graduated.amount">Monthly amount</span>
+                                <input type="text" inputmode="decimal" class="money-input" name="graduatedAmount" pattern="[0-9,]*\.?[0-9]*" value="7,500" data-size-as="10,000" data-i18n-title="runner.graduated.amountTitle" title="What you want to spend each month from this year on, in today's dollars." required data-requires="graduated-withdrawals">
+                            </label>
+                            <label><span data-i18n="runner.graduated.year">Years after the plan starts</span>
+                                <input type="number" name="graduatedYear" min="1" step="1" value="5" data-i18n-title="runner.graduated.yearTitle" title="The change starts on January 1 of this year: year 1 is the calendar year after the plan starts." required data-requires="graduated-withdrawals">
+                            </label>
+                            <p class="subgroup-hint graduated-when" aria-live="polite"></p>
+                        </fieldset>
+                    </template>
                 </div>
 
                 <div class="tab-panel field-grid" role="tabpanel" id="panel-annuity" aria-labelledby="tab-annuity" hidden>
