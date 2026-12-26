@@ -39,7 +39,8 @@ namespace MonteCarloSimulation.Core
         double PayrollTax = 0,
         double RothContributionLimit = 0,
         double RothPhaseOutLow = 0,
-        double RothPhaseOutHigh = 0)
+        double RothPhaseOutHigh = 0,
+        double? WithdrawalChange = null)
     {
         // The 59.5 early-withdrawal gate, judged at the start of the year: turning 59.5 mid-year unlocks
         // Tax Deferred and Roth gains from the following year.
@@ -153,10 +154,29 @@ namespace MonteCarloSimulation.Core
                     anyPlanned
                         ? new PlannedYear(plannedIncome, ScheduledIn(annuities, start, stop, nextYearStart.DayNumber - yearStart.DayNumber))
                         : null,
-                    wageMonths, wageIncome, payrollTax, rothLimit, rothPhaseOutLow, rothPhaseOutHigh));
+                    wageMonths, wageIncome, payrollTax, rothLimit, rothPhaseOutLow, rothPhaseOutHigh,
+                    WithdrawalChangeIn(parameters.WithdrawalChanges, years.Count)));
             }
 
             return years;
+        }
+
+        // The graduated withdrawal in force in model year `index`: the amount of the change with the latest year at or
+        // before it, or null when none has started (the year spends Withdrawal).
+        private static double? WithdrawalChangeIn(IReadOnlyList<WithdrawalChange> changes, int index)
+        {
+            int bestYear = -1;
+            double? amount = null;
+            for (int i = 0; i < changes.Count; i++)
+            {
+                var change = changes[i];
+                if (change.Year <= index && change.Year > bestYear)
+                {
+                    bestYear = change.Year;
+                    amount = change.Amount;
+                }
+            }
+            return amount;
         }
 
         // The planned purchases dated in [from, to), in the annuities' order.

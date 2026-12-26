@@ -7,6 +7,12 @@ namespace MonteCarloSimulation.Core
         public int Iterations { get; set; }
         // Annual spending, in today's (2026) dollars.
         public double Withdrawal { get; set; }
+        // Graduated withdrawals (WithdrawalChange): from each change's model year on, its amount replaces Withdrawal
+        // until a later change. In any order. Empty: Withdrawal every year.
+        public IReadOnlyList<WithdrawalChange> WithdrawalChanges { get; set; } = [];
+        // Multiplies every changed amount. Only the Optimizer's PathSimulator sets it, to the spend it tries divided by the
+        // template's Withdrawal, so a search over the starting amount scales the whole graduated plan by one factor.
+        internal double WithdrawalChangeScale { get; set; } = 1;
         public DateOnly Birthdate { get; set; }
         // The simulation starts here: withdrawals begin on this date, and the balances below are as of it.
         public DateOnly RetirementDate { get; set; }
