@@ -96,8 +96,12 @@ Never merge, approve or close the PR. Once the owner says it merged: the cleanup
 
 ## Abandoning a feature
 
-Only on the owner's word, at any gate after gate 1; test runs are cleaned up the same way.
+Only on the owner's word, at any gate after gate 1; test runs are cleaned up the same way. The owner deciding a feature's PR won't be merged - saying they don't want to merge it, they reject it, they want to remove it, or they want it out of the solution - is that word: their OK to close that PR and delete its branch, with no second ask. In this order:
 1. In the worktree, `git rm -r specs/<NNN>-<slug>`, commit `#<n> Abandon: remove the spec`, and push, so the branch holds no spec if it's ever reopened.
-2. Close the draft PR, only with the owner's OK for that PR: `gh pr close <pr> --comment "<the owner's reason>"`.
-3. Close the issue or keep it open, as the owner says (`gh issue close <n> --reason "not planned" --comment "<the owner's reason>"`).
-4. `git worktree remove C:\src\MonteCarlo-<n>-<slug>`, then delete the branch with `git branch -d feature/<n>-<slug>` (it matches its pushed copy, so `-d` accepts it) and `git push origin --delete feature/<n>-<slug>`; the owner's OK to abandon covers both, since this branch's PR will never merge. Its number is used again only if it was the highest in use.
+2. Close the PR: `gh pr close <pr> --comment "<the owner's reason>"`.
+3. Close the issue or keep it open, as the owner says (`gh issue close <n> --reason "not planned" --comment "<the owner's reason>"`); if they haven't said, ask.
+4. `git worktree remove C:\src\MonteCarlo-<n>-<slug>`. It must be clean and pushed; otherwise stop and ask.
+5. Delete the **local** branch first, while its remote-tracking branch still exists: `git branch -d feature/<n>-<slug>` (it matches its pushed copy, so `-d` accepts it). Never `-D`: if `-d` refuses, stop and ask before going on.
+6. Then delete the remote branch: `git push origin --delete feature/<n>-<slug>`.
+
+The order matters: with the remote branch gone first, `-d` compares the branch with `master`, which doesn't contain it, and refuses. The spec's number is used again only if it was the highest in use.
