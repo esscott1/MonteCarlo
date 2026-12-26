@@ -37,7 +37,7 @@ A Plus visitor on the Scenario runner keeps $7,500 as the Monthly Withdrawal. On
 **Acceptance Scenarios**:
 
 1. **Given** a Monthly Withdrawal of $7,500 and a row of $6,500 in year 15, **When** the visitor runs, **Then** each year before year 15 plans $7,500 a month in today's dollars, inflated to that year, and each year from 15 on plans $6,500 a month inflated to that year.
-2. **Given** the same markets with and without that row, **When** both are run, **Then** survival with the row is the same or higher, and no run that survives without the row fails with it.
+2. **Given** the same markets with and without that row, **When** both are run, **Then** survival with the row is the same or higher. With the withdrawal order fixed and conversions off, no market that survives without the row fails with it. (With conversions on, lower spending can leave room for larger conversions, and the app may pick a different order and conversion line, so single markets can differ.)
 3. **Given** a row with an amount higher than the starting amount, **When** the same comparison is made, **Then** survival with the row is the same or lower.
 4. **Given** no rows (the default), **When** the visitor runs, **Then** every result is exactly what it was before this feature.
 
@@ -117,7 +117,7 @@ A Plus visitor with $7,500 to start, $8,000 from year 5 and $6,500 from year 20 
 - **Income above spending:** when Social Security, an annuity, wages or a required distribution exceed a lower later withdrawal, the surplus is saved to Brokerage as today.
 - **Changing the Monthly Withdrawal:** it changes only the starting amount; rows keep their own amounts.
 - **Row limit:** at 5 rows the Add button hides, as Add annuity does at 3.
-- **Optimize with a $0 starting amount or all amounts $0:** there is no shape to scale. Optimize finds one level amount as today and leaves the rows unchanged, saying so in its note.
+- **Optimize with a $0 starting amount:** there is no factor to scale the rows by. Optimize finds only the starting amount, with the rows in force as entered, and says so in its note.
 
 ## Requirements *(mandatory)*
 
@@ -147,7 +147,7 @@ A Plus visitor with $7,500 to start, $8,000 from year 5 and $6,500 from year 20 
 
 ### Measurable Outcomes
 
-- **SC-001**: For the owner's example ($7,500 to start, $6,500 from year 15), on the same simulated markets, survival with the row is at least survival without it, and every run that survives without the row also survives with it.
+- **SC-001**: For the owner's example ($7,500 to start, $6,500 from year 15), on the same simulated markets, survival with the row is at least survival without it. With the withdrawal order fixed and conversions off, every market that survives without the row also survives with it.
 - **SC-002**: For a row above the starting amount, survival on the same markets is at most survival without it.
 - **SC-003**: With no rows, every engine, Optimizer and Strategy Lab result is identical to the results before this feature, including the published Model Info data.
 - **SC-004**: In 100% of checked years, the year table's planned withdrawal equals the row in force that year, inflated and prorated as the starting amount is.
