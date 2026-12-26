@@ -8,6 +8,8 @@ namespace MonteCarloSimulation.Web
         public int Years { get; set; }
         public int Iterations { get; set; }
         public double Withdrawal { get; set; }
+        // The Graduated Withdrawals tab (Plus): 0-5 rows, each replacing the withdrawal from its year (WithdrawalChangeRequest)
+        public List<WithdrawalChangeRequest> WithdrawalChanges { get; set; } = [];
         public DateOnly Birthdate { get; set; }
         public DateOnly RetirementDate { get; set; }
         // "single" (or omitted) or "married": FilingStatusInput
@@ -39,6 +41,7 @@ namespace MonteCarloSimulation.Web
                 Years = Years,
                 Iterations = Iterations,
                 Withdrawal = Withdrawal,
+                WithdrawalChanges = WithdrawalChangeRequest.ToChanges(WithdrawalChanges),
                 Birthdate = Birthdate,
                 RetirementDate = RetirementDate,
                 FilingStatus = FilingStatusInput.Of(this),
@@ -100,6 +103,7 @@ namespace MonteCarloSimulation.Web
             if (InitialBrokerageBasis < 0) errors["initialBrokerageBasis"] = "Initial Brokerage basis must be non-negative.";
             if (InitialBrokerageUnrealizedGain < 0) errors["initialBrokerageUnrealizedGain"] = "Initial Brokerage unrealized gain must be non-negative.";
             MoneyArrivalRequest.Validate(MoneyArrivals, RetirementDate, Years, retirementValid, errors);
+            WithdrawalChangeRequest.Validate(WithdrawalChanges, RetirementDate, Years, retirementValid, errors);
             if (SocialSecurityMonthlyAmount < 0) errors["socialSecurityMonthlyAmount"] = "Must be non-negative.";
             if (AnnualStandardDeduction < 0) errors["annualStandardDeduction"] = "Must be non-negative.";
             AnnuityRequest.Validate(Annuities, RetirementDate, Years, retirementValid, retirementValid ? Birthdate : null, errors);

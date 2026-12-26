@@ -118,6 +118,12 @@ namespace MonteCarloSimulation.Core.Tests
             return parameters;
         }
 
+        private static SimulationParameters WithWithdrawalChanges(SimulationParameters parameters)
+        {
+            parameters.WithdrawalChanges = [new WithdrawalChange(20, 70_000), new WithdrawalChange(3, 120_000)];
+            return parameters;
+        }
+
         private static SimulationParameters Married(SimulationParameters parameters)
         {
             parameters.FilingStatus = FilingStatus.MarriedJoint;
@@ -163,7 +169,9 @@ namespace MonteCarloSimulation.Core.Tests
                 Contributing(WithJob(Parameters(new DateOnly(1966, 9, 30), new DateOnly(2027, 1, 1), 150_000)), RothContributionRule.AnySale),
                 Contributing(WithJob(Parameters(new DateOnly(1966, 9, 30), new DateOnly(2027, 1, 1), 150_000)), RothContributionRule.SurplusOnly),
                 // A married couple paid more than they spend: the contributions come out of the pay's surplus
-                Married(WithJob(Parameters(new DateOnly(1966, 9, 30), new DateOnly(2027, 1, 1), 70_000)))
+                Married(WithJob(Parameters(new DateOnly(1966, 9, 30), new DateOnly(2027, 1, 1), 70_000))),
+                // Graduated withdrawals: more spending behind the 59.5 gate (BridgeAware counts it), less later
+                WithWithdrawalChanges(Parameters(new DateOnly(1975, 9, 30), new DateOnly(2027, 1, 1), 95_000))
             };
             var strategy = WithdrawalStrategies.For(order);
             var ceiling = ConversionTargets.CeilingFor(target);

@@ -659,6 +659,7 @@ window.Inputs = (() => {
         initFilingStatus,
         setFilingStatus,
         initMoneyArrivals,
+        lastArrivalYear,
         readMoneyArrivals,
         setMoneyArrivals,
         initEmployment,

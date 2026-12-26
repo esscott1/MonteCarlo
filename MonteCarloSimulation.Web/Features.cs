@@ -16,9 +16,11 @@ namespace MonteCarloSimulation.Web
         public const string AnnuityCola = "annuity-cola";
         // The annuitant's sex for the Annuity tab's suggested SPIA rate (without it, the male rate)
         public const string AnnuityGender = "annuity-gender";
+        // The Scenario runner's Graduated Withdrawals tab: the monthly withdrawal changing at later years
+        public const string GraduatedWithdrawals = "graduated-withdrawals";
 
         public static IReadOnlyList<string> All { get; } =
-            [AccountBasisSplit, RothConversions, CustomReturns, StandardDeduction, Inheritance, TaxDetail, OptimizerFull, Annuity, AnnuityCola, AnnuityGender];
+            [AccountBasisSplit, RothConversions, CustomReturns, StandardDeduction, Inheritance, TaxDetail, OptimizerFull, Annuity, AnnuityCola, AnnuityGender, GraduatedWithdrawals];
     }
 
     public enum Tier { Free, Plus, Pro }

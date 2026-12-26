@@ -11,6 +11,8 @@ namespace MonteCarloSimulation.Optimizer
             Years = p.Years,
             Iterations = p.Iterations,
             Withdrawal = p.Withdrawal,
+            WithdrawalChanges = p.WithdrawalChanges,
+            WithdrawalChangeScale = p.WithdrawalChangeScale,
             Birthdate = p.Birthdate,
             RetirementDate = p.RetirementDate,
             InitialTaxableBalance = p.InitialTaxableBalance,

@@ -21,6 +21,8 @@ namespace MonteCarloSimulation.Optimizer
         private readonly ConversionCeiling? _ceiling;
         private readonly double _initialUpperBound;
         private readonly double[][] _paths;
+        // The template's Withdrawal: each spend tried scales its graduated withdrawals by spend / this
+        private readonly double _baseWithdrawal;
 
         // `order` and `target` are the withdrawal order and conversion target to run: SpendingOptimizer resolves the
         // template's Automatic choices by trying the candidates. `paths` are the market's precomputed paths
@@ -30,6 +32,7 @@ namespace MonteCarloSimulation.Optimizer
             WithdrawalStrategy order, RothConversionTarget target, double[][]? paths = null)
         {
             _parameters = ParametersCopy.Of(template);
+            _baseWithdrawal = template.Withdrawal;
             _parameters.Iterations = 1;
             _parameters.SocialSecurityStartDate = socialSecurityStart;
             _parameters.SocialSecurityMonthlyAmount = monthlyBenefit;
@@ -66,7 +69,7 @@ namespace MonteCarloSimulation.Optimizer
         // One path at one spend: whether it survives, and the after-tax money left if it does (for screening candidates).
         public (bool Survived, double AfterTaxLeft) Probe(double annualWithdrawal, int path)
         {
-            _parameters.Withdrawal = annualWithdrawal;
+            SetWithdrawal(annualWithdrawal);
             var returns = path < _paths.Length
                 ? _paths[path]
                 : RunSimulator.SeededReturns(_parameters, _timeline.Count, path, 1)[0];
@@ -122,10 +125,20 @@ namespace MonteCarloSimulation.Optimizer
             return lo;
         }
 
+        // The spend to try: the starting amount, with every graduated withdrawal scaled by the same factor, so the search
+        // finds the most a graduated plan can spend while keeping its shape (Optimize on the Scenario runner). A template
+        // withdrawal of 0 gives no factor: the graduated withdrawals stay as entered. A spend equal to the template's gives
+        // a factor of exactly 1, so the plan runs as entered (Optimize Social Security).
+        private void SetWithdrawal(double annualWithdrawal)
+        {
+            _parameters.Withdrawal = annualWithdrawal;
+            _parameters.WithdrawalChangeScale = _baseWithdrawal > 0 ? annualWithdrawal / _baseWithdrawal : 1;
+        }
+
         // For tests: the same path through Core's public-facing entry point (MonteCarloEngine.Run, one iteration).
         internal bool SurvivesViaEngine(double annualWithdrawal, int path)
         {
-            _parameters.Withdrawal = annualWithdrawal;
+            SetWithdrawal(annualWithdrawal);
             return MonteCarloEngine.Run(_parameters, new Random(path)).Result.OutOfMoneyCount == 0;
         }
     }

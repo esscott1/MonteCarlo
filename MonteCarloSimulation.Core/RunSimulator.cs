@@ -140,7 +140,7 @@ namespace MonteCarloSimulation.Core
             // year; the tax year's deduction and brackets are not (they're annual). Social Security counts the
             // monthly payments that actually fall in this year.
             var taxYear = year.TaxYear;
-            double spending = parameters.Withdrawal * year.InflationFactor * year.Fraction;
+            double spending = PlannedWithdrawal(parameters, year) * year.InflationFactor * year.Fraction;
             double socialSecurity = parameters.SocialSecurityMonthlyAmount * year.InflationFactor * year.SocialSecurityPayments;
             // Medicare IRMAA surcharges are a cost of the year on top of spending
             double irmaa = MedicareIrmaa.YearSurcharge(lookbackMagi, year);
@@ -407,14 +407,19 @@ namespace MonteCarloSimulation.Core
 
         // Spending still to come before the 59.5 gate opens, after this year (today's-dollar spending, inflated):
         // what the BridgeAware conversion-tax rule keeps in Brokerage. 0 once the gate is open.
-        private static double BridgeNeed(SimulationParameters parameters, IReadOnlyList<RetirementYear> timeline, RetirementYear year)
+        internal static double BridgeNeed(SimulationParameters parameters, IReadOnlyList<RetirementYear> timeline, RetirementYear year)
         {
             if (year.AgeEligible || parameters.ConversionTaxFunding != ConversionTaxFunding.BridgeAware) return 0;
             double need = 0;
             for (int i = year.Index + 1; i < timeline.Count && !timeline[i].AgeEligible; i++)
-                need += parameters.Withdrawal * timeline[i].InflationFactor * timeline[i].Fraction;
+                need += PlannedWithdrawal(parameters, timeline[i]) * timeline[i].InflationFactor * timeline[i].Fraction;
             return need;
         }
+
+        // The year's planned spending in today's dollars, before inflation and proration: the graduated withdrawal in force
+        // (scaled while the Optimizer searches), else Withdrawal - exactly today's operand without graduated withdrawals.
+        private static double PlannedWithdrawal(SimulationParameters parameters, RetirementYear year) =>
+            year.WithdrawalChange is double amount ? amount * parameters.WithdrawalChangeScale : parameters.Withdrawal;
 
         // One simulated year's return: the asset mix's blended return when the parameters have one, else a single
         // normal draw from Mean/StdDev (the Optimal page's and the Strategy Lab's presets).

@@ -223,7 +223,7 @@ instead.
 - **What each tier gets** is a list of feature ids under `Tiers` in appsettings.json
   ([Features.cs](MonteCarloSimulation.Web/Features.cs)); the code asks whether a visitor may use a feature, never which
   tier they're on ([FeatureAccess.cs](MonteCarloSimulation.Web/FeatureAccess.cs), `GET /api/me`). A Free visitor's
-  locked inputs stay at the pages' defaults: Roth conversions off, no money arriving (one row, locked at $0), no annuities, the standard deduction at
+  locked inputs stay at the pages' defaults: Roth conversions off, no money arriving (one row, locked at $0), no annuities, no withdrawal changes (the Scenario runner's Graduated Withdrawals tab), the standard deduction at
   `FreeDefaults:StandardDeduction` (`FreeDefaults:StandardDeductionMarried` when married), and the default returns, std. devs and correlation. The pages lock them, and
   `/api/run` and `/api/optimal` refuse anything else with a 403 naming each field
   ([FreeTier.cs](MonteCarloSimulation.Web/FreeTier.cs)). The annuity's COLA is Plus too.
