@@ -177,7 +177,7 @@ description: "Tasks for graduated withdrawals (#146)"
 ## Phase 8: Polish & cross-cutting
 
 - [X] T036 Add every new key used above (`runner.tab.graduated`, `runner.graduated.*`, `inputs.graduated.*`, the More detail line, `runner.handoff.scaled`/`.startOnly`, `server.*` templates for the new server messages, and `field.*` names for `withdrawalChanges`) to `MonteCarloSimulation.Web/wwwroot/i18n/en.json` and `es.json`. Run `node tools/i18n/review-sheet.mjs` to update `docs/i18n-review.csv`.
-- [ ] T037 Update `CLAUDE.md` in the same terms as the code:
+- [X] T037 Update `CLAUDE.md` in the same terms as the code:
   - the runner's tab list (seven tabs, Graduated Withdrawals before Annuity);
   - the engine (`WithdrawalChanges`, `RetirementYear.WithdrawalChange`, `PlannedWithdrawal`, the scale);
   - Optimize scaling;
@@ -189,9 +189,9 @@ description: "Tasks for graduated withdrawals (#146)"
   Check the README's feature list ("Free, Plus and Pro") and add the feature there if features are listed.
 
   If #140 (PR #143, splitting CLAUDE.md into area documents) merges first, put these edits in the matching area documents instead.
-- [ ] T038 Run, from Git Bash, `dotnet test MonteCarlo.sln` and `node --test ".github/scripts/*.test.mjs" "tools/*/*.test.mjs"`; all must pass. Repeat T013's baseline comparison.
-- [ ] T039 Do the browser check in quickstart.md (steps 1-7), with a throwaway Plus code in `Tiers__Plus__AccessCode` only. Stop only processes started for it, by id. Fix anything found and rerun T038.
-- [ ] T040 Commit `#146 Translations and CLAUDE.md for graduated withdrawals`, push, and stop for the owner's gate 4 review.
+- [X] T038 Run, from Git Bash, `dotnet test MonteCarlo.sln` and `node --test ".github/scripts/*.test.mjs" "tools/*/*.test.mjs"`; all must pass. Repeat T013's baseline comparison.
+- [X] T039 Do the browser check in quickstart.md (steps 1-7), with a throwaway Plus code in `Tiers__Plus__AccessCode` only. Stop only processes started for it, by id. Fix anything found and rerun T038.
+- [X] T040 Commit `#146 Translations and CLAUDE.md for graduated withdrawals`, push, and stop for the owner's gate 4 review.
 
 ---
 

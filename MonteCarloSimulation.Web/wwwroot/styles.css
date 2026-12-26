@@ -487,8 +487,10 @@ body.wide {
     display: none;
 }
 
-.field-grid fieldset.graduated-row {
+/* More specific than .field-grid fieldset.subgroup, which stacks a box's fields */
+.field-grid fieldset.subgroup.graduated-row {
     display: flex;
+    flex-direction: row;
     flex-wrap: wrap;
     align-items: flex-end;
     gap: 0.5rem 0.75rem;
