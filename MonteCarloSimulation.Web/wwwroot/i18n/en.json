@@ -206,6 +206,7 @@
   "runner.annuity.rowTitle": "Annuity {n}",
   "runner.graduated.rowTitle": "Change {n}",
   "runner.graduated.when": "From January 1, {year}",
+  "runner.graduated.whenAge": "From January 1, {year}, at age {age}",
   "runner.graduatedLine": "Withdrawal changes (monthly, in today's dollars): {changes}.",
   "runner.graduatedLine.change": "{amount} from year {year} ({calendarYear})",
   "runner.arrival.afterTax": "{amount} of after-tax money arrives at the end of {year}, into Brokerage.",

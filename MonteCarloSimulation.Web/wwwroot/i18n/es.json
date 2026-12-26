@@ -383,6 +383,7 @@
   "runner.annuity.rowTitle": "Anualidad {n}",
   "runner.graduated.rowTitle": "Cambio {n}",
   "runner.graduated.when": "Desde el 1 de enero de {year}",
+  "runner.graduated.whenAge": "Desde el 1 de enero de {year}, a los {age} años",
   "runner.graduatedLine": "Cambios en el retiro (mensuales, en dólares de hoy): {changes}.",
   "runner.graduatedLine.change": "{amount} desde el año {year} ({calendarYear})",
   "runner.arrival.afterTax": "{amount} de dinero después de impuestos llega al final de {year}, a corretaje.",

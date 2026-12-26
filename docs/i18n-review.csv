@@ -406,6 +406,7 @@
 "runner.annuity.rowTitle","app.js (Scenario runner)","Annuity {n}","Anualidad {n}",""
 "runner.graduated.rowTitle","app.js (Scenario runner)","Change {n}","Cambio {n}",""
 "runner.graduated.when","app.js (Scenario runner)","From January 1, {year}","Desde el 1 de enero de {year}",""
+"runner.graduated.whenAge","app.js (Scenario runner)","From January 1, {year}, at age {age}","Desde el 1 de enero de {year}, a los {age} años",""
 "runner.graduatedLine","app.js (Scenario runner)","Withdrawal changes (monthly, in today's dollars): {changes}.","Cambios en el retiro (mensuales, en dólares de hoy): {changes}.",""
 "runner.graduatedLine.change","app.js (Scenario runner)","{amount} from year {year} ({calendarYear})","{amount} desde el año {year} ({calendarYear})",""
 "runner.arrival.afterTax","app.js (Scenario runner)","{amount} of after-tax money arrives at the end of {year}, into Brokerage.","{amount} de dinero después de impuestos llega al final de {year}, a corretaje.",""

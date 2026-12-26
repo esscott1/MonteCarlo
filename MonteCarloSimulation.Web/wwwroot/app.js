@@ -324,8 +324,19 @@ function updateWithdrawalChanges() {
         }
         input.setCustomValidity(message);
         const valid = input.value !== '' && Number.isInteger(year) && !message;
-        row.querySelector('.graduated-when').textContent = valid && first !== null ? t('runner.graduated.when', { year: first + year }) : '';
+        // The date, with the age then when the birthdate is filled in
+        const age = valid && first !== null ? ageOnJanuaryFirst(form.elements['birthdate'].value, first + year) : null;
+        row.querySelector('.graduated-when').textContent = !valid || first === null ? ''
+            : age !== null ? t('runner.graduated.whenAge', { year: first + year, age }) : t('runner.graduated.when', { year: first + year });
     });
+}
+
+// The whole years someone born on this date has lived on January 1 of the year (only a January 1 birthday has passed
+// by then), or null without a birthdate
+function ageOnJanuaryFirst(birthdate, year) {
+    if (!isIsoDate(birthdate)) return null;
+    const age = year - Number(birthdate.slice(0, 4)) - (birthdate.endsWith('-01-01') ? 0 : 1);
+    return age >= 0 ? age : null;
 }
 
 // A new row: given values ({ monthly, year }), or the Monthly Withdrawal five years after the latest row
@@ -389,8 +400,8 @@ function initGraduatedWithdrawals() {
         add.focus();
     });
     rows.addEventListener('input', updateWithdrawalChanges);
-    // The plan's last year and first calendar year come from the horizon and the plan start date
-    for (const name of ['retirementDate', 'years']) {
+    // The plan's last year and first calendar year come from the horizon and the plan start date, the age from the birthdate
+    for (const name of ['retirementDate', 'years', 'birthdate']) {
         for (const type of ['input', 'change']) form.elements[name].addEventListener(type, updateWithdrawalChanges);
     }
     // A Free visitor sends no rows (the server would refuse them), so a tier that loses the feature loses its rows
