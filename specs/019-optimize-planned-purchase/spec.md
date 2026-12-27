@@ -6,7 +6,7 @@
 
 **Created**: 2026-12-27 (cut down the same day at the owner's request)
 
-**Status**: Draft, awaiting the owner's spec approval
+**Status**: Approved by the owner (gate 2, 2026-12-27)
 
 **Input**: The owner's request (2026-12-27), filed as bug #151.
 - **The bug**: on the Scenario runner, a scenario plans an annuity bought with Tax Deferred money 3 years after the plan start. Pressing **Optimize** buys a new annuity right away with that Tax Deferred money and hands the scenario back with the planned annuity still in it, though it can no longer be bought. The money is used twice.
@@ -53,12 +53,14 @@ Where in the code:
   - the "don't move DIAs" decision (nothing is moved now);
   - the scope change that removed Already owned from the app, with its O1-O13.
 
-### Questions for the owner
+### The owner's answers (QA-QD)
 
-- **QA**: Does keep-or-replace also cover planned purchases from Brokerage and Roth, and money set aside from what arrives (so Optimize's purchases after money arrives leave a kept planned purchase's share)? → **Yes, the same rule for every account and for both of Optimize's purchase stages (recommended; awaiting the owner).** Otherwise the same double spend stays possible there.
-- **QB**: On a tie in the midpoint spend, keep or replace? → **Keep the planned purchase as entered (recommended; awaiting the owner).** Optimize changes the visitor's plan only when that strictly helps.
-- **QC**: With several planned purchases, how are they decided? → **One at a time, by purchase date, each against the plan as decided so far (recommended; awaiting the owner).** It's at most three decisions, and each is the same keep-or-replace choice.
-- **QD**: If removing a planned purchase helps but Optimize buys nothing in its place, what happens? → **Remove it anyway, and the note says the plan spends more without it (recommended; awaiting the owner).** That's "replace" with nothing.
+The owner accepted every recommended answer and approved the spec ("accept the recommended answers for QA to QD, spec approved", 2026-12-27).
+
+- **QA**: Does keep-or-replace also cover planned purchases from Brokerage and Roth, and money set aside from what arrives (so Optimize's purchases after money arrives leave a kept planned purchase's share)? → **Yes, the same rule for every account and for both of Optimize's purchase stages.** (accepted by the owner) Otherwise the same double spend stays possible there.
+- **QB**: On a tie in the midpoint spend, keep or replace? → **Keep the planned purchase as entered.** (accepted by the owner) Optimize changes the visitor's plan only when that strictly helps.
+- **QC**: With several planned purchases, how are they decided? → **One at a time, by purchase date, each against the plan as decided so far.** (accepted by the owner) It's at most three decisions, and each is the same keep-or-replace choice.
+- **QD**: If removing a planned purchase helps but Optimize buys nothing in its place, what happens? → **Remove it anyway, and the note says the plan spends more without it.** (accepted by the owner) That's "replace" with nothing.
 
 ## User Scenarios & Testing *(mandatory)*
 

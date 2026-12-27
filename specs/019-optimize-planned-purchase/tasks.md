@@ -1,0 +1,119 @@
+# Tasks: Optimize keeps or replaces a planned annuity purchase
+
+**Input**: spec.md, plan.md, research.md, data-model.md, contracts/, quickstart.md in `specs/019-optimize-planned-purchase/`
+
+**Tests**: required. The failing test comes first (FR-001), and every later test is seen failing before its code.
+
+**Rules**:
+- Paths are relative to `C:\src\MonteCarlo-151-optimize-planned-purchase`. "Scratchpad" means `C:\Users\erics\AppData\Local\Temp\claude\s\886540339830\scratchpad\annuity-bug\`.
+- Commit at the end of each phase: stage by path, keep CRLF, add the Co-Authored-By line.
+
+## Format: `[ID] [P?] [Story] Description`
+
+---
+
+## Phase 1: Setup
+
+- [ ] T001 From Git Bash on the current HEAD, run `dotnet test MonteCarlo.sln` and `node --test .github/scripts/*.test.mjs tools/*/*.test.mjs`, and record the pass counts (and any failure by name) under "Baseline". If a build fails with MSB3021/MSB3027, stop only a process you started.
+
+**Baseline**: _(T001)_
+
+---
+
+## Phase 2: User Story 1 - The failing test comes first (P1) 🎯
+
+- [ ] T002 [US1] Add `OptimizeWithAPlannedTaxDeferredPurchase_NeverStarvesIt` to `MonteCarloSimulation.Web.Tests/RunOptimizeEndpointTests.cs` (research R1).
+  - Setup: as a Plus visitor, post the runner's defaults plus a planned 400,000 Tax Deferred SPIA on 2030-01-01 to `POST /api/run/optimize`.
+  - Read the result JSON with `TryGetProperty` only.
+  - Assert, per account, that Optimize's purchases plus the planned rows not in `replacedPurchases` fit the balance plus money arriving before their dates, with a message naming both figures.
+- [ ] T003 [US1] Run it alone on today's code and confirm it fails on the assertion. Record its name and actual message under "FR-001 record".
+- [ ] T004 [US1] Commit only that test file and this record: `#151 Failing test: Optimize starves a planned Tax Deferred purchase`. Push with `timeout 90 git push`. **No product code may change before this push.**
+
+**FR-001 record**: _(T003)_
+
+---
+
+## Phase 3: Before-hashes (FR-006)
+
+- [ ] T005 Write a throwaway probe test in the scratchpad (never committed; copy it into `MonteCarloSimulation.Web.Tests/` only to run it, then delete it). It writes SHA-256 hashes of the NDJSON to `scratchpad/hashes-before.txt` for scenarios with no planned purchases, as a Plus visitor:
+  - `POST /api/run/optimize` with the runner's defaults;
+  - the same with a Tax Deferred money-arriving row;
+  - the same with an already owned annuity;
+  - `POST /api/optimal` with its defaults.
+- [ ] T006 Build the T004 commit in Release from `git archive` in `scratchpad/before/`, for T023's timing.
+
+---
+
+## Phase 4: User Story 2 - Keep, with money set aside (P1)
+
+- [ ] T007 [P] [US2] In `MonteCarloSimulation.Optimizer.Tests/OptimizerTests.cs`, add:
+  - `Sizes_BesideAPlannedTaxDeferredPurchase_LeaveItsPrice`;
+  - `AnAfterTaxPurchase_LeavesPlannedBrokerageAndRothMoney`;
+  - `SetAside_CountsMoneyArrivingBeforeThePlannedDate` (Tax Deferred 300,000, a Tax Deferred arrival of 500,000 at the end of year 3, a planned 600,000 in year 5 → sizes up to 200,000);
+  - `ArrivalOpportunities_LeaveAPlannedPurchasesShare` (an after-tax 500,000 arrival and a planned 250,000 Brokerage purchase → `Available` 250,000), replacing the spec 008 case at lines 1021-1033;
+  - `PlannedPurchasesNeedingTheWholeAccount_LeaveNoSizesFromIt` (the set-aside floors at 0);
+  - `WithoutPlannedPurchases_SizesAreUnchanged`.
+- [ ] T008 [US2] Run T007's tests and confirm they fail before any code. Note which.
+- [ ] T009 [US2] In `MonteCarloSimulation.Optimizer/AnnuityPurchase.cs`, add `SetAside` (plan, Design "Keep"). `Amounts`, `AfterTaxAmounts` and `Source` read its `Free` copy, and `ArrivalOpportunities` uses each row's amount less its set-aside. Update the comments.
+- [ ] T010 [US2] Run `MonteCarloSimulation.Optimizer.Tests` and `MonteCarloSimulation.Web.Tests`. T007's tests pass, and the rest match the baseline and T002 now passes (with no replace yet, every planned purchase is kept and its money fits). Commit: `#151 Optimize leaves a planned purchase's money`.
+
+---
+
+## Phase 5: User Story 3 and 4 - Replace, several purchases, other accounts (P1/P2)
+
+- [ ] T011 [P] [US3] In `OptimizerTests.cs`, add:
+  - `APlannedPurchaseAtAPoorRate_IsReplaced` (its entered payment far below today's rate);
+  - `APlannedPurchaseAtAGoodRate_IsKept` (its entered payment far above);
+  - `ReplacingWithNothing_RemovesIt` (QD);
+  - `ReplaceWins_OnlyOnAStrictlyHigherSpend` (QB; the internal comparison).
+- [ ] T012 [US4] In `OptimizerTests.cs`, add:
+  - `SeveralPlannedPurchases_AreDecidedOneAtATimeByDate` (QC);
+  - `APlannedBrokeragePurchase_AndARothOne_AreKeptOrReplaced` (QA);
+  - `APlannedPurchaseBesideMoneyArriving_IsKeptOrReplaced` (QA);
+  - `ThreeAnnuities_ReplacingOneFreesASlotForOptimizesOwn` (spec edge case);
+  - `TotalSteps_CountTheReplaceChecks_AndTheListenerHearsExactlyThatMany` (also with `OptimizeMix`);
+  - `WithoutPlannedPurchases_TotalStepsAreUnchanged`.
+- [ ] T013 [P] [US3] In `MonteCarloSimulation.Web.Tests/RunOptimizeEndpointTests.cs`, add `Optimize_ReportsReplacedPurchases_AndEqualsTheOptimizer`. In `OptimizerTests.cs`, add `RegressionScenario_ThePlanBuysEachKeptPurchaseInSomeMarkets` (SC-003): run the returned plan on 300 fixed seeded paths (`PathSimulator.SeededPaths`) at the recommended spend, and check each kept planned purchase is bought in full on at least one.
+- [ ] T014 [P] [US3] Add `tools/handoff-annuities/handoff-annuities.test.mjs`:
+  - `kept` keeps every row without `replacedPurchases`;
+  - it drops the replaced ones in order;
+  - it gives `{ n, price, date, account }` per replaced row.
+
+  In `MonteCarloSimulation.Web.Tests/PagesTests.cs`, check that `index.html` loads `handoff-annuities.js` before `app.js`, and that it uses no DOM and no `t()`.
+- [ ] T015 [US3] Run T011-T014 and confirm they fail or don't compile before any code. Note which.
+- [ ] T016 [US3] In `MonteCarloSimulation.Optimizer/OptimizationModels.cs`, add `ReplacedPurchase` and `SpendOptimum.ReplacedPurchases` (`JsonIgnore(WhenWritingNull)`).
+- [ ] T017 [US3] In `MonteCarloSimulation.Optimizer/SpendingOptimizer.cs`:
+  - rename today's `Purchases` to `BuyAll`;
+  - add the keep-or-replace `Purchases` around it (plan, Design "Replace");
+  - count its steps on the upper bound, reporting unused steps at once.
+- [ ] T018 [US3] Add `MonteCarloSimulation.Web/wwwroot/handoff-annuities.js`, and load it in `index.html` before `app.js`. In `app.js`, keep its BOM:
+  - `applyOptimized` removes the replaced rows before adding Optimize's;
+  - `handoffText` adds `runner.handoff.replaced`/`.removed`.
+
+  Add those keys and `.replacedNow`/`.replacedOn` to `i18n/en.json` and `es.json`, then run `node tools/i18n/review-sheet.mjs`.
+- [ ] T019 [US3] Run every suite. T002 and T011-T014 pass, and the rest match the baseline. Commit: `#151 Optimize keeps or replaces each planned purchase`.
+
+---
+
+## Phase 6: Final checks
+
+- [ ] T020 Copy the probe back in, write `scratchpad/hashes-after.txt`, and check it equals T005's (FR-006). Delete the probe from the worktree, and record the result under "Final checks".
+- [ ] T021 Update `CLAUDE.md` (the Optimizer's purchase passage, `ArrivalOpportunities`' rule, the runner's hand-back, `TotalSteps`) without dollar figures. Confirm `MonteCarloSimulation.Core/` is unchanged and no Strategy Lab rerun is needed (research R5).
+- [ ] T022 Run every suite against T001's baseline, including `dotnet test MonteCarlo.sln -c Release` as CI does, and the Node tests from Git Bash. Record the counts and any difference with its reason.
+- [ ] T023 Time SC-005: the T006 build against the worktree, both in Release, through the local web app as a Plus visitor (throwaway access code in the environment only, a port other than 5091 and 5191). Use the owner's scenario, 12 runs each, alternated, fastest kept. After must be ≤ 2× before. Record both durations, and stop the apps by process id. If it's over 2×, report it to the owner; don't change the rule.
+- [ ] T024 Do the browser check (quickstart.md), in English and Spanish.
+- [ ] T025 Commit: `#151 Docs and final checks`. Push, check CI passes on PR #152 (FR-008), and update its body with the FR-001 record, the hash, suite and timing results, keeping `Closes #151`. Stop before gate 4.
+
+**Final checks**: _(T020, T022, T023)_
+
+---
+
+## Dependencies
+
+- Phase 1 → Phase 2 (T004 pushed) → Phase 3 → Phase 4 → Phase 5 → Phase 6.
+- Within a phase, tests come first and are seen failing, then the code, then the suite run and the commit.
+- **[P] tasks** touch different files: T011 (Optimizer tests) beside T013 and T014. T012 shares T011's file, so it follows it.
+
+## Strategy
+
+The MVP is US1 + US2: the bug is pinned and Optimize no longer spends planned money. Phase 5 adds the replace choice the owner asked for. Phase 6 checks and documents.
