@@ -1,4 +1,4 @@
-# Specification Quality Checklist: Graduated withdrawals by date, changing mid-year (Plus)
+# Specification Quality Checklist: Graduated withdrawals by date or year (Plus)
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-12-27
