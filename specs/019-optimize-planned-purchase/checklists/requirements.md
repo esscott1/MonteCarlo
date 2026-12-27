@@ -1,7 +1,7 @@
-# Specification Quality Checklist: Every annuity is a funded, dated purchase, and Optimize never spends its money twice
+# Specification Quality Checklist: Optimize keeps or replaces a planned annuity purchase
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
-**Created**: 2026-12-27 (revised the same day for the owner's scope change)
+**Created**: 2026-12-27 (revised the same day when the owner cut the scope down)
 **Feature**: [spec.md](../spec.md)
 
 ## Content Quality
@@ -14,7 +14,7 @@
 ## Requirement Completeness
 
 - [x] No [NEEDS CLARIFICATION] markers remain
-- [x] All open questions answered (the owner accepted the recommended answers to O1-O13, 2026-12-27)
+- [ ] All questions answered (QA-QD carry recommended answers awaiting the owner)
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -32,7 +32,6 @@
 
 ## Notes
 
-- This is a bug fix whose owner asked for a validated reproduction and a test-first fix, and a removal whose every use had to be found, so the spec names the code examined, every place "Already owned" is used and the test projects. Those references record the evidence and the owner's requirements; they don't choose an implementation.
-- 2026-12-27: the owner stopped the build of the first design and changed the scope (remove Already owned; Optimize judges planned purchases). The first round's plan, research, data model, contracts, quickstart and tasks were removed. Q1, Q2, Q4, Q5, the standing parts of Q3 and the gate 3 decisions (no DIA moves, Gordon out) still apply; Q6-Q10 are superseded.
-- The owner accepted the recommended answers to O1-O13 and approved the spec (gate 2, 2026-12-27). No question is left open.
+- This is a bug fix with a required failing test, so the spec names the code examined. That's evidence, not a design.
+- 2026-12-27: the owner found the previous scope too complicated and cut it down to keep-or-replace. The plan, research, data model, contracts, quickstart and tasks were removed. Removing Already owned, changing a planned purchase's date or amount, and splitting purchases by account are dropped from #151.
 - Scenario amounts (balances, prices) are model inputs, not costs. No prices, dollar costs or spend figures are recorded.
