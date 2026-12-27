@@ -574,6 +574,8 @@
 "inputs.employmentEndRequired","shared","Enter the job's end date.","Ingrese la fecha de fin del empleo.",""
 "inputs.employmentEndAfterStart","shared","The job's end date must be after its start date.","La fecha de fin del empleo debe ser posterior a su fecha de inicio.",""
 "inputs.employmentEndAfterPlanStart","shared","The job's end date must be after the plan start date.","La fecha de fin del empleo debe ser posterior a la fecha de inicio del plan.",""
+"inputs.date.range","shared","Enter a date from {min} to {max}.","Ingrese una fecha del {min} al {max}.",""
+"inputs.date.incomplete","shared","Enter a complete date.","Ingrese una fecha completa.",""
 "server.socialSecurityNonNegative","server messages and field names","Social Security amounts must be non-negative.","Los montos del Seguro Social no pueden ser negativos.",""
 "server.allocationRange","server messages and field names","Allocation must be between 0% and 100%.","La asignación debe estar entre 0% y 100%.",""
 "server.allocationTotal","server messages and field names","Allocations must total 100%.","Las asignaciones deben sumar 100%.",""

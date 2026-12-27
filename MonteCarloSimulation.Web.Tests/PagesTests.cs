@@ -986,5 +986,60 @@ namespace MonteCarloSimulation.Web.Tests
             // This tab holds the visitor's scenario, so going back navigates it rather than closing it
             Assert.Matches(@"if \(shared\) \{\s*location\.replace\(returnTo\);\s*return;\s*\}\s*window\.close\(\);", script);
         }
+
+        // #149: every date field on both pages uses the shared date behaviour (date-fields.js, Inputs.initDateFields): its name
+        // is a kind DateFields.range knows, so a new date field must join it, and both pages load the rules before inputs.js
+        [Fact]
+        public async Task DateFields_AllUseTheSharedBehaviour()
+        {
+            string rules = await GetAsync("/date-fields.js");
+            var kinds = Regex.Matches(Regex.Match(rules, @"const KINDS = \[(.*?)\];", RegexOptions.Singleline).Groups[1].Value, "'([a-zA-Z]+)'")
+                .Select(m => m.Groups[1].Value).ToHashSet();
+            Assert.Equal(7, kinds.Count);
+
+            foreach (var (page, script) in new[] { ("/index.html", "/app.js"), ("/optimal.html", "/optimal.js") })
+            {
+                string html = await GetAsync(page);
+                var names = Regex.Matches(html, @"<input type=""date"" name=""([a-zA-Z]+)""").Select(m => m.Groups[1].Value).ToList();
+                Assert.NotEmpty(names);
+                Assert.All(names, name => Assert.Contains(name, kinds));
+                Assert.Matches(@"<script src=""date-fields.js""></script>\s*<script src=""inputs.js""></script>", html);
+                Assert.Contains("Inputs.initDateFields(", await GetAsync(script));
+            }
+            Assert.Equal(7, Regex.Matches(await GetAsync("/index.html"), @"<input type=""date""").Count);
+            Assert.Equal(4, Regex.Matches(await GetAsync("/optimal.html"), @"<input type=""date""").Count);
+        }
+
+        // The first year the plan may start: the page's ranges and the server's rule agree
+        [Fact]
+        public async Task DateFields_FirstTaxYear_MatchesTheModel()
+        {
+            Assert.Contains($"const FIRST_TAX_YEAR = {MonteCarloSimulation.Core.FederalTaxBrackets.Year};", await GetAsync("/date-fields.js"));
+        }
+
+        // A click on a date field selects the part of the date it lands on for typing: no page script opens the calendar
+        // itself, and every date field is the same width
+        [Fact]
+        public async Task DateFields_CalendarOnlyFromItsIcon_AndOneWidth()
+        {
+            foreach (string script in new[] { "/app.js", "/optimal.js", "/inputs.js", "/date-fields.js", "/gordon.js", "/paywall.js" })
+                Assert.DoesNotContain("showPicker", await GetAsync(script));
+            Assert.Matches(@"\.tabs-tile input\[type=""date""\] \{[^}]*\bwidth:", await GetAsync("/styles.css"));
+        }
+
+        // #149's bug: the row's update ran on the purchase date's own change, and a date being typed is empty for a moment,
+        // so it put the plan start date back mid-typing. Its default now comes only from a Paid with change or leaving it empty.
+        [Fact]
+        public async Task AnnuityPurchaseDate_IsNotRefilledWhileTyped()
+        {
+            string script = await GetAsync("/app.js");
+            string update = Regex.Match(script, @"function updateAnnuityRow\(row\) \{.*?\n\}", RegexOptions.Singleline).Value;
+
+            Assert.NotEmpty(update);
+            Assert.DoesNotContain("purchase.value", update);
+            Assert.DoesNotContain("'PurchaseDate').value =", update);
+            Assert.Contains("fillPurchaseDefault(row)", script);
+            Assert.Matches(@"rows\.addEventListener\('focusout'", script);
+        }
     }
 }
