@@ -127,6 +127,7 @@ window.Gordon = (() => {
                     document.querySelector('#run-status .see-results')?.click();
                     return null;
                 case 'run':
+                    Inputs.refreshDateFields(form);
                     form.requestSubmit();
                     return null;
                 // The page's Optimize (app.js initOptimize): it fills in its answer, then runs
@@ -342,6 +343,7 @@ window.Gordon = (() => {
         if (next.actions.some((a) => a.name === 'showResults')) setMinimized(true, { focus: false });
         if (next.run || next.optimize) {
             // A field the browser refuses stops the run before it's sent, so there'd be no result to wait for
+            Inputs.refreshDateFields(form);
             if (!form.checkValidity()) {
                 form.reportValidity();
                 enqueue(engine.result({ ok: false, message: t('gordon.result.invalid') }));

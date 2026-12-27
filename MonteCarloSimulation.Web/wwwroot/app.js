@@ -29,37 +29,30 @@ function formatPercent(value) {
     return (Number(value) * 100).toFixed(2) + '%';
 }
 
-// Adds whole years to a yyyy-mm-dd date, clamping Feb 29 to Feb 28 in non-leap years (like DateOnly.AddYears).
-function addYears(isoDate, years) {
-    const [y, m, d] = isoDate.split('-').map(Number);
-    const date = new Date(Date.UTC(y + years, m - 1, d));
-    if (date.getUTCMonth() !== m - 1) date.setUTCDate(0);
-    return date.toISOString().slice(0, 10);
-}
-
-// Adds whole months to a yyyy-mm-dd date, clamping to the month's last day when the day doesn't exist (like
-// DateOnly.AddMonths: August 31 plus six months is the last day of February).
-function addMonths(isoDate, months) {
-    const [y, m, d] = isoDate.split('-').map(Number);
-    const last = new Date(Date.UTC(y, m - 1 + months + 1, 0)).getUTCDate();
-    return new Date(Date.UTC(y, m - 1 + months, Math.min(d, last))).toISOString().slice(0, 10);
-}
+// The date arithmetic (clamped like DateOnly) and the plausible-date check every date follower uses are in date-fields.js:
+// a date the visitor is still typing (a year such as 0002) is never followed or looked up
+const { addYears, addMonths, addDays, isPlausible } = DateFields;
 
 // The date a household is 59½: six months after the 59th birthday, years first, as Core's Annuity.FiftyNineAndAHalf
 function fiftyNineAndAHalf(birthdate) {
     return addMonths(addYears(birthdate, 59), 6);
 }
 
-// The Social Security start date defaults to the 62nd birthday and follows the birthdate until the user picks
-// a start date of their own.
+// The Social Security start date defaults to the 62nd birthday and follows the birthdate (a complete, plausible one) until
+// the user picks a start date of their own; left empty, it goes back to the 62nd birthday and follows the birthdate again.
 function initSocialSecurityDefault() {
     const birthdate = form.elements['birthdate'];
     const startDate = form.elements['socialSecurityStartDate'];
     let chosenByUser = false;
     const followBirthdate = () => {
-        if (!chosenByUser && birthdate.value) startDate.value = addYears(birthdate.value, 62);
+        if (!chosenByUser && isPlausible(birthdate.value)) Inputs.setDate(startDate, addYears(birthdate.value, 62));
     };
     startDate.addEventListener('input', () => { chosenByUser = true; });
+    startDate.addEventListener('focusout', () => {
+        if (startDate.value) return;
+        chosenByUser = false;
+        if (isPlausible(birthdate.value)) startDate.value = addYears(birthdate.value, 62);
+    });
     birthdate.addEventListener('input', followBirthdate);
     birthdate.addEventListener('change', followBirthdate);
     followBirthdate();
@@ -73,7 +66,7 @@ function updateEarningsTestNote() {
     const job = Inputs.readEmployment(form);
     const start = form.elements['socialSecurityStartDate'].value;
     const birthdate = form.elements['birthdate'].value;
-    note.hidden = !(job?.endDate && start && birthdate && start <= job.endDate && start < addYears(birthdate, 67));
+    note.hidden = !(isPlausible(job?.endDate) && isPlausible(start) && isPlausible(birthdate) && start <= job.endDate && start < addYears(birthdate, 67));
 }
 
 function initEmployment() {
@@ -97,32 +90,37 @@ const annuityInput = (row, field) => row.querySelector(`[name^="annuity${field}"
 const annuityType = (row) => row.querySelector('[name^="annuityType"]:checked')?.value ?? 'spia';
 const paidWith = (row) => annuityInput(row, 'PaidWith').value || 'owned';
 
-function addDays(isoDate, days) {
-    const [y, m, d] = isoDate.split('-').map(Number);
-    return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
-}
-
-const isIsoDate = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value ?? '');
-
-// The day the plan ends (the Retire On date plus the horizon), or null until both are filled in
-function planEnd() {
-    const retire = form.elements['retirementDate'].value;
-    const years = Number(form.elements['years'].value);
-    return isIsoDate(retire) && years > 0 ? addYears(retire, years) : null;
-}
-
 // The day the row's annuity is (or was) bought: the Retire On date for one already owned, else its purchase date.
-// Null when it can't be told yet.
+// Null when it can't be told yet (not a complete, plausible date).
 function purchaseDateOf(row) {
-    if (paidWith(row) === 'owned') return isIsoDate(form.elements['retirementDate'].value) ? form.elements['retirementDate'].value : null;
-    const date = annuityInput(row, 'PurchaseDate').value;
-    return isIsoDate(date) ? date : null;
+    const date = paidWith(row) === 'owned' ? form.elements['retirementDate'].value : annuityInput(row, 'PurchaseDate').value;
+    return isPlausible(date) ? date : null;
+}
+
+// What an annuity row's date fields' ranges depend on beyond the form's dates (Inputs.initDateFields): whether it's
+// already owned, and the day it's bought
+function annuityDateFacts(row) {
+    return { owned: paidWith(row) === 'owned', purchaseDate: purchaseDateOf(row) };
+}
+
+// The row's Payments start range (DateFields.range): after the purchase and within two years of it when planned, from
+// two years after today when owned
+function annuityStartRange(row) {
+    const el = form.elements;
+    return DateFields.range('annuityStartDate',
+        { birthdate: el['birthdate'].value, retirementDate: el['retirementDate'].value, years: el['years'].value, ...annuityDateFacts(row) },
+        DateFields.today());
 }
 
 function earliestDiaStart() {
-    const today = new Date();
-    const pad = (n) => String(n).padStart(2, '0');
-    return addYears(`${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`, 2);
+    return addYears(DateFields.today(), 2);
+}
+
+// The plan start date into an empty purchase date, the default for an annuity bought with a balance
+function fillPurchaseDefault(row) {
+    const purchase = annuityInput(row, 'PurchaseDate');
+    const retire = form.elements['retirementDate'].value;
+    if (!purchase.disabled && !purchase.value && isPlausible(retire)) purchase.value = retire;
 }
 
 // Each row's names and heading follow its place; Add annuity hides at three, and the "none" line shows at none
@@ -137,25 +135,21 @@ function renumberAnnuities() {
 }
 
 // What a row shows for its Paid with and type:
-// - the purchase date, chosen for a planned one (from the Retire On date to the day before the plan ends);
+// - the purchase date, chosen for a planned one (from the Retire On date to the day before the plan ends). It's never
+//   filled here, since a date being typed is empty for a moment (#149): its default, the plan start date, comes when Paid
+//   with changes to a balance or the visitor leaves it empty (fillPurchaseDefault);
 // - the tax treatment: entered for an annuity already owned, set by the money for one planned (Tax Deferred money
 //   buys it in a tax-deferred account);
 // - a DIA's start date, shown and sent only for a DIA: at least two years from today when owned, after the purchase
-//   and within two years of it when planned (moved inside those bounds when they change).
+//   and within two years of it when planned (moved inside those bounds when they change, unless the visitor is typing in
+//   it). Both date fields' ranges are the shared date behaviour's (Inputs.initDateFields, annuityDateFacts).
 function updateAnnuityRow(row) {
     const source = paidWith(row);
     const planned = source !== 'owned';
     const fromBalance = BALANCE_SOURCES.includes(source);
 
-    const purchase = annuityInput(row, 'PurchaseDate');
-    const retire = form.elements['retirementDate'].value;
-    const end = planEnd();
     row.querySelector('.annuity-purchase').hidden = !fromBalance;
-    purchase.disabled = !fromBalance;
-    purchase.min = isIsoDate(retire) ? retire : '';
-    purchase.max = end ? addDays(end, -1) : '';
-    if (fromBalance && !purchase.value && isIsoDate(retire)) purchase.value = retire;
-    const bought = purchaseDateOf(row);
+    annuityInput(row, 'PurchaseDate').disabled = !fromBalance;
 
     row.querySelector('.annuity-tax-owned').hidden = planned;
     row.querySelector('.annuity-tax-planned').hidden = !planned;
@@ -165,16 +159,11 @@ function updateAnnuityRow(row) {
     row.querySelector('.annuity-start').hidden = !dia;
     const start = annuityInput(row, 'StartDate');
     start.disabled = !dia;
-    if (planned) {
-        start.min = bought ? addDays(bought, 1) : '';
-        start.max = bought ? addYears(bought, 2) : '';
-    } else {
-        start.min = earliestDiaStart();
-        start.max = '';
-    }
-    if (dia && start.value) {
-        if (start.min && start.value < start.min) start.value = start.min;
-        else if (start.max && start.value > start.max) start.value = start.max;
+    if (dia && isPlausible(start.value)) {
+        // An owned one only moves up to its earliest date, as before #149; its latest date is flagged, not applied
+        const { min, max } = annuityStartRange(row);
+        if (start.value < min) Inputs.setDate(start, min);
+        else if (planned && start.value > max) Inputs.setDate(start, max);
     }
     updateColaRule(row);
 }
@@ -190,10 +179,10 @@ function updateColaRule(row) {
     const taxDeferredMoney = paidWith(row) === 'taxDeferred';
     const start = annuityInput(row, 'StartDate').value;
     const firstPayment = !taxDeferredMoney ? null
-        : annuityType(row) === 'dia' ? (isIsoDate(start) ? start : null)
+        : annuityType(row) === 'dia' ? (isPlausible(start) ? start : null)
         : purchaseDateOf(row);
     const birthdate = form.elements['birthdate'].value;
-    const halfway = isIsoDate(birthdate) ? fiftyNineAndAHalf(birthdate) : null;
+    const halfway = isPlausible(birthdate) ? fiftyNineAndAHalf(birthdate) : null;
     const refused = cola.checked && !cola.disabled && firstPayment && halfway && firstPayment < halfway;
     const message = refused ? t('runner.annuity.colaBefore59', { date: formatAsOf(halfway) }) : '';
     cola.setCustomValidity(message);
@@ -208,13 +197,13 @@ function addAnnuityRow() {
     renumberAnnuities();
     const start = annuityInput(row, 'StartDate');
     const earliest = earliestDiaStart();
-    start.min = earliest;
     // Also what a lock holds it at (paywall.js)
     start.defaultValue = earliest;
     start.value = earliest;
     row.querySelectorAll('.money-input').forEach(Inputs.initMoneyInput);
     initAnnuityCola(row);
     updateAnnuityRow(row);
+    Inputs.refreshDateFields(form);
     // Locked or outlined like every other paid input, for the visitor's tier
     window.Paywall?.applyLocks?.();
     Inputs.sizeInputs(form);
@@ -255,12 +244,25 @@ function initAnnuity() {
             renderAnnuityRate(row);
         } else if (row && (name.startsWith('annuityPaidWith') || name.startsWith('annuityPurchaseDate'))) {
             updateAnnuityRow(row);
+            // Bought with a balance: the plan start date, unless a date is already there
+            if (name.startsWith('annuityPaidWith') && !annuityInput(row, 'PurchaseDate').value) {
+                fillPurchaseDefault(row);
+                updateAnnuityRow(row);
+            }
             // The suggested rate is for the age on the purchase date
             refreshAnnuityRate();
         } else if (row && (name.startsWith('annuityCola') || name.startsWith('annuityStartDate'))) {
             // A Tax Deferred COLA must start paying on or after 59½
             updateColaRule(row);
         }
+    });
+    // A purchase date left empty gets its default, the plan start date
+    rows.addEventListener('focusout', (e) => {
+        if (!e.target.name?.startsWith('annuityPurchaseDate') || e.target.value) return;
+        const row = e.target.closest('.annuity-row');
+        fillPurchaseDefault(row);
+        updateAnnuityRow(row);
+        refreshAnnuityRate();
     });
     // The birthdate too: it sets the 59½ date a Tax Deferred COLA's payments must wait for (updateColaRule)
     for (const name of ['retirementDate', 'years', 'birthdate']) {
@@ -311,7 +313,7 @@ function renumberWithdrawalChanges() {
 function updateWithdrawalChanges() {
     const last = Inputs.lastArrivalYear(form);
     const retire = form.elements['retirementDate'].value;
-    const first = isIsoDate(retire) ? Number(retire.slice(0, 4)) : null;
+    const first = isPlausible(retire) ? Number(retire.slice(0, 4)) : null;
     const rows = withdrawalChangeRows();
     const years = rows.map((row) => withdrawalChangeInput(row, 'Year').value);
     rows.forEach((row, i) => {
@@ -334,7 +336,7 @@ function updateWithdrawalChanges() {
 // The whole years someone born on this date has lived on January 1 of the year (only a January 1 birthday has passed
 // by then), or null without a birthdate
 function ageOnJanuaryFirst(birthdate, year) {
-    if (!isIsoDate(birthdate)) return null;
+    if (!isPlausible(birthdate)) return null;
     const age = year - Number(birthdate.slice(0, 4)) - (birthdate.endsWith('-01-01') ? 0 : 1);
     return age >= 0 ? age : null;
 }
@@ -473,11 +475,12 @@ function fillAnnuityRow(row, annuity) {
     let moved = false;
     if (dia) {
         const start = annuityInput(row, 'StartDate');
+        const { min } = annuityStartRange(row);
         if (select.value === 'owned') {
-            moved = !annuity.startDate || annuity.startDate < start.min;
-            start.value = moved ? start.min : annuity.startDate;
+            moved = !annuity.startDate || annuity.startDate < min;
+            start.value = moved ? min : annuity.startDate;
         } else {
-            start.value = annuity.startDate ?? start.min;
+            start.value = annuity.startDate ?? min;
         }
     }
     annuityInput(row, 'TaxDeferred').checked = !!annuity.taxDeferred;
@@ -485,6 +488,7 @@ function fillAnnuityRow(row, annuity) {
     if (!cola.classList.contains('locked')) cola.checked = !!annuity.cola;
     setColaPriced(cola, cola.checked);
     updateAnnuityRow(row);
+    Inputs.refreshDateFields(form);
     return moved;
 }
 
@@ -520,7 +524,7 @@ const annuityRates = new Map();
 function annuityRateKey(row) {
     const birthdate = form.elements['birthdate'].value;
     const bought = purchaseDateOf(row);
-    if (!isIsoDate(birthdate) || !bought) return null;
+    if (!isPlausible(birthdate) || !bought) return null;
     const age = (Date.parse(bought) - Date.parse(birthdate)) / (365.25 * 86_400_000);
     const sex = Paywall.can('annuity-gender') ? form.elements['annuitySex'].value : 'male';
     return `${age.toFixed(2)}|${sex}`;
@@ -1783,6 +1787,8 @@ function applySimulatorHandoff() {
     // The submit handler reads the flag before its first await, while requestSubmit is still dispatching; reset after,
     // in case the form doesn't submit
     handoffRunPending = true;
+    // A page fill sets dates without events: their ranges and messages first, so the run checks them
+    Inputs.refreshDateFields(form);
     form.requestSubmit();
     handoffRunPending = false;
     document.getElementById('handoff-note').scrollIntoView({ block: 'start' });
@@ -1970,6 +1976,8 @@ function initOptimize() {
         document.dispatchEvent(new CustomEvent('runner:optimized', { detail: { ...handoff } }));
         // As the hand-off: the submit handler reads the flag before its first await
         handoffRunPending = true;
+        // A page fill sets dates without events: their ranges and messages first, so the run checks them
+        Inputs.refreshDateFields(form);
         form.requestSubmit();
         handoffRunPending = false;
         document.getElementById('handoff-note').scrollIntoView({ block: 'start' });
@@ -2151,6 +2159,8 @@ async function optimizeSocialSecurity(estimates) {
     handoff = { kind: 'socialSecurity', choice, spendMonthly: request.withdrawal / 12 };
     renderHandoffNote();
     handoffRunPending = true;
+    // A page fill sets dates without events: their ranges and messages first, so the run checks them
+    Inputs.refreshDateFields(form);
     form.requestSubmit();
     handoffRunPending = false;
     document.getElementById('handoff-note').scrollIntoView({ block: 'start' });
@@ -2222,6 +2232,8 @@ function applySharedScenario() {
     handoff = { kind: 'shared', reset: missing.length > 0, diaMoved };
     renderHandoffNote();
     handoffRunPending = true;
+    // A page fill sets dates without events: their ranges and messages first, so the run checks them
+    Inputs.refreshDateFields(form);
     form.requestSubmit();
     handoffRunPending = false;
     document.getElementById('handoff-note').scrollIntoView({ block: 'start' });
@@ -2310,6 +2322,8 @@ Inputs.initMoneyArrivals(form);
 Inputs.sizeInputs(form);
 initSocialSecurityDefault();
 initEmployment();
+// Every date field's range and message (inputs.js); an annuity row's ranges also depend on the row
+Inputs.initDateFields(form, { facts: (input) => { const row = input.closest('.annuity-row'); return row ? annuityDateFacts(row) : {}; } });
 initGraduatedWithdrawals();
 initAnnuity();
 initAnnuityRate();
