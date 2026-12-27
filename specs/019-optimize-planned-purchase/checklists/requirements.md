@@ -1,7 +1,7 @@
-# Specification Quality Checklist: Optimize never spends money a planned annuity purchase will use
+# Specification Quality Checklist: Every annuity is a funded, dated purchase, and Optimize never spends its money twice
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
-**Created**: 2026-12-27
+**Created**: 2026-12-27 (revised the same day for the owner's scope change)
 **Feature**: [spec.md](../spec.md)
 
 ## Content Quality
@@ -14,6 +14,7 @@
 ## Requirement Completeness
 
 - [x] No [NEEDS CLARIFICATION] markers remain
+- [ ] All open questions answered (O1-O13 carry recommended answers awaiting the owner)
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,8 +32,7 @@
 
 ## Notes
 
-- This is a bug fix whose owner asked for a validated reproduction and a test-first fix, so the spec names the code that was examined and the test projects (the "Validation" section, FR-001 and "Where the tests go"). Those references are deliberate. They record the evidence and the owner's testing requirement; they don't choose an implementation. How the sizes are limited is left to the plan.
-- Clarify questions 1-4 are the owner's own answers, and the owner accepted the recommended answers to Q5-Q10 and approved the spec (gate 2, 2026-12-27). Q6-Q10 follow from the owner's Q3 answer, which widened the scope: Optimize may move a planned purchase sooner and never returns one as Already owned.
-- Re-validated 2026-12-27 after merging master (PR #150): every item still passes, and the code references were rechecked against the merged code.
-- Re-validated 2026-12-27 after the owner's answers were recorded: every item passes, and no question is left open.
+- This is a bug fix whose owner asked for a validated reproduction and a test-first fix, and a removal whose every use had to be found, so the spec names the code examined, every place "Already owned" is used and the test projects. Those references record the evidence and the owner's requirements; they don't choose an implementation.
+- 2026-12-27: the owner stopped the build of the first design and changed the scope (remove Already owned; Optimize judges planned purchases). The first round's plan, research, data model, contracts, quickstart and tasks were removed. Q1, Q2, Q4, Q5, the standing parts of Q3 and the gate 3 decisions (no DIA moves, Gordon out) still apply; Q6-Q10 are superseded.
+- Open questions O1-O13 each have a recommended answer marked "awaiting the owner". The spec can't be approved until the owner accepts or changes them.
 - Scenario amounts (balances, prices) are model inputs, not costs. No prices, dollar costs or spend figures are recorded.
