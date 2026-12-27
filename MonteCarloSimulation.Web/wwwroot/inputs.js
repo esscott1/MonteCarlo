@@ -100,7 +100,7 @@ window.Inputs = (() => {
     function lastArrivalYear(form) {
         const years = Number(form.elements['years']?.value);
         const retire = form.elements['retirementDate']?.value ?? '';
-        if (!(years > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(retire)) return null;
+        if (!(years > 0) || !window.DateFields.isPlausible(retire)) return null;
         return years - (retire.endsWith('-01-01') ? 1 : 0);
     }
 
@@ -216,36 +216,43 @@ window.Inputs = (() => {
 
     const employmentInput = (form, field) => form.elements[`employment${field}`];
 
-    // The checks the server makes on the dates, in the page's language, while there's pay
-    function checkEmployment(form) {
-        const start = employmentInput(form, 'StartDate');
-        const end = employmentInput(form, 'EndDate');
-        if (!start || !end) return;
-        const pay = parseNumber(employmentInput(form, 'MonthlyGross').value) || 0;
-        const planStart = form.elements['retirementDate']?.value ?? '';
-        start.setCustomValidity(pay > 0 && !start.value ? t('inputs.employmentStartRequired') : '');
-        end.setCustomValidity(pay <= 0 ? ''
-            : !end.value ? t('inputs.employmentEndRequired')
-            : start.value && end.value <= start.value ? t('inputs.employmentEndAfterStart')
-            : planStart && end.value <= planStart ? t('inputs.employmentEndAfterPlanStart')
-            : '');
+    // The checks the server makes on the job's dates, in the page's language, while there's pay: each date field's own
+    // rule in the shared date behaviour (initDateFields), after its range
+    const employmentPay = (form) => parseNumber(employmentInput(form, 'MonthlyGross').value) || 0;
+
+    function employmentStartRule(form) {
+        return employmentPay(form) > 0 && !employmentInput(form, 'StartDate').value ? t('inputs.employmentStartRequired') : '';
     }
 
+    function employmentEndRule(form) {
+        const start = employmentInput(form, 'StartDate').value;
+        const end = employmentInput(form, 'EndDate').value;
+        const planStart = form.elements['retirementDate']?.value ?? '';
+        return employmentPay(form) <= 0 ? ''
+            : !end ? t('inputs.employmentEndRequired')
+            : start && end <= start ? t('inputs.employmentEndAfterStart')
+            : planStart && end <= planStart ? t('inputs.employmentEndAfterPlanStart')
+            : '';
+    }
+
+    // The start date follows the plan start date (a complete, plausible one) until the visitor types a date of their own;
+    // left empty, it goes back to the plan start date and follows it again
     function initEmployment(form) {
         const start = employmentInput(form, 'StartDate');
         if (!start) return;
         const planStart = form.elements['retirementDate'];
         const follow = () => {
-            if (start.dataset.chosen !== 'true' && planStart.value) start.value = planStart.value;
-            checkEmployment(form);
+            if (start.dataset.chosen !== 'true' && window.DateFields.isPlausible(planStart.value)) setDate(start, planStart.value);
         };
         start.addEventListener('input', () => { start.dataset.chosen = 'true'; });
-        for (const type of ['input', 'change']) {
-            planStart.addEventListener(type, follow);
-            for (const field of ['MonthlyGross', 'StartDate', 'EndDate']) employmentInput(form, field).addEventListener(type, () => checkEmployment(form));
-        }
-        // The messages are in the page's language
-        document.addEventListener('i18n:change', () => checkEmployment(form));
+        start.addEventListener('focusout', () => {
+            if (start.value) return;
+            delete start.dataset.chosen;
+            if (window.DateFields.isPlausible(planStart.value)) start.value = planStart.value;
+        });
+        for (const type of ['input', 'change']) planStart.addEventListener(type, follow);
+        addDateRule(form, 'employmentStartDate', () => employmentStartRule(form));
+        addDateRule(form, 'employmentEndDate', () => employmentEndRule(form));
         follow();
     }
 
@@ -280,7 +287,114 @@ window.Inputs = (() => {
             delete start.dataset.chosen;
             end.value = '';
         }
-        checkEmployment(form);
+        refreshDateFields(form);
+    }
+
+    // --- Date fields (both pages): one behaviour for every <input type="date">. Each gets its earliest and latest date from
+    // DateFields.range (date-fields.js), which keeps the year to four digits and opens the calendar within range, and a
+    // message in the page's language when its date is incomplete, out of range or breaks the field's own rule. The message
+    // is the field's validity, so a run stops on it and opens its tab (initTabs), and it shows on a line under the field
+    // once the visitor leaves the field, never while they're typing in it. Nothing here writes a field's value; followers
+    // and defaults write through setDate, which leaves a field the visitor is typing in alone. ---
+
+    const dateOptions = new WeakMap();
+    const dateOptionsFor = (form) => {
+        if (!dateOptions.has(form)) dateOptions.set(form, { facts: null, rules: {}, messages: new WeakMap() });
+        return dateOptions.get(form);
+    };
+    const dateKind = (input) => input.name.replace(/\d+$/, '');
+    const dateInputs = (form) => [...form.querySelectorAll('input[type="date"]')];
+
+    // Writes a date into a field unless the visitor is typing in it (it has focus). Returns whether it wrote.
+    function setDate(input, value) {
+        if (document.activeElement === input) return false;
+        if (input.value !== value) input.value = value;
+        return true;
+    }
+
+    // A field's own rule, after its range: (input) => message, or ''
+    function addDateRule(form, kind, rule) {
+        dateOptionsFor(form).rules[kind] = rule;
+    }
+
+    function dateFacts(form, input) {
+        const el = form.elements;
+        return {
+            birthdate: el['birthdate']?.value,
+            retirementDate: el['retirementDate']?.value,
+            years: el['years']?.value,
+            ...(dateOptionsFor(form).facts?.(input) ?? {}),
+        };
+    }
+
+    // The line under a field that shows its message: inside its label (a column), announced when it changes
+    function dateMessageLine(input) {
+        const next = input.nextElementSibling;
+        if (next?.classList.contains('date-message')) return next;
+        const line = document.createElement('span');
+        line.className = 'date-message';
+        line.setAttribute('aria-live', 'polite');
+        line.hidden = true;
+        input.after(line);
+        return line;
+    }
+
+    function dateMessage(form, input, bounds) {
+        if (input.validity.badInput) return t('inputs.date.incomplete');
+        if (input.value && !window.DateFields.inRange(input.value, bounds)) {
+            return t('inputs.date.range', { min: formatAsOf(bounds.min), max: formatAsOf(bounds.max) });
+        }
+        return dateOptionsFor(form).rules[dateKind(input)]?.(input) ?? '';
+    }
+
+    // Recomputes every date field's bounds and message. `left` is a field the visitor just left (or a run stopped on): its
+    // line shows its message, or hides. Every other field's line shows when its message is new (another input pushed it
+    // out of range) and hides once it's valid; a field with focus keeps its line as it is (only its language changes).
+    // `quiet` (the first pass) shows nothing new: a field the visitor hasn't left shows its message only when a run stops on
+    // it or another input moves it. `language`: the page's language changed, so shown lines are rewritten.
+    function refreshDateFields(form, { left = null, quiet = false, language = false } = {}) {
+        const options = dateOptionsFor(form);
+        const todayDate = window.DateFields.today();
+        for (const input of dateInputs(form)) {
+            const bounds = window.DateFields.range(dateKind(input), dateFacts(form, input), todayDate);
+            if (input.min !== bounds.min) input.min = bounds.min;
+            if (input.max !== bounds.max) input.max = bounds.max;
+            const message = dateMessage(form, input, bounds);
+            const before = options.messages.get(input) ?? '';
+            options.messages.set(input, message);
+            input.setCustomValidity(message);
+            const line = dateMessageLine(input);
+            if (input.disabled || !message) {
+                if (document.activeElement !== input || input.disabled) line.hidden = true;
+                continue;
+            }
+            if (document.activeElement === input) {
+                if (language && !line.hidden) line.textContent = message;
+                continue;
+            }
+            if (input === left || (!quiet && !before) || !line.hidden) {
+                line.textContent = message;
+                line.hidden = false;
+            }
+        }
+    }
+
+    // options.facts(input): an annuity row's facts for its date fields ({ owned, purchaseDate }); options.rules: more
+    // fields' own rules by kind (initEmployment adds the job's). Works for date fields added later (annuity rows).
+    function initDateFields(form, options = {}) {
+        const state = dateOptionsFor(form);
+        state.facts = options.facts ?? null;
+        Object.assign(state.rules, options.rules ?? {});
+        const isDate = (target) => target instanceof HTMLInputElement && target.type === 'date';
+        for (const type of ['input', 'change']) form.addEventListener(type, () => refreshDateFields(form));
+        form.addEventListener('focusout', (e) => { if (isDate(e.target)) refreshDateFields(form, { left: e.target }); });
+        // Before Run's (or Optimize's) own check: a page fill may have set dates without an event
+        form.addEventListener('click', () => refreshDateFields(form), true);
+        // A run stopped on it: show its line too (the browser's bubble may go away before it's read)
+        form.addEventListener('invalid', (e) => { if (isDate(e.target)) refreshDateFields(form, { left: e.target }); }, true);
+        // The messages are in the page's language
+        document.addEventListener('i18n:change', () => refreshDateFields(form, { language: true }));
+        refreshDateFields(form, { quiet: true });
     }
 
 
@@ -665,6 +779,10 @@ window.Inputs = (() => {
         initEmployment,
         readEmployment,
         setEmployment,
+        setDate,
+        addDateRule,
+        initDateFields,
+        refreshDateFields,
         sizeInputs,
         formatAsOf,
         initFormFootnotes,

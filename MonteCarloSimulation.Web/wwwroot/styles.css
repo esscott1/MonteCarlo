@@ -398,6 +398,23 @@ body.wide {
     border-radius: 4px;
 }
 
+/* Every date field on both pages is the same width: a full date and the browser's calendar icon (#149) */
+.tabs-tile input[type="date"] {
+    width: 9.5em;
+    box-sizing: border-box;
+}
+
+/* The line under a date field with its message, once the visitor has left the field (inputs.js initDateFields) */
+.date-message {
+    font-size: 0.8rem;
+    color: var(--danger);
+    max-width: 22em;
+}
+
+.date-message[hidden] {
+    display: none;
+}
+
 /* Free inputs (no paid feature on them or around them): a dark green border, for every visitor. Not the fields a page
    fills in itself (.display-only, the Optimizer's Annuity tab), which nobody types in */
 .tabs-tile input:is([type="text"], [type="number"], [type="date"]):not([data-requires]):not([data-requires] input):not(.display-only) {

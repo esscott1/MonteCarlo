@@ -246,6 +246,38 @@ test('an answer it doesn\'t understand is asked again, without changing anything
     assert.deepEqual(page.actions, []);
 });
 
+// #149: Gordon fills only dates the page's date fields accept, so a run it starts never stops on a field the visitor didn't type
+test('a birthdate more than 100 years ago, or an age over 100, is asked again', () => {
+    for (const text of ['June 1920', '105', 'I am 101']) {
+        const page = fakePage();
+        const { turn, engine } = converse(page, [{ choice: 'start' }, { text }]);
+        assert.deepEqual(keys(turn), ['gordon.retry.birth'], text);
+        assert.equal(engine.step, 'birth', text);
+        assert.deepEqual(page.actions, [], text);
+    }
+    // Within 100 years is still taken
+    const page = fakePage();
+    converse(page, [{ choice: 'start' }, { text: '95' }]);
+    assert.equal(page.actions[0]?.name, 'setBirthdate');
+});
+
+test('a last day worked after the plan ends is asked again', () => {
+    // The plan starts January 1, 2027, and Gordon sets the horizon to age 95 (48 years): it ends January 1, 2075
+    const upToJob = [{ choice: 'start' }, { text: 'June 1980' }, { text: 'January 2027' }, { choice: 'single' }, { text: '900k' }, { text: '0' }, { text: '100k' }, { text: '9000' }];
+    for (const text of ['in 49 years', 'March 2080']) {
+        const page = fakePage();
+        const { turn, engine } = converse(page, [...upToJob, { text }]);
+        assert.equal(engine.step, 'jobEnd', text);
+        assert.deepEqual(keys(turn), ['gordon.retry.jobEnd'], text);
+        assert.ok(!page.actions.some((a) => a.name === 'setJobEnd'), text);
+    }
+    // The plan's last day is fine
+    const page = fakePage();
+    converse(page, [...upToJob, { text: 'in 48 years' }]);
+    assert.equal(page.state.years, 48);
+    assert.equal(page.state.jobEnd, '2075-01-01');
+});
+
 test('Social Security is asked at full retirement age, and the start age sets what the form gets', () => {
     const upToSs = [{ choice: 'start' }, { text: 'June 1980' }, { text: 'January 2045' }, { choice: 'single' }, { text: '900k' }, { text: '0' }, { text: '100k' }, { choice: 'none' }, { choice: 'none' }];
     const claim = (age) => {

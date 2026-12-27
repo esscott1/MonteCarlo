@@ -378,6 +378,8 @@
   "inputs.employmentEndRequired": "Enter the job's end date.",
   "inputs.employmentEndAfterStart": "The job's end date must be after its start date.",
   "inputs.employmentEndAfterPlanStart": "The job's end date must be after the plan start date.",
+  "inputs.date.range": "Enter a date from {min} to {max}.",
+  "inputs.date.incomplete": "Enter a complete date.",
   "server.socialSecurityNonNegative": "Social Security amounts must be non-negative.",
   "server.allocationRange": "Allocation must be between 0% and 100%.",
   "server.allocationTotal": "Allocations must total 100%.",

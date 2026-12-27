@@ -140,13 +140,16 @@ window.GordonScript = (() => {
                     return { next: 'birth' };
                 },
             },
+            // Within the page's Birthdate range (#149): no more than 100 years ago, and at least 18
             birth: {
                 ask: () => [say('gordon.ask.birth')],
                 answer(input) {
                     const thisYear = new Date().getFullYear();
+                    const earliest = addYears(today(), -100);
                     const date = parseDate(input.text ?? '');
-                    if (date && date.year >= thisYear - 110 && date.year <= thisYear - 18) {
-                        const birthdate = iso(date.year, date.month ?? 7, date.day ?? 1);
+                    const typed = date && iso(date.year, date.month ?? 7, date.day ?? 1);
+                    if (date && typed >= earliest && date.year <= thisYear - 18) {
+                        const birthdate = typed;
                         answers.birthdate = birthdate;
                         return {
                             say: [say(date.month ? 'gordon.ack.birth' : 'gordon.ack.birthYearOnly', { date: page.monthYear(birthdate) })],
@@ -154,9 +157,10 @@ window.GordonScript = (() => {
                         };
                     }
                     const age = parseAge(input.text ?? '', 18, 110);
-                    if (age) {
-                        const now = new Date();
-                        const birthdate = iso(now.getFullYear() - age, now.getMonth() + 1, 1);
+                    const now = new Date();
+                    const fromAge = age && iso(now.getFullYear() - age, now.getMonth() + 1, 1);
+                    if (age && fromAge >= earliest) {
+                        const birthdate = fromAge;
                         answers.birthdate = birthdate;
                         return { say: [say('gordon.ack.birthFromAge', { age, date: page.monthYear(birthdate) })], actions: [{ name: 'setBirthdate', value: birthdate }] };
                     }
@@ -230,7 +234,7 @@ window.GordonScript = (() => {
                 },
             },
             // The last day worked: a date (a month or a year alone is its last day), an age (that birthday) or "in N years"
-            // (from the plan start); after the plan starts
+            // (from the plan start); after the plan starts and no later than it ends (the page's Job end range, #149)
             jobEnd: {
                 ask: () => [say('gordon.ask.jobEnd')],
                 answer(input) {
@@ -245,7 +249,8 @@ window.GordonScript = (() => {
                     if (inYears) date = addYears(planStart, Number(inYears[1]));
                     else if (parsed) date = iso(parsed.year, parsed.month ?? 12, parsed.day ?? 31);
                     else if (age) date = addYears(birthdate, age);
-                    if (!date || date <= planStart) return { retry: 'gordon.retry.jobEnd' };
+                    const planEnd = Number(now.years) > 0 ? addYears(planStart, Number(now.years)) : null;
+                    if (!date || date <= planStart || (planEnd && date > planEnd)) return { retry: 'gordon.retry.jobEnd' };
                     answers.jobEnd = date;
                     return {
                         say: [say('gordon.ack.jobEnd', { date: page.monthYear(date) })],

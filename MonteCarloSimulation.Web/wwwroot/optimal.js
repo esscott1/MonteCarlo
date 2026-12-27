@@ -691,6 +691,8 @@ Inputs.initAccountTotals(optimalForm);
 Inputs.initFilingStatus(optimalForm);
 Inputs.initMoneyArrivals(optimalForm);
 Inputs.initEmployment(optimalForm);
+// Every date field's range and message (inputs.js)
+Inputs.initDateFields(optimalForm);
 Inputs.sizeInputs(optimalForm);
 Inputs.initCollapsibleInputs(optimalForm);
 Inputs.initFormFootnotes(optimalForm);

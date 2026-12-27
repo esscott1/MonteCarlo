@@ -569,6 +569,8 @@
   "inputs.employmentEndRequired": "Ingrese la fecha de fin del empleo.",
   "inputs.employmentEndAfterStart": "La fecha de fin del empleo debe ser posterior a su fecha de inicio.",
   "inputs.employmentEndAfterPlanStart": "La fecha de fin del empleo debe ser posterior a la fecha de inicio del plan.",
+  "inputs.date.range": "Ingrese una fecha del {min} al {max}.",
+  "inputs.date.incomplete": "Ingrese una fecha completa.",
   "server.socialSecurityNonNegative": "Los montos del Seguro Social no pueden ser negativos.",
   "server.allocationRange": "La asignación debe estar entre 0% y 100%.",
   "server.allocationTotal": "Las asignaciones deben sumar 100%.",
