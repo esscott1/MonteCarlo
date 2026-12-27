@@ -47,7 +47,7 @@ Questions 1-4 are the owner's own answers. For Q5-Q10 the owner accepted the rec
   - A planned purchase, changed or not, is never treated or returned as Already owned, by the Optimizer's result or by the runner's hand-back.
 - Q4: Must the planned purchase then be bought in full in every simulated market? → A (the owner): "no the planned purchase does not have to be purchased in every market." Setting the price aside stops Optimize from spending the money. In weak markets a planned purchase may still be bought only in part, because market losses and the app's Roth conversions before its date can shrink the account; it then buys as much as possible (Q1). Protecting planned money from conversions or market losses is out of scope, a possible follow-up at most.
 - Q5: How is the page's hand-back tested, with no browser tests in the repo yet (#145)? → A (accepted by the owner): The hand-back's annuity rows are worked out by a small script with no page access, tested with the Node tests like `run-sort.js`, plus the browser check the constitution requires.
-- Q6: What may Optimize change on a planned purchase? → A (accepted by the owner): Only its date, moved earlier to the plan start date, the one earlier date Optimize already buys on. It keeps the planned price, or the most the account can pay on the plan start date if that's less. Its account, type (SPIA or DIA) and COLA stay as entered, and its payment becomes today's rate for the age on the new date. A move that breaks a rule isn't weighed: a Tax Deferred COLA purchase that would start paying before 59½, or a DIA whose payments would start more than 2 years after the new date. Optimize never delays or removes a planned purchase. Other sizes come from Optimize's own purchase beside it, as today.
+- Q6: What may Optimize change on a planned purchase? → A (accepted by the owner): Only its date, moved earlier to the plan start date, the one earlier date Optimize already buys on. It keeps the planned price, or the most the account can pay on the plan start date if that's less. Its account, type and COLA stay as entered, and its payment becomes today's rate for the age on the new date. A move that breaks a rule isn't weighed: a Tax Deferred COLA purchase that would start paying before 59½. **At gate 3 the owner decided ("don't move DIAs", 2026-12-27) that only planned SPIAs are moved: a planned DIA is never moved**, since the app has only SPIA rates to price one. Optimize never delays or removes a planned purchase. Other sizes come from Optimize's own purchase beside it, as today.
 - Q7: When does buying sooner count as better than the planned date? → A (accepted by the owner): When it strictly raises the spend at the survival range's midpoint (82.5% by default) over the plan with the purchase on its planned date. This is the test Optimize already uses to keep a purchase. On a tie the planned purchase stays as entered.
 - Q8: How do Optimize's purchases on the plan start date come back to the Scenario runner? → A (accepted by the owner): A planned purchase moved to the plan start date comes back as the same row, still planned from its account, dated the plan start, with the balances as entered (the engine takes the price on that date). It never comes back as Already owned. A new annuity Optimize buys on the plan start date, which was never a planned purchase, stays as today: a row marked Already owned, with the balance it was paid from lowered, which is what Optimize measured.
 - Q9: What happens to the cap of three annuities? → A (accepted by the owner): A changed planned purchase is still the same annuity, so it takes no new slot. Optimize may still add its own purchases while the plan holds fewer than three annuities in all, counting owned, planned (changed or not) and bought.
@@ -86,6 +86,7 @@ A visitor plans a purchase years out, but buying it on the plan start date would
 2. **Given** that result, **When** the page puts it into the form, **Then** the same row (not a new one) shows the plan start as its purchase date and the new payment, with Paid with unchanged. No row is Already owned unless the scenario already held it that way or Optimize bought a new annuity of its own. The note names the change.
 3. **Given** a planned purchase whose move doesn't raise the spend, **When** Optimize runs, **Then** the planned purchase is unchanged: same date, price, payment, type and COLA.
 4. **Given** a planned Tax Deferred COLA purchase whose move would start payments before 59½, **When** Optimize runs, **Then** it doesn't weigh moving it.
+5. **Given** a planned DIA, **When** Optimize runs, **Then** it never moves it (the owner's gate 3 decision).
 
 ---
 
@@ -140,7 +141,7 @@ Before any fix, the owner sees a test that reproduces the double-spend and fails
 - A planned purchase dated on the plan start date itself: its price is set aside like any other, and there's no sooner date to move it to.
 - Several planned purchases from one account: their prices add up. Money arriving counts only toward those dated after it lands. Optimize may move each one on its own; moving one releases only that one's money.
 - Planned purchases that already need more than the account holds: Optimize weighs nothing of its own from that account. The planned purchases buy as much as the account can pay on their dates. A move to the plan start date buys at most what the account holds then.
-- A planned DIA: moving it keeps its payments start date only while that's still after the new purchase date and no more than 2 years after it. Otherwise the move isn't weighed.
+- A planned DIA: never moved (the owner's gate 3 decision). Its money is still set aside like any planned purchase's.
 - An annuity already owned takes no money, sets nothing aside and is never moved. It still counts toward the cap of three annuities.
 - A scenario with no planned purchases: Optimize weighs exactly the sizes it weighs today, and its result, stream and step counts are unchanged byte for byte.
 - A planned purchase dated after the plan ends can't be entered (it's refused), so it isn't considered.
@@ -168,7 +169,7 @@ Before any fix, the owner sees a test that reproduces the double-spend and fails
   - several planned purchases from one account;
   - planned purchases that already need the whole account;
   - a planned purchase Optimize moves sooner, and one it keeps;
-  - a move that isn't weighed (a Tax Deferred COLA before 59½, a DIA out of its window);
+  - a move that isn't weighed (a Tax Deferred COLA before 59½, and any planned DIA);
   - the hand-back keeping planned rows planned, updating a moved one in place, and never returning one as Already owned.
 - **FR-013**: For a scenario with no planned purchases, Optimize's results, streamed events and step counts MUST be unchanged byte for byte. The Optimal page's results MUST be unchanged too.
 - **FR-014**: The engine's financial math MUST NOT change. Planned purchases are still bought, on their dates, in the share each account can pay.
@@ -207,4 +208,5 @@ Before any fix, the owner sees a test that reproduces the double-spend and fails
 - Optimize's own purchases keep their other rules: sizes in 100,000 steps, the cap of three annuities, the COLA's 59½ rule for Tax Deferred money, and keeping a purchase only when it raises the spend.
 - A moved planned purchase is priced like Optimize's own purchases: today's SPIA rate for the household's age on the new date, a man's rate unless the visitor may choose (Pro), with the COLA's first-year factor when it has the COLA.
 - New visible text (the hand-off note's sentence for a moved purchase) gets its Spanish, and the review sheet is regenerated.
+- Out of scope (the owner's gate 3 decision, "leave Gordon out"): Gordon's messages. Gordon keeps reporting Optimize's own purchases as today and says nothing about a moved planned purchase.
 - Out of scope (Q4): protecting a planned purchase's money from the app's conversions and from market losses before its date. A planned purchase may be bought only in part in weak markets. A follow-up issue can take this on if the owner wants.

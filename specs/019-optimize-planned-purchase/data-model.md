@@ -47,7 +47,7 @@ An `Annuity` whose `Purchase` is a `PlannedPurchase(Date, Source, Price)`, with 
 | Field | After the move |
 |---|---|
 | `Purchase.Date` | `RetirementDate` |
-| `FirstPayment` | `RetirementDate` for a SPIA; unchanged for a DIA |
+| `FirstPayment` | `RetirementDate` (only SPIAs move) |
 | `Purchase.Price` | `min(Price, what its account can pay on the plan start date)` |
 | `MonthlyPayment` | `MonthlyPayment(options.MonthlyPer100k, price, cola)` |
 | `Basis` | 0 for Tax Deferred, else the new price |
@@ -57,7 +57,7 @@ An `Annuity` whose `Purchase` is a `PlannedPurchase(Date, Source, Price)`, with 
 - `Purchase.Date > RetirementDate`;
 - `options.MonthlyPer100k > 0`;
 - for a Tax Deferred COLA purchase, `ColaAllowedFromTaxDeferred(Birthdate, RetirementDate)`;
-- for a DIA, `RetirementDate < FirstPayment ≤ RetirementDate + 2 years`.
+- it is a SPIA: `FirstPayment == Purchase.Date`. A planned DIA is never movable (the owner's gate 3 decision).
 
 ## PlannedPurchaseMove (new public record, in OptimizationModels.cs)
 

@@ -36,7 +36,7 @@ Every question the spec left to the plan, with the decision, why, and what else 
   - **Where it moves**: only to the plan start date, the one earlier date Optimize already prices.
   - **What it keeps**: its price (or what the account can pay, if less), account, type and COLA.
   - **What changes**: its payment, from the plan-start rate Optimize already has (`AnnuityPurchaseOptions.MonthlyPer100k`).
-  - **Which are weighed**: those that keep the 59½ COLA rule and a DIA's 2-year window.
+  - **Which are weighed**: planned SPIAs that keep the 59½ COLA rule. Planned DIAs are never moved (R5).
   - **The search**: each movable purchase gets its own full search, before `BuyOnRetireOn`, kept only on a strictly higher midpoint spend.
   - **The cap**: a moved purchase takes no new slot.
 - **Rationale**:
@@ -48,11 +48,11 @@ Every question the spec left to the plan, with the decision, why, and what else 
   - Move after `BuyOnRetireOn`. Optimize's own purchase would then already have sized against a set-aside the move would release, so the two couldn't be combined well.
   - Weigh dates after each money arrival too. The spec limits moves to the plan start (Q6).
 
-## R5. Pricing a moved DIA
+## R5. Planned DIAs aren't moved
 
-- **Decision**: A movable DIA keeps its own first-payment date, its window is checked, and its payment uses the plan-start SPIA rate, as Q6's accepted wording says ("today's rate for the age on the new date").
-- **Rationale**: The app has only SPIA rates (`SpiaPayoutIndex`). A SPIA rate understates a DIA's payment, so a moved DIA is valued conservatively and rarely wins. That is safe: it never overstates.
-- **Risk**: The owner may prefer not to weigh DIA moves at all. This is reported at gate 3 (see the report). Excluding them is a small change in `MovableAnnuities`.
+- **Decision** (the owner, gate 3: "don't move DIAs"): only planned SPIAs are movable. In the template a planned DIA is an annuity with a `Purchase` whose `FirstPayment` is after its `Purchase.Date`, and `MovableAnnuities` leaves it out.
+- **Rationale**: The app has only SPIA rates (`SpiaPayoutIndex`), so a moved DIA could only be priced at a SPIA rate, which understates a DIA's payment.
+- **Alternatives**: Weighing DIA moves at the SPIA rate (the gate 3 draft). The owner rejected it.
 
 ## R6. Reporting moves in the result, without changing results that have none
 

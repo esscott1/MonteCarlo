@@ -83,10 +83,10 @@ description: "Task list for #151: Optimize never spends money a planned annuity 
   - an owned annuity;
   - one dated on the plan start;
   - a Tax Deferred COLA purchase when the plan start is before 59½;
-  - a DIA whose first payment is more than 2 years after the plan start.
+  - a planned DIA, even one whose first payment is within 2 years of the plan start (the owner's gate 3 decision: never move DIAs).
   An after-tax COLA purchase before 59½ is movable. The cap of three doesn't stop a move: with two owned annuities and one planned, the planned one is still movable (Q9, FR-010).
 - [ ] T013 [P] [US2] In `OptimizerTests.cs`, add `Move_*` tests:
-  - the date becomes the plan start, and a SPIA's first payment too (a DIA keeps its own);
+  - the date and first payment become the plan start;
   - the payment is `MonthlyPayment(options.MonthlyPer100k, price, cola)`;
   - the account, type and COLA are kept;
   - `Purchase` is kept;
@@ -97,6 +97,7 @@ description: "Task list for #151: Optimize never spends money a planned annuity 
   - **A move that doesn't win**: `MovedPurchases` is null and the planned purchase is unchanged.
   - **Steps**: the listener's last count equals `TotalSteps`, including when a kept move shrinks the plan-start stage.
   - **Bytes**: no `movedPurchases` key in the JSON when nothing moved.
+  - **A planned DIA is never moved**: a scenario where moving it would otherwise be weighed gives no `movedPurchases` entry for it, and its row is unchanged.
   - **The cap (FR-010)**: with two owned annuities and one planned, a winning move is still made, the plan still holds three annuities, and Optimize adds none of its own.
 - [ ] T015 [P] [US2] In `MonteCarloSimulation.Web.Tests/RunOptimizeEndpointTests.cs`, add `APlannedPurchase_MovedSooner_IsReportedNotAdded`. Through `/api/run/optimize`: `movedPurchases[0].annuityIndex` is the row, `to` is the plan start, the result equals `SpendingOptimizer.Optimize` on the same inputs, and `totalSteps` equals `SpendingOptimizer.TotalSteps`.
 - [ ] T016 [P] [US2] Create `tools/handoff-annuities/handoff-annuities.test.mjs` (loads `wwwroot/handoff-annuities.js` through `vm`, like `run-sort.test.mjs`), per contracts/handoff-annuities.md:
@@ -184,7 +185,7 @@ description: "Task list for #151: Optimize never spends money a planned annuity 
   - the runner's Optimize hand-back: `handoff-annuities.js`, the moved row updated in place, never Already owned, `runner.handoff.movedAnnuity`;
   - the measured run time.
 - [ ] T040 Run every suite from Git Bash (`dotnet test MonteCarlo.sln`, `node --test .github/scripts/*.test.mjs tools/*/*.test.mjs`) and compare with T001: the new tests added, and no test lost or newly failing. Confirm `git diff origin/master -- MonteCarloSimulation.Core` is empty (FR-014). Record the counts in the Evidence section.
-- [ ] T041 Browser check (quickstart.md §5, the constitution's user-visible rule) at http://localhost:5091 with a Plus code: the planned row stays planned, a moved row updates in place with the note's sentence, Tax Deferred is lowered only by Optimize's own purchase, and the Spanish note works. Kill any stray `MonteCarloSimulation.Web` process afterwards.
+- [ ] T041 Browser check (quickstart.md §5, the constitution's user-visible rule) at http://localhost:5091 with a Plus code: the planned row stays planned, a moved SPIA row updates in place with the note's sentence, Tax Deferred is lowered only by Optimize's own purchase, and the Spanish note works. Kill any stray `MonteCarloSimulation.Web` process afterwards.
 - [ ] T042 Commit `#151 CLAUDE.md, review sheet and verification records` and push. Add the FR-001 evidence (T003's failing test name and message, and T011's passing run) to the PR description, through `gh api -X PATCH repos/esscott1/MonteCarlo/pulls/152 -F body=@file`, keeping `Closes #151`.
 
 ---

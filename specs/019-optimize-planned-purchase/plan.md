@@ -132,16 +132,15 @@ It returns, per account, the amount set aside from the plan-start balance and fr
 **`AnnuityPurchase.MovableAnnuities(template, options)`** gives, in list order, the indexes of the planned purchases that:
 - are dated after the plan start;
 - can be priced (`options.MonthlyPer100k > 0`);
-- would still keep the rules on the plan start date:
-  - a Tax Deferred COLA purchase only when `Annuity.ColaAllowedFromTaxDeferred(birthdate, RetirementDate)`;
-  - a DIA only when its first payment is after the plan start and no more than 2 years after it.
+- would still keep the rules on the plan start date: a Tax Deferred COLA purchase only when `Annuity.ColaAllowedFromTaxDeferred(birthdate, RetirementDate)`;
+- is a SPIA: its `FirstPayment` equals its `Purchase.Date`. A planned DIA (first payment after its purchase date) is never movable, the owner's gate 3 decision.
 
 **`AnnuityPurchase.Move(template, options, index)`** returns a copy in which that annuity changes as follows:
 
 | Field | Value after the move |
 |---|---|
 | `Purchase.Date` | `RetirementDate` |
-| `FirstPayment` | `RetirementDate` for a SPIA; a DIA keeps its own |
+| `FirstPayment` | `RetirementDate` (only SPIAs move) |
 | `Purchase.Price` | its price, or the most its account can pay on the plan start date if that's less: the free view's balance plus this purchase's own set-aside, keeping the room the engine keeps for a Brokerage sale's tax |
 | `MonthlyPayment` | `MonthlyPayment(options.MonthlyPer100k, price, cola)`: today's rate for the age on the plan start date, the rate Optimize's own plan-start purchase uses |
 | `Purchase.Source`, type, COLA, `Basis` rule | unchanged |
@@ -177,7 +176,7 @@ It stays a planned purchase (`Purchase` kept), so the engine takes its price on 
 - `applyOptimized` (`app.js`, from line 1988) calls the script. It updates the moved rows in place (purchase date, Return (monthly $), investment), then calls `addHandoffAnnuities(added)` as today. It never touches other rows.
 - `handoffText` adds `runner.handoff.movedAnnuity` for each moved purchase: the row number, the account, the old and new dates, the price, and the payment with the COLA wording. `runner.handoff.futureRate` follows once (Q10).
 - PagesTests pins the script's load order (after `run-sort.js`, before `app.js`) and that it has no `document`, `I18n` or `t(`.
-- Gordon's message lists Optimize's own purchases (the hand-off's `annuities`). It isn't extended to moved purchases: the spec doesn't ask for that.
+- Gordon is out of scope (the owner's gate 3 decision): its message keeps listing Optimize's own purchases (the hand-off's `annuities`) and isn't extended to moved purchases.
 
 ### 4. Byte-identical without planned purchases (FR-013)
 
