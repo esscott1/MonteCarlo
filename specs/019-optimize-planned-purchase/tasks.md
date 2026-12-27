@@ -14,22 +14,26 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 From Git Bash on the current HEAD, run `dotnet test MonteCarlo.sln` and `node --test .github/scripts/*.test.mjs tools/*/*.test.mjs`, and record the pass counts (and any failure by name) under "Baseline". If a build fails with MSB3021/MSB3027, stop only a process you started.
+- [X] T001 From Git Bash on the current HEAD, run `dotnet test MonteCarlo.sln` and `node --test .github/scripts/*.test.mjs tools/*/*.test.mjs`, and record the pass counts (and any failure by name) under "Baseline". If a build fails with MSB3021/MSB3027, stop only a process you started.
 
-**Baseline**: _(T001)_
+**Baseline** (HEAD 5f22b18, Git Bash, Debug): every test passes. Core.Tests 394, Optimizer.Tests 98, Web.Tests 374, StrategyLab.Tests 27, Node tests 149.
 
 ---
 
 ## Phase 2: User Story 1 - The failing test comes first (P1) 🎯
 
-- [ ] T002 [US1] Add `OptimizeWithAPlannedTaxDeferredPurchase_NeverStarvesIt` to `MonteCarloSimulation.Web.Tests/RunOptimizeEndpointTests.cs` (research R1).
+- [X] T002 [US1] Add `OptimizeWithAPlannedTaxDeferredPurchase_NeverStarvesIt` to `MonteCarloSimulation.Web.Tests/RunOptimizeEndpointTests.cs` (research R1).
   - Setup: as a Plus visitor, post the runner's defaults plus a planned 400,000 Tax Deferred SPIA on 2030-01-01 to `POST /api/run/optimize`.
   - Read the result JSON with `TryGetProperty` only.
   - Assert, per account, that Optimize's purchases plus the planned rows not in `replacedPurchases` fit the balance plus money arriving before their dates, with a message naming both figures.
-- [ ] T003 [US1] Run it alone on today's code and confirm it fails on the assertion. Record its name and actual message under "FR-001 record".
+- [X] T003 [US1] Run it alone on today's code and confirm it fails on the assertion. Record its name and actual message under "FR-001 record".
 - [ ] T004 [US1] Commit only that test file and this record: `#151 Failing test: Optimize starves a planned Tax Deferred purchase`. Push with `timeout 90 git push`. **No product code may change before this push.**
 
-**FR-001 record**: _(T003)_
+**FR-001 record**: on HEAD 5f22b18 (no product code changed), `dotnet test MonteCarloSimulation.Web.Tests --filter "FullyQualifiedName~OptimizeWithAPlannedTaxDeferredPurchase_NeverStarvesIt"` fails on its assertion (Failed: 1, Passed: 0) with:
+
+```
+Tax Deferred spoken for: 1,400,000 (Optimize's own 1,000,000 + planned 400,000), more than the 1,000,000 Tax Deferred holds
+```
 
 ---
 

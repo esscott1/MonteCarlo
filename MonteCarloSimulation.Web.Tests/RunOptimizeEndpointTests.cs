@@ -147,6 +147,53 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Equal(JsonSerializer.Serialize(expected.Optimum, AppJsonOptions), events[^2].GetProperty("optimum").GetRawText());
         }
 
+        // #151: a planned purchase from Tax Deferred three years out. Whatever Optimize decides - keep it and buy only with
+        // the rest, or replace it with its own purchase - the Tax Deferred money it hands back spoken for (its own
+        // purchases plus the planned rows it keeps) never exceeds what Tax Deferred holds, so no row it returns is starved.
+        // Read from the result's JSON only, so this runs unchanged on the code before the fix.
+        [Fact]
+        public async Task OptimizeWithAPlannedTaxDeferredPurchase_NeverStarvesIt()
+        {
+            var request = DefaultRequest();
+            request.Annuities =
+            [
+                new AnnuityRequest
+                {
+                    MonthlyAmount = 2_600, Investment = 400_000, Type = "spia", PaidWith = "taxDeferred", PurchaseDate = new DateOnly(2030, 1, 1)
+                }
+            ];
+
+            using var response = await PostAsync("/api/run/optimize", request);
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var events = Events(await response.Content.ReadAsStringAsync());
+            Assert.Equal("result", TypeOf(events[^2]));
+            var optimum = events[^2].GetProperty("optimum");
+
+            var replaced = optimum.TryGetProperty("replacedPurchases", out var list) && list.ValueKind == JsonValueKind.Array
+                ? list.EnumerateArray().Select(r => r.GetProperty("annuityIndex").GetInt32()).ToHashSet()
+                : [];
+            double planned = request.Annuities
+                .Select((annuity, i) => (annuity, i))
+                .Where(x => x.annuity.PaidWith == "taxDeferred" && !replaced.Contains(x.i))
+                .Sum(x => x.annuity.Investment);
+            double own = 0;
+            if (optimum.TryGetProperty("purchase", out var purchase) && purchase.ValueKind == JsonValueKind.Object
+                && purchase.TryGetProperty("source", out var source) && source.ValueKind == JsonValueKind.Object)
+                own += source.GetProperty("fromTaxDeferred").GetDouble();
+            if (optimum.TryGetProperty("arrivalPurchases", out var arrivals))
+                foreach (var bought in arrivals.EnumerateArray())
+                    if (bought.GetProperty("source").GetProperty("funding").GetString() == "TaxDeferred")
+                        own += bought.GetProperty("amount").GetDouble();
+            // The runner's money arriving is after-tax, so Tax Deferred holds only its balance
+            double capacity = request.InitialTaxableBalance
+                + request.MoneyArrivals.Where(a => a.ParsedKind == Core.MoneyKind.TaxDeferred).Sum(a => a.Amount);
+
+            Assert.True(own + planned <= capacity + 0.01,
+                $"Tax Deferred spoken for: {own + planned:N0} (Optimize's own {own:N0} + planned {planned:N0}), " +
+                $"more than the {capacity:N0} Tax Deferred holds");
+        }
+
         [Fact]
         public async Task AScenarioThatOwnsAnAnnuity_StillWeighsBuyingMore_AddedBesideIt()
         {
