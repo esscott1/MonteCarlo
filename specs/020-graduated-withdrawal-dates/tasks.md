@@ -51,8 +51,8 @@ None: no new project, dependency or configuration.
 - [X] T013 Update `CLAUDE.md`:
   - The Graduated Withdrawals paragraph: the date field, January 1 only, the sync, and that the request still sends the year.
   - The date fields: "all 11" → 12, listing the change's date and `graduatedDate`'s range.
-- [ ] T014 Run `dotnet test MonteCarlo.sln -c Release` and from Git Bash `node --test .github/scripts/*.test.mjs tools/*/*.test.mjs`; all pass. Commit `#153 CLAUDE.md, review sheet`; push.
-- [ ] T015 The quickstart in a browser (steps 1-10), if a browser is available in the session; otherwise leave it to the owner's gate 4 check and say so.
+- [X] T014 Run `dotnet test MonteCarlo.sln -c Release` and from Git Bash `node --test .github/scripts/*.test.mjs tools/*/*.test.mjs`; all pass. Commit `#153 CLAUDE.md, review sheet`; push.
+- [X] T015 The quickstart in a browser (steps 1-10), if a browser is available in the session; otherwise leave it to the owner's gate 4 check and say so. (No browser in this session: left to the owner.)
 
 ## Dependencies
 
