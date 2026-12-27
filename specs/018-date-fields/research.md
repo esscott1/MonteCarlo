@@ -91,7 +91,7 @@ Decisions for [plan.md](plan.md), from reading the current code (`app.js`, `inpu
 
 ## R6. Messages: when and where
 
-- **Decision**: `Inputs.initDateFields(form, options)` owns each date field's custom validity and a message line under it (`.date-message`, `aria-live="polite"`, linked by `aria-describedby`).
+- **Decision**: `Inputs.initDateFields(form, options)` owns each date field's custom validity and a message line under it (`.date-message`, `aria-live="polite"`, inside the field's label, with no `aria-describedby`).
   - **The message**:
     - `inputs.date.range`: "Enter a date from {min} to {max}.", the dates formatted by `formatAsOf`;
     - `inputs.date.incomplete` when the browser reports a partly typed date (`validity.badInput`);

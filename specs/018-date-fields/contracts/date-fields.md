@@ -23,7 +23,8 @@ No DOM and no text. Loaded before `inputs.js` on the Scenario runner and the Opt
 |---|---|
 | `setDate(input, value)` | Writes `value` unless the input has focus. Returns whether it wrote. For followers and defaults only; page fills set `.value` directly |
 | `initDateFields(form, { facts, rules })` | Every `input[type="date"]` in the form, now or added later (event delegation on the form). See below |
-| `refreshDateFields(form)` | Recomputes every date field's `min`/`max` and message. For pages that change a fact without an input event (rows added, hand-offs) |
+| `refreshDateFields(form, { left, quiet, language })` | Recomputes every date field's `min`/`max` and message. Pages call it with no options after changing a fact without an input event (rows added, hand-offs, before a programmatic run) |
+| `addDateRule(form, kind, rule)` | Registers a field's own rule (`(input) => message`, or `''`), checked after its range. `initEmployment` registers the job dates' |
 
 `initDateFields(form, options)`:
 - `options.facts(input)` gives the row facts (`owned`, `purchaseDate`) for an annuity field. The form's birthdate, plan start and horizon are read by `inputs.js` itself.
@@ -33,7 +34,8 @@ No DOM and no text. Loaded before `inputs.js` on the Scenario runner and the Opt
   - message lines follow the transitions in [data-model.md](../data-model.md).
 - On `focusout`, the field's line is shown or hidden.
 - On `invalid`, the line is shown.
-- The message line is a `<span class="date-message" aria-live="polite">` placed right after the input, with an id the input names in `aria-describedby`.
+- The message line is a `<span class="date-message" aria-live="polite">` placed right after the input, inside its label (a column), so it's announced when it changes and read with the field's label; no `aria-describedby` (it would read the message twice).
+- A click anywhere in the form (capture phase) also recomputes, so Run's and Optimize's own validity checks see dates a page fill set without an event.
 - It never writes a field's value.
 
 ## Messages (`en.json`, `es.json`)
