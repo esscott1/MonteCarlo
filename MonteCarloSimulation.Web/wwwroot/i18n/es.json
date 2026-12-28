@@ -434,6 +434,8 @@
   "runner.handoff.removed": "Quitó su anualidad de {price} planeada con {account} para el {date}: el plan gasta más sin ella.",
   "runner.handoff.removedUnbought": "Quitó su anualidad de {price} planeada con {account} para el {date}: el plan podría pagarla por completo solo en el {percent} de sus mercados simulados.",
   "runner.handoff.unboughtWhy": ", que el plan podría pagar por completo solo en el {percent} de sus mercados simulados",
+  "runner.handoff.removedUnboughtNone": "Quitó su anualidad de {price} planeada con {account} para el {date}: el plan no podría pagarla por completo en ninguno de sus mercados simulados.",
+  "runner.handoff.unboughtWhyNone": ", que el plan no podría pagar por completo en ninguno de sus mercados simulados",
   "runner.handoff.replacedOne": "Esta reemplaza su anualidad de {price} planeada con {account} para el {date}{why}.",
   "runner.handoff.scaled": "Sus cambios en el retiro se ajustaron por el mismo factor, al {percent} de lo que ingresó, conservando sus años.",
   "runner.handoff.startOnly": "Su Retiro mensual era de $0, así que solo se calculó el monto inicial y sus cambios en el retiro se mantuvieron como los ingresó.",

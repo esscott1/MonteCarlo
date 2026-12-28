@@ -1919,8 +1919,13 @@ function replacedText(replaced, annuities) {
             date: Inputs.formatAsOf(r.date),
         };
         const percent = percent1(r.boughtInFull ?? 0);
-        if (!bought) return ` ${r.unbought ? t('runner.handoff.removedUnbought', { ...values, percent }) : t('runner.handoff.removed', values)}`;
-        const why = r.unbought ? t('runner.handoff.unboughtWhy', { percent }) : '';
+        // "in none of its markets" rather than "in only 0.0%" when no market bought it in full
+        const none = percent === percent1(0);
+        if (!bought) {
+            if (!r.unbought) return ` ${t('runner.handoff.removed', values)}`;
+            return ` ${none ? t('runner.handoff.removedUnboughtNone', values) : t('runner.handoff.removedUnbought', { ...values, percent })}`;
+        }
+        const why = !r.unbought ? '' : none ? t('runner.handoff.unboughtWhyNone') : t('runner.handoff.unboughtWhy', { percent });
         return ` ${t(bought > 1 ? 'runner.handoff.replaced' : 'runner.handoff.replacedOne', { ...values, why })}`;
     }).join('');
 }

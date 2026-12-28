@@ -942,6 +942,9 @@ namespace MonteCarloSimulation.Web.Tests
             // A row replaced because it was rarely bought (QE) gives that reason
             Assert.Contains("runner.handoff.removedUnbought", app);
             Assert.Contains("runner.handoff.unboughtWhy", app);
+            // ... and says "in none of" its markets, not "in only 0.0%", when no market bought it in full
+            Assert.Contains("runner.handoff.removedUnboughtNone", app);
+            Assert.Contains("runner.handoff.unboughtWhyNone", app);
         }
 
         // The Scenario runner's per-run table sorts by a column heading (#132): run-sort.js orders the runs by the figure each

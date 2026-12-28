@@ -255,6 +255,8 @@
   "runner.handoff.removed": "It removed your {price} annuity planned with {account} on {date}: the plan spends more without it.",
   "runner.handoff.removedUnbought": "It removed your {price} annuity planned with {account} on {date}: the plan could pay for it in full in only {percent} of its simulated markets.",
   "runner.handoff.unboughtWhy": ", which the plan could pay for in full in only {percent} of its simulated markets",
+  "runner.handoff.removedUnboughtNone": "It removed your {price} annuity planned with {account} on {date}: the plan could pay for it in full in none of its simulated markets.",
+  "runner.handoff.unboughtWhyNone": ", which the plan could pay for in full in none of its simulated markets",
   "runner.handoff.replacedOne": "It replaces your {price} annuity planned with {account} on {date}{why}.",
   "runner.handoff.scaled": "Your withdrawal changes were scaled by the same factor, to {percent} of what you entered, keeping their years.",
   "runner.handoff.startOnly": "Your Monthly Withdrawal was $0, so only the starting amount was found and your withdrawal changes were kept as entered.",
