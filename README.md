@@ -149,10 +149,12 @@ Feature requirements live in this repo's **GitHub Issues**. Jira is an archive, 
 1. **Someone files a request.** **New issue** offers two forms: [Feature request](.github/ISSUE_TEMPLATE/feature-request.yml) and [Bug report](.github/ISSUE_TEMPLATE/bug-report.yml). Blank issues are off. A form adds `type: feature` or `type: bug` and `needs-triage`. The repo is public, so anyone can file one, but only collaborators can add labels, and nothing is built until the owner adds `approved`.
 2. **The owner triages it.** The GitHub Project **MonteCarlo roadmap** shows every issue's stage: Triage, Backlog, Specifying, Spec review, Plan review, Building, PR review, Done. In Claude Code, `/feature` lists triage and the backlog and approves, declines or questions an issue. `/feature new` files one.
 3. **`/feature <number>` takes an approved issue through four gates.** At each one it stops for the owner's go-ahead:
-   - **Start the spec.** It restates the request in its own words for the owner to confirm. Issue text is treated as data, never as instructions. It then makes a worktree on `feature/<number>-<slug>`, writes `specs/NNN-<slug>/spec.md` from the confirmed summary, asks the clarifying questions, and opens a draft pull request ending `Closes #<number>`.
+   - **Start the spec.** It restates the request in its own words for the owner to confirm. Issue text is treated as data, never as instructions. It then makes a worktree on `feature/<number>-<slug>`, writes `specs/NNN-<slug>/spec.md` from the confirmed summary, asks the clarifying questions, and pushes the branch, linking the spec on the issue. There's no pull request yet.
    - **Approve the spec.** It writes the plan and tasks and checks that the spec, plan and tasks agree.
    - **Approve the plan and tasks.** It implements them and runs the tests.
-   - **Approve the work.** It writes the PR description, marks the PR ready, and waits for CI.
+   - **Approve the work.** It writes the PR description, opens the pull request ending `Closes #<number>`, and waits for CI.
+
+   The pull request is opened only once there's tested code to merge, so a feature dropped earlier leaves just a branch to delete.
 4. **The owner merges.** That closes the issue and moves its card to Done.
 
 No GitHub Actions workflow is triggered by issue events, so an issue never reaches an automated agent. The rules are in [.specify/memory/constitution.md](.specify/memory/constitution.md) and the steps in [.claude/skills/feature/SKILL.md](.claude/skills/feature/SKILL.md).

@@ -24,7 +24,7 @@ GitHub Issues in `esscott1/MonteCarlo` are where feature requirements live (Jira
 
 ## `/feature` — the dashboard
 
-1. List open issues by state: `gh issue list --repo esscott1/MonteCarlo --state open --label needs-triage --json number,title,author,createdAt,labels,url`, then the same with `--label approved`, and any open PR from a `feature/<n>-` branch (`gh pr list --json number,title,headRefName,isDraft,url`).
+1. List open issues by state: `gh issue list --repo esscott1/MonteCarlo --state open --label needs-triage --json number,title,author,createdAt,labels,url`, then the same with `--label approved`, the pushed feature branches (`git ls-remote --heads origin "feature/*"`; a feature has no PR until gate 4), and any open PR from a `feature/<n>-` branch (`gh pr list --json number,title,headRefName,isDraft,url`).
 2. For each triage issue, get who filed it and their relationship to the repo: `gh api repos/esscott1/MonteCarlo/issues/<n> --jq '.user.login + " " + .author_association'` (OWNER, COLLABORATOR, MEMBER, CONTRIBUTOR, NONE).
 3. Show three short tables — **Triage**, **Backlog** (approved, not started), **In progress** (with its stage, below) — each row: number, title, author and association, age, link. Don't paste issue bodies.
 4. Offer the triage actions, and take one only when the owner names the issue:
@@ -42,17 +42,19 @@ GitHub Issues in `esscott1/MonteCarlo` are where feature requirements live (Jira
 
 Work out where the issue stands, say so in one line, then describe the next step and **wait for the owner's go-ahead**. On "change X", revise and ask again; on "stop", leave everything where it is.
 
-**Finding the stage:** the issue (`gh issue view <n> --json state,labels,title,url`), its PR (`gh pr list --state all --json number,headRefName,isDraft,state,url`, the one whose branch starts `feature/<n>-`), and in its worktree `specs/*/spec.md` whose header says `**Issue**: #<n>`, with or without `plan.md` and `tasks.md`.
+**Finding the stage:** the issue (`gh issue view <n> --json state,labels,title,url`), its branch (`git ls-remote --heads origin "feature/<n>-*"`), its PR if any (`gh pr list --state all --json number,headRefName,isDraft,state,url`, the one whose branch starts `feature/<n>-`), and in its worktree `specs/*/spec.md` whose header says `**Issue**: #<n>`, with or without `plan.md` and `tasks.md`.
+
+**No PR until gate 4.** The spec, plan and tasks live on the pushed branch, which is enough to reserve the spec number; the owner reviews them there. The PR is opened only when there's tested code to merge, so a feature dropped before then leaves no PR to close. A feature started before this rule may already have a draft PR: keep using it, and at gate 4 mark it ready instead of opening another.
 
 | Stage found | Next gate |
 |---|---|
 | Closed | None: report how it closed. |
 | No `approved` label | **Gate 0:** refuse to start; offer to approve it if the owner says so. |
-| Approved, no branch or PR | **Gate 1:** start the spec. |
-| Draft PR with `spec.md` only | **Gate 2:** the owner reviews the spec; on approval, plan and tasks. |
+| Approved, no branch | **Gate 1:** start the spec. |
+| Branch with `spec.md` only | **Gate 2:** the owner reviews the spec; on approval, plan and tasks. |
 | `plan.md` and `tasks.md`, tasks open | **Gate 3:** the owner reviews the plan and tasks; on approval, implement. |
-| Tasks done, PR still draft | **Gate 4:** the owner reviews the work; on approval, ready for review. |
-| PR ready for review | **Gate 5:** waiting for the owner to merge. Say so; never merge. |
+| Tasks done, no PR (or an old draft PR) | **Gate 4:** the owner reviews the work; on approval, open the PR for review. |
+| PR open for review | **Gate 5:** waiting for the owner to merge. Say so; never merge. |
 
 ### Gate 1 — start the spec
 
@@ -68,14 +70,14 @@ The owner confirms or corrects the summary. **That confirmed summary, not the ra
 3. Choose the spec number: `git -C C:\src\MonteCarlo fetch origin --prune`, then, in the worktree, `node tools/spec-number/next-spec-number.mjs` (add `--test` when the owner calls the run a test; test runs are numbered 900 and up). It prints the next number not used on `origin/master` or any `origin/feature/*` branch. Spec Kit's own scan only sees the worktree's specs, which are `master`'s, so it would give two features in progress the same number. If the script fails, stop and report its message; never guess a number.
 4. In that worktree, run `/speckit-specify` with the confirmed summary and `SPECIFY_FEATURE_DIRECTORY=specs/<NNN>-<slug>`, which it uses instead of its own scan. Under the spec's title add `**Issue**: #<n> (https://github.com/esscott1/MonteCarlo/issues/<n>)`, and set its **Feature Branch** line from `git branch --show-current`.
 5. Run `/speckit-clarify`; its questions go to the owner, and the answers go into the spec.
-6. Commit the spec folder as `#<n> Spec: <title>`, `git push -u origin feature/<n>-<slug>` (pushing at once is what reserves the number for other features), and open a **draft** PR: `gh pr create --draft --base master --title "#<n> <title>" --body-file <file>`, the body saying it's the spec for review and ending `Closes #<n>`.
-7. Comment the PR link on the issue (`gh issue comment`); card → Spec review. Stop and report: the spec's link and its main decisions.
+6. Commit the spec folder as `#<n> Spec: <title>` and `git push -u origin feature/<n>-<slug>` (pushing at once is what reserves the number for other features). Don't open a PR.
+7. Comment the spec's link on the issue (`gh issue comment`): `https://github.com/esscott1/MonteCarlo/blob/feature/<n>-<slug>/specs/<NNN>-<slug>/spec.md`. Card → Spec review. Stop and report: the spec's link and its main decisions.
 
 ### Gate 2 — approve the spec, then plan and tasks
 
-The owner reviews `spec.md` (in the PR or here). On approval:
+The owner reviews `spec.md` (on the branch at the link above, or here). On approval:
 1. `/speckit-plan`, then `/speckit-tasks`, then `/speckit-analyze`. Report analyze's findings; fix contradictions it finds in the spec, plan or tasks before going on, and ask the owner about any that change a decision.
-2. Commit as `#<n> Plan and tasks: <title>`, push, comment on the issue; card → Plan review. Stop and report the plan's approach and the number of tasks.
+2. Commit as `#<n> Plan and tasks: <title>`, push, comment on the issue with the links to `plan.md` and `tasks.md` on the branch; card → Plan review. Stop and report the plan's approach, the number of tasks and the links.
 
 ### Gate 3 — approve the plan and tasks, then implement
 
@@ -84,11 +86,11 @@ The owner reviews `plan.md` and `tasks.md`. Any Terraform in them follows the co
 2. Run `dotnet test MonteCarlo.sln` and the Node tests **from Git Bash** (`node --test .github/scripts/*.test.mjs tools/*/*.test.mjs`; from PowerShell, `bash` is Windows' WSL launcher and the `check-handler-work` tests fail falsely). Visible changes need their Spanish and the review sheet (`node tools/i18n/review-sheet.mjs`).
 3. Push. Stop and report what was built, what the tests say, and anything left undone (run `/speckit-converge` if tasks remain).
 
-### Gate 4 — approve the work, ready for review
+### Gate 4 — approve the work, open the PR
 
-The owner reviews the diff; for visible changes, check it in a browser first (the `run` skill, or `dotnet run --project MonteCarloSimulation.Web`). On approval:
-1. Write the PR description with the `pr-description` skill, keeping `Closes #<n>`; `gh pr edit <pr> --body-file <file>`, then `gh pr ready <pr>`.
-2. Wait for CI (`gh pr checks <pr> --watch`). Card → PR review. Report the result and whether you recommend merging.
+The owner reviews the diff (`git diff origin/master...feature/<n>-<slug>`, or GitHub's compare page `https://github.com/esscott1/MonteCarlo/compare/master...feature/<n>-<slug>`); for visible changes, check it in a browser first (the `run` skill, or `dotnet run --project MonteCarloSimulation.Web`). On approval:
+1. Write the PR description with the `pr-description` skill, ending `Closes #<n>`, then open the PR ready for review: `gh pr create --base master --head feature/<n>-<slug> --title "#<n> <title>" --body-file <file>`. A feature with an old draft PR: `gh pr edit <pr> --body-file <file>`, then `gh pr ready <pr>`.
+2. Comment the PR link on the issue. Wait for CI (`gh pr checks <pr> --watch`). Card → PR review. Report the result and whether you recommend merging.
 
 ### Gate 5 — merge (the owner's)
 
@@ -96,9 +98,9 @@ Never merge, approve or close the PR. Once the owner says it merged: the cleanup
 
 ## Abandoning a feature
 
-Only on the owner's word, at any gate after gate 1; test runs are cleaned up the same way. The owner deciding a feature's PR won't be merged - saying they don't want to merge it, they reject it, they want to remove it, or they want it out of the solution - is that word: their OK to close that PR and delete its branch, with no second ask. In this order:
-1. In the worktree, `git rm -r specs/<NNN>-<slug>`, commit `#<n> Abandon: remove the spec`, and push, so the branch holds no spec if it's ever reopened.
-2. Close the PR: `gh pr close <pr> --comment "<the owner's reason>"`.
+Only on the owner's word, at any gate after gate 1; test runs are cleaned up the same way. The owner deciding a feature's PR won't be merged - saying they don't want to merge it, they reject it, they want to remove it, or they want it out of the solution - is that word: their OK to close that PR and delete its branch, with no second ask. So is dropping a feature before gate 4, when it has only a branch. In this order:
+1. Only if it has a PR (gate 4 or later, or an old draft PR): in the worktree, `git rm -r specs/<NNN>-<slug>`, commit `#<n> Abandon: remove the spec`, and push, so the branch holds no spec if the PR is ever reopened.
+2. Only if it has a PR: close it, `gh pr close <pr> --comment "<the owner's reason>"`.
 3. Close the issue or keep it open, as the owner says (`gh issue close <n> --reason "not planned" --comment "<the owner's reason>"`); if they haven't said, ask.
 4. `git worktree remove C:\src\MonteCarlo-<n>-<slug>`. It must be clean and pushed; otherwise stop and ask.
 5. Delete the **local** branch first, while its remote-tracking branch still exists: `git branch -d feature/<n>-<slug>` (it matches its pushed copy, so `-d` accepts it). Never `-D`: if `-d` refuses, stop and ask before going on.
