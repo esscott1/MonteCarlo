@@ -1,12 +1,14 @@
 // Every browser test imports test and expect from here. They add:
 // - the offline guard: a browser request anywhere but the app the suite started is aborted, and fails the test;
 // - freePage (a fresh visitor) and plusPage (signed in with the run's Plus code by global-setup.js);
-// - text() and pattern() for expected text from the translation files.
+// - text() and pattern() for expected text from the translation files;
+// - expectLayout() for layout baselines (support/layout.js).
 import { test as base, expect } from '@playwright/test';
 import { PLUS_STATE } from '../global-setup.js';
 import { BASE_URL } from '../playwright.config.js';
 
 export { text, pattern, raw, hasPlaceholder, normalise } from './i18n.js';
+export { expectLayout } from './layout.js';
 
 async function guard(context, use, testInfo) {
     const outside = [];

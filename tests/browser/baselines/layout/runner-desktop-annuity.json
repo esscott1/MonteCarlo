@@ -1,0 +1,27 @@
+{
+  "page": "Scenario runner",
+  "size": "1280x900",
+  "variant": null,
+  "tab": "annuity",
+  "section": ".tabs-tile",
+  "elements": {
+    "section": {
+      "x": 0,
+      "y": 0,
+      "width": 473.5,
+      "height": 250
+    },
+    "tablist": {
+      "x": 13,
+      "y": 13,
+      "width": 447.5,
+      "height": 111
+    },
+    "panel": {
+      "x": 13,
+      "y": 136,
+      "width": 447.5,
+      "height": 101
+    }
+  }
+}

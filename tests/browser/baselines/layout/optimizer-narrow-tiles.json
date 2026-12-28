@@ -1,0 +1,27 @@
+{
+  "page": "Optimizer",
+  "size": "820x1000",
+  "variant": null,
+  "tab": null,
+  "section": ".inputs-layout",
+  "elements": {
+    "section": {
+      "x": 0,
+      "y": 0,
+      "width": 788,
+      "height": 645.5
+    },
+    "inputsTile": {
+      "x": 0,
+      "y": 0,
+      "width": 788,
+      "height": 323.5
+    },
+    "secondTile": {
+      "x": 0,
+      "y": 339.5,
+      "width": 788,
+      "height": 306
+    }
+  }
+}

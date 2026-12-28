@@ -1,0 +1,99 @@
+{
+  "page": "Scenario runner",
+  "size": "820x1000",
+  "variant": null,
+  "tab": "income",
+  "section": ".tabs-tile",
+  "elements": {
+    "section": {
+      "x": 0,
+      "y": 0,
+      "width": 788,
+      "height": 584.5
+    },
+    "tablist": {
+      "x": 13,
+      "y": 13,
+      "width": 762,
+      "height": 73
+    },
+    "panel": {
+      "x": 13,
+      "y": 98,
+      "width": 762,
+      "height": 474
+    },
+    "control:socialSecurityMonthlyAmount": {
+      "x": 24,
+      "y": 149,
+      "width": 67,
+      "height": 23.5
+    },
+    "label:socialSecurityMonthlyAmount": {
+      "x": 24,
+      "y": 125,
+      "width": 740,
+      "height": 47.5
+    },
+    "control:socialSecurityStartDate": {
+      "x": 24,
+      "y": 208.5,
+      "width": 126.5,
+      "height": 25.5
+    },
+    "label:socialSecurityStartDate": {
+      "x": 24,
+      "y": 184.5,
+      "width": 740,
+      "height": 50
+    },
+    "control:arrivalAmount0": {
+      "x": 24,
+      "y": 368.5,
+      "width": 95,
+      "height": 23.5
+    },
+    "label:arrivalAmount0": {
+      "x": 24,
+      "y": 344.5,
+      "width": 95,
+      "height": 47.5
+    },
+    "control:arrivalYears0": {
+      "x": 131,
+      "y": 359,
+      "width": 75,
+      "height": 33
+    },
+    "label:arrivalYears0": {
+      "x": 131,
+      "y": 335,
+      "width": 163.5,
+      "height": 57
+    },
+    "control:arrivalKind0": {
+      "x": 307,
+      "y": 366.5,
+      "width": 110,
+      "height": 25.5
+    },
+    "label:arrivalKind0": {
+      "x": 307,
+      "y": 342.5,
+      "width": 110,
+      "height": 49.5
+    },
+    "control:annualStandardDeduction": {
+      "x": 24,
+      "y": 539.5,
+      "width": 75,
+      "height": 23.5
+    },
+    "label:annualStandardDeduction": {
+      "x": 24,
+      "y": 515,
+      "width": 740,
+      "height": 47.5
+    }
+  }
+}

@@ -1,0 +1,111 @@
+{
+  "page": "Optimizer",
+  "size": "820x1000",
+  "variant": null,
+  "tab": "annuity",
+  "section": ".tabs-tile",
+  "elements": {
+    "section": {
+      "x": 0,
+      "y": 0,
+      "width": 788,
+      "height": 439
+    },
+    "tablist": {
+      "x": 13,
+      "y": 13,
+      "width": 762,
+      "height": 73
+    },
+    "panel": {
+      "x": 13,
+      "y": 98,
+      "width": 762,
+      "height": 328.5
+    },
+    "control:considerAnnuities": {
+      "x": 17,
+      "y": 150.5,
+      "width": 13,
+      "height": 13
+    },
+    "label:considerAnnuities": {
+      "x": 13,
+      "y": 147,
+      "width": 762,
+      "height": 20
+    },
+    "control:annuityInvestment": {
+      "x": 13,
+      "y": 235.5,
+      "width": 95,
+      "height": 23.5
+    },
+    "label:annuityInvestment": {
+      "x": 13,
+      "y": 211,
+      "width": 369,
+      "height": 47.5
+    },
+    "control:annuityMonthlyAmount": {
+      "x": 406,
+      "y": 235.5,
+      "width": 95,
+      "height": 23.5
+    },
+    "label:annuityMonthlyAmount": {
+      "x": 406,
+      "y": 211,
+      "width": 369,
+      "height": 47.5
+    },
+    "control:annuityType": {
+      "x": 29,
+      "y": 303,
+      "width": 13,
+      "height": 13
+    },
+    "label:annuityType": {
+      "x": 24,
+      "y": 297.5,
+      "width": 347,
+      "height": 20
+    },
+    "control:annuityTaxDeferred": {
+      "x": 28,
+      "y": 367,
+      "width": 13,
+      "height": 13
+    },
+    "label:annuityTaxDeferred": {
+      "x": 24,
+      "y": 362,
+      "width": 347,
+      "height": 23
+    },
+    "control:boughtCola": {
+      "x": 28,
+      "y": 400.5,
+      "width": 13,
+      "height": 13
+    },
+    "label:boughtCola": {
+      "x": 24,
+      "y": 397,
+      "width": 347,
+      "height": 20
+    },
+    "control:annuitySex": {
+      "x": 422,
+      "y": 303,
+      "width": 13,
+      "height": 13
+    },
+    "label:annuitySex": {
+      "x": 417,
+      "y": 297.5,
+      "width": 347,
+      "height": 20
+    }
+  }
+}

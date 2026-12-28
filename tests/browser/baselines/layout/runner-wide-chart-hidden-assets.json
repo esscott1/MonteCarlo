@@ -1,0 +1,93 @@
+{
+  "page": "Scenario runner",
+  "size": "1600x1000",
+  "variant": "chart-hidden",
+  "tab": "assets",
+  "section": ".tabs-tile",
+  "elements": {
+    "section": {
+      "x": 0,
+      "y": 0,
+      "width": 1200,
+      "height": 437.5
+    },
+    "tablist": {
+      "x": 13,
+      "y": 13,
+      "width": 1174,
+      "height": 35
+    },
+    "panel": {
+      "x": 13,
+      "y": 60,
+      "width": 1174,
+      "height": 364.5
+    },
+    "control:stockAllocation": {
+      "x": 264,
+      "y": 139.5,
+      "width": 80,
+      "height": 33
+    },
+    "control:bondAllocation": {
+      "x": 264,
+      "y": 178.5,
+      "width": 80,
+      "height": 33
+    },
+    "control:cashAllocation": {
+      "x": 264,
+      "y": 217.5,
+      "width": 80,
+      "height": 33
+    },
+    "control:stockReturn": {
+      "x": 577,
+      "y": 139.5,
+      "width": 80,
+      "height": 33
+    },
+    "control:stockStdDev": {
+      "x": 879,
+      "y": 139.5,
+      "width": 80,
+      "height": 33
+    },
+    "control:bondReturn": {
+      "x": 577,
+      "y": 178.5,
+      "width": 80,
+      "height": 33
+    },
+    "control:bondStdDev": {
+      "x": 879,
+      "y": 178.5,
+      "width": 80,
+      "height": 33
+    },
+    "control:cashReturn": {
+      "x": 577,
+      "y": 217.5,
+      "width": 80,
+      "height": 33
+    },
+    "control:cashStdDev": {
+      "x": 879,
+      "y": 217.5,
+      "width": 80,
+      "height": 33
+    },
+    "control:stockBondCorrelation": {
+      "x": 24,
+      "y": 322,
+      "width": 80,
+      "height": 33
+    },
+    "label:stockBondCorrelation": {
+      "x": 24,
+      "y": 297.5,
+      "width": 1152,
+      "height": 57
+    }
+  }
+}

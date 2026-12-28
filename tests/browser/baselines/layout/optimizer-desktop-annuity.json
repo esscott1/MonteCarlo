@@ -1,0 +1,111 @@
+{
+  "page": "Optimizer",
+  "size": "1280x900",
+  "variant": null,
+  "tab": "annuity",
+  "section": ".tabs-tile",
+  "elements": {
+    "section": {
+      "x": 0,
+      "y": 0,
+      "width": 473.5,
+      "height": 555.5
+    },
+    "tablist": {
+      "x": 13,
+      "y": 13,
+      "width": 447.5,
+      "height": 111
+    },
+    "panel": {
+      "x": 13,
+      "y": 136,
+      "width": 447.5,
+      "height": 406.5
+    },
+    "control:considerAnnuities": {
+      "x": 17,
+      "y": 206.5,
+      "width": 13,
+      "height": 13
+    },
+    "label:considerAnnuities": {
+      "x": 13,
+      "y": 202.5,
+      "width": 447.5,
+      "height": 20
+    },
+    "control:annuityInvestment": {
+      "x": 13,
+      "y": 291,
+      "width": 95,
+      "height": 23.5
+    },
+    "label:annuityInvestment": {
+      "x": 13,
+      "y": 267,
+      "width": 212,
+      "height": 47.5
+    },
+    "control:annuityMonthlyAmount": {
+      "x": 249,
+      "y": 291,
+      "width": 95,
+      "height": 23.5
+    },
+    "label:annuityMonthlyAmount": {
+      "x": 249,
+      "y": 267,
+      "width": 212,
+      "height": 47.5
+    },
+    "control:annuityType": {
+      "x": 29,
+      "y": 358.5,
+      "width": 13,
+      "height": 13
+    },
+    "label:annuityType": {
+      "x": 24,
+      "y": 353.5,
+      "width": 190,
+      "height": 20
+    },
+    "control:annuityTaxDeferred": {
+      "x": 28,
+      "y": 433,
+      "width": 13,
+      "height": 13
+    },
+    "label:annuityTaxDeferred": {
+      "x": 24,
+      "y": 418,
+      "width": 190,
+      "height": 43
+    },
+    "control:boughtCola": {
+      "x": 28,
+      "y": 496.5,
+      "width": 13,
+      "height": 13
+    },
+    "label:boughtCola": {
+      "x": 24,
+      "y": 473,
+      "width": 190,
+      "height": 60.5
+    },
+    "control:annuitySex": {
+      "x": 265,
+      "y": 358.5,
+      "width": 13,
+      "height": 13
+    },
+    "label:annuitySex": {
+      "x": 260,
+      "y": 353.5,
+      "width": 190,
+      "height": 20
+    }
+  }
+}

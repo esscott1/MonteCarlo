@@ -1,0 +1,75 @@
+{
+  "page": "Optimizer",
+  "size": "1280x900",
+  "variant": null,
+  "tab": "demographics",
+  "section": ".tabs-tile",
+  "elements": {
+    "section": {
+      "x": 0,
+      "y": 0,
+      "width": 473.5,
+      "height": 361.5
+    },
+    "tablist": {
+      "x": 13,
+      "y": 13,
+      "width": 447.5,
+      "height": 111
+    },
+    "panel": {
+      "x": 13,
+      "y": 136,
+      "width": 447.5,
+      "height": 212.5
+    },
+    "control:retirementDate": {
+      "x": 13,
+      "y": 160,
+      "width": 126.5,
+      "height": 25.5
+    },
+    "label:retirementDate": {
+      "x": 13,
+      "y": 136,
+      "width": 212,
+      "height": 50
+    },
+    "control:birthdate": {
+      "x": 249,
+      "y": 160,
+      "width": 126.5,
+      "height": 25.5
+    },
+    "label:birthdate": {
+      "x": 249,
+      "y": 136,
+      "width": 212,
+      "height": 50
+    },
+    "control:filingStatus": {
+      "x": 29,
+      "y": 230,
+      "width": 13,
+      "height": 13
+    },
+    "label:filingStatus": {
+      "x": 24,
+      "y": 224.5,
+      "width": 425.5,
+      "height": 20
+    },
+    "control:years": {
+      "x": 13,
+      "y": 316,
+      "width": 75,
+      "height": 33
+    },
+    "label:years": {
+      "x": 13,
+      "y": 291.5,
+      "width": 212,
+      "height": 57
+    }
+  }
+}

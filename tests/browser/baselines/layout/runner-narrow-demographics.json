@@ -1,0 +1,87 @@
+{
+  "page": "Scenario runner",
+  "size": "820x1000",
+  "variant": null,
+  "tab": "demographics",
+  "section": ".tabs-tile",
+  "elements": {
+    "section": {
+      "x": 0,
+      "y": 0,
+      "width": 788,
+      "height": 323.5
+    },
+    "tablist": {
+      "x": 13,
+      "y": 13,
+      "width": 762,
+      "height": 73
+    },
+    "panel": {
+      "x": 13,
+      "y": 98,
+      "width": 762,
+      "height": 212.5
+    },
+    "control:retirementDate": {
+      "x": 13,
+      "y": 122,
+      "width": 126.5,
+      "height": 25.5
+    },
+    "label:retirementDate": {
+      "x": 13,
+      "y": 98,
+      "width": 369,
+      "height": 50
+    },
+    "control:birthdate": {
+      "x": 406,
+      "y": 122,
+      "width": 126.5,
+      "height": 25.5
+    },
+    "label:birthdate": {
+      "x": 406,
+      "y": 98,
+      "width": 369,
+      "height": 50
+    },
+    "control:filingStatus": {
+      "x": 29,
+      "y": 192,
+      "width": 13,
+      "height": 13
+    },
+    "label:filingStatus": {
+      "x": 24,
+      "y": 187,
+      "width": 740,
+      "height": 20
+    },
+    "control:years": {
+      "x": 13,
+      "y": 278,
+      "width": 75,
+      "height": 33
+    },
+    "label:years": {
+      "x": 13,
+      "y": 253.5,
+      "width": 369,
+      "height": 57
+    },
+    "control:iterations": {
+      "x": 406,
+      "y": 278,
+      "width": 75,
+      "height": 33
+    },
+    "label:iterations": {
+      "x": 406,
+      "y": 253.5,
+      "width": 369,
+      "height": 57
+    }
+  }
+}

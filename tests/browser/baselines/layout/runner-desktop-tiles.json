@@ -1,0 +1,27 @@
+{
+  "page": "Scenario runner",
+  "size": "1280x900",
+  "variant": null,
+  "tab": null,
+  "section": ".inputs-layout",
+  "elements": {
+    "section": {
+      "x": 0,
+      "y": 0,
+      "width": 1200,
+      "height": 408
+    },
+    "inputsTile": {
+      "x": 0,
+      "y": 0,
+      "width": 473.5,
+      "height": 361.5
+    },
+    "secondTile": {
+      "x": 489.5,
+      "y": 0,
+      "width": 710.5,
+      "height": 408
+    }
+  }
+}
