@@ -286,14 +286,29 @@ function initAnnuity() {
 
 // The Graduated Withdrawals tab (Plus): up to five changes to the withdrawal, each a monthly amount in today's dollars
 // and a year after the plan starts, counted like Money arriving's (year N starts on January 1 of the plan's first calendar
-// year + N). From its year a change replaces the Monthly Withdrawal until a later one; the server sorts them. Each row is
+// year + N). From its year a change replaces the Monthly Withdrawal until a later one; the server sorts them. Each row
+// also shows that January 1 as a date (#153), kept in step with the year count: a plausible date sets the year count, a
+// date left on another day moves to January 1 of its year, and the request still sends only the year count. Each row is
 // made from #graduated-row-template (addWithdrawalChangeRow), its names carrying its place (graduatedAmount0,
-// graduatedYear0). Add is locked for a Free visitor (paywall.js), whose page then holds no rows.
+// graduatedDate0, graduatedYear0). Add is locked for a Free visitor (paywall.js), whose page then holds no rows.
 const MAX_WITHDRAWAL_CHANGES = 5; // Core's WithdrawalChange.MaxChanges
 
 const withdrawalChangeRows = () => [...document.querySelectorAll('#graduated-rows > .graduated-row')];
-// A row's field by its name without the index: Amount, Year
+// A row's field by its name without the index: Amount, Date, Year
 const withdrawalChangeInput = (row, field) => row.querySelector(`[name^="graduated${field}"]`);
+// The plan start's calendar year, or null until it's a date
+function planStartYear() {
+    const retire = form.elements['retirementDate'].value;
+    return isPlausible(retire) ? Number(retire.slice(0, 4)) : null;
+}
+// The date a year count names (January 1 of the plan start's year + it), or '' when there's none to show
+function withdrawalChangeDate(years) {
+    const first = planStartYear();
+    const value = String(years).trim();
+    if (first === null || !/^-?\d+$/.test(value)) return '';
+    const date = `${first + Number(value)}-01-01`;
+    return isPlausible(date) ? date : '';
+}
 
 // Each row's names and heading follow its place; Add hides at five, and the "none" line shows at none
 function renumberWithdrawalChanges() {
@@ -326,10 +341,9 @@ function updateWithdrawalChanges() {
         }
         input.setCustomValidity(message);
         const valid = input.value !== '' && Number.isInteger(year) && !message;
-        // The date, with the age then when the birthdate is filled in
+        // The age on that January 1, when the birthdate is filled in (the date field shows the date)
         const age = valid && first !== null ? ageOnJanuaryFirst(form.elements['birthdate'].value, first + year) : null;
-        row.querySelector('.graduated-when').textContent = !valid || first === null ? ''
-            : age !== null ? t('runner.graduated.whenAge', { year: first + year, age }) : t('runner.graduated.when', { year: first + year });
+        row.querySelector('.graduated-when').textContent = age !== null ? t('runner.graduated.age', { age }) : '';
     });
 }
 
@@ -339,6 +353,33 @@ function ageOnJanuaryFirst(birthdate, year) {
     if (!isPlausible(birthdate)) return null;
     const age = year - Number(birthdate.slice(0, 4)) - (birthdate.endsWith('-01-01') ? 0 : 1);
     return age >= 0 ? age : null;
+}
+
+// A typed date sets its row's year count (its year less the plan start's), unless the visitor is typing in the years field;
+// a typed whole year count sets the date (Inputs.setDate leaves a focused date alone)
+function followWithdrawalChange(row, input) {
+    const years = withdrawalChangeInput(row, 'Year');
+    const date = withdrawalChangeInput(row, 'Date');
+    if (input === years) {
+        const named = withdrawalChangeDate(years.value);
+        if (named) Inputs.setDate(date, named);
+    } else if (input === date) {
+        const first = planStartYear();
+        if (first !== null && isPlausible(input.value) && document.activeElement !== years) {
+            years.value = String(Number(input.value.slice(0, 4)) - first);
+        }
+    }
+}
+
+// A moved plan start keeps each change's date and counts its years again from the new start year
+function followPlanStart() {
+    const first = planStartYear();
+    if (first === null) return;
+    for (const row of withdrawalChangeRows()) {
+        const date = withdrawalChangeInput(row, 'Date').value;
+        const years = withdrawalChangeInput(row, 'Year');
+        if (isPlausible(date) && document.activeElement !== years) years.value = String(Number(date.slice(0, 4)) - first);
+    }
 }
 
 // A new row: given values ({ monthly, year }), or the Monthly Withdrawal five years after the latest row
@@ -356,12 +397,14 @@ function addWithdrawalChangeRow(values) {
         const last = Inputs.lastArrivalYear(form);
         year.value = last !== null ? Math.max(1, Math.min(latest + 5, last)) : latest + 5;
     }
+    withdrawalChangeInput(row, 'Date').value = withdrawalChangeDate(year.value);
     document.getElementById('graduated-rows').append(row);
     Inputs.initMoneyInput(amount);
     renumberWithdrawalChanges();
     // Locked or outlined like every other paid input, for the visitor's tier
     window.Paywall?.applyLocks?.();
     Inputs.sizeInputs(form);
+    Inputs.refreshDateFields(form, { quiet: true });
     return row;
 }
 
@@ -399,10 +442,25 @@ function initGraduatedWithdrawals() {
         if (!remove) return;
         remove.closest('.graduated-row').remove();
         renumberWithdrawalChanges();
+        Inputs.refreshDateFields(form);
         add.focus();
     });
-    rows.addEventListener('input', updateWithdrawalChanges);
-    // The plan's last year and first calendar year come from the horizon and the plan start date, the age from the birthdate
+    rows.addEventListener('input', (e) => {
+        const row = e.target.closest('.graduated-row');
+        if (row) followWithdrawalChange(row, e.target);
+        updateWithdrawalChanges();
+    });
+    // A date left on another day than January 1 moves to January 1 of its year (before the shared date behaviour's own
+    // focusout on the form checks it)
+    rows.addEventListener('focusout', (e) => {
+        const row = e.target.closest('.graduated-row');
+        if (!row || e.target !== withdrawalChangeInput(row, 'Date')) return;
+        const date = e.target.value;
+        if (isPlausible(date) && !date.endsWith('-01-01')) e.target.value = `${date.slice(0, 4)}-01-01`;
+    });
+    // The plan's last year and first calendar year come from the horizon and the plan start date, the age from the birthdate;
+    // a moved plan start keeps each date (followPlanStart runs first, so the checks see the new year counts)
+    for (const type of ['input', 'change']) form.elements['retirementDate'].addEventListener(type, followPlanStart);
     for (const name of ['retirementDate', 'years', 'birthdate']) {
         for (const type of ['input', 'change']) form.elements[name].addEventListener(type, updateWithdrawalChanges);
     }
