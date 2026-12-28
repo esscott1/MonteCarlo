@@ -129,6 +129,8 @@ namespace MonteCarloSimulation.Optimizer
         // finds the most a graduated plan can spend while keeping its shape (Optimize on the Scenario runner). A template
         // withdrawal of 0 gives no factor: the graduated withdrawals stay as entered. A spend equal to the template's gives
         // a factor of exactly 1, so the plan runs as entered (Optimize Social Security).
+        // With changes as offsets (the Optimizer page's, WithdrawalOffsets) the scale is unused: each changed year spends the
+        // spend tried plus its offset, so every change keeps its exact dollars.
         private void SetWithdrawal(double annualWithdrawal)
         {
             _parameters.Withdrawal = annualWithdrawal;

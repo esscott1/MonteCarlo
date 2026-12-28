@@ -118,6 +118,57 @@ namespace MonteCarloSimulation.Core.Tests
             Assert.Equal(80_000 * 1.25 * timeline[10].InflationFactor * timeline[10].Fraction, run.Years[10].Withdrawal);
         }
 
+        // --- Changes as offsets from Withdrawal (#156: the Optimizer page's monthly changes) ---
+
+        [Fact]
+        public void AsOffsets_EachYearSpendsWithdrawalPlusTheOffsetInForce_NeverBelowZero()
+        {
+            var parameters = Household();
+            parameters.Withdrawal = 96_000;
+            parameters.WithdrawalChanges = [new WithdrawalChange(18, -24_000), new WithdrawalChange(8, -12_000), new WithdrawalChange(30, -120_000)];
+            parameters.WithdrawalChangesAreOffsets = true;
+            var timeline = RetirementTimeline.Build(parameters);
+
+            var run = RunSimulator.Simulate(parameters, timeline, WithdrawalStrategies.For(WithdrawalStrategy.TaxOptimized), new Random(3));
+
+            Assert.Equal(timeline.Count, run.Years.Count);
+            for (int i = 0; i < run.Years.Count; i++)
+            {
+                double offset = i < 8 ? 0 : i < 18 ? -12_000 : i < 30 ? -24_000 : -120_000;
+                double planned = i < 8 ? 96_000 : Math.Max(0, 96_000 + offset);
+                Assert.Equal(planned * timeline[i].InflationFactor * timeline[i].Fraction, run.Years[i].Withdrawal);
+            }
+            // From year 30 the offsets add up to more than the start: those years spend exactly 0
+            Assert.Equal(0, run.Years[30].Withdrawal);
+        }
+
+        [Fact]
+        public void AsOffsets_IgnoreTheScale()
+        {
+            var parameters = Household();
+            parameters.WithdrawalChanges = [new WithdrawalChange(10, -12_000)];
+            parameters.WithdrawalChangesAreOffsets = true;
+            parameters.WithdrawalChangeScale = 1.25;
+            var timeline = RetirementTimeline.Build(parameters);
+
+            var run = RunSimulator.Simulate(parameters, timeline, WithdrawalStrategies.For(WithdrawalStrategy.TaxOptimized), new Random(3));
+
+            Assert.Equal((parameters.Withdrawal - 12_000) * timeline[10].InflationFactor * timeline[10].Fraction, run.Years[10].Withdrawal);
+        }
+
+        [Fact]
+        public void NotAsOffsets_TheSameChangesAreTotals_AsBefore()
+        {
+            var parameters = Household();
+            parameters.WithdrawalChanges = [new WithdrawalChange(10, 80_000)];
+            var timeline = RetirementTimeline.Build(parameters);
+
+            var run = RunSimulator.Simulate(parameters, timeline, WithdrawalStrategies.For(WithdrawalStrategy.TaxOptimized), new Random(3));
+
+            Assert.False(parameters.WithdrawalChangesAreOffsets);
+            Assert.Equal(80_000 * timeline[10].InflationFactor * timeline[10].Fraction, run.Years[10].Withdrawal);
+        }
+
         // --- Survival moves the right way on the same markets (SC-001, SC-002) ---
 
         private const int Paths = 200;

@@ -13,6 +13,7 @@ namespace MonteCarloSimulation.Optimizer
             Withdrawal = p.Withdrawal,
             WithdrawalChanges = p.WithdrawalChanges,
             WithdrawalChangeScale = p.WithdrawalChangeScale,
+            WithdrawalChangesAreOffsets = p.WithdrawalChangesAreOffsets,
             Birthdate = p.Birthdate,
             RetirementDate = p.RetirementDate,
             InitialTaxableBalance = p.InitialTaxableBalance,
