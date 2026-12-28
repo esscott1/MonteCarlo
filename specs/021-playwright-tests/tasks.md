@@ -126,7 +126,7 @@
 
 **Independent Test**: a PR's CI runs the suite; following the instructions alone, a throwaway test is added and runs in CI with no CI change (quickstart §6, §7).
 
-- [ ] T017 [US1] Add the browser steps to the `test` job in `.github/workflows/ci.yml`, after "Test the agent workflow scripts…" (research R11):
+- [X] T017 [US1] Add the browser steps to the `test` job in `.github/workflows/ci.yml`, after "Test the agent workflow scripts…" (research R11):
   1. `actions/setup-node` already exists. Add `cache: npm` and `cache-dependency-path: tests/browser/package-lock.json` to it.
   2. `npm ci` (`working-directory: tests/browser`).
   3. `actions/cache` for `~/.cache/ms-playwright`, keyed on `runner.os` and `hashFiles('tests/browser/package-lock.json')`.
@@ -134,20 +134,20 @@
   5. `npx playwright test` (GitHub Actions already sets `CI`).
 
   Keep the comments' style. The final "Report the result on the commit" step stays last.
-- [ ] T018 [US1] Push and confirm on the draft PR: the CI check runs the browser steps, and they pass. Record how long the browser steps took (from install to test). If it's over 5 minutes (SC-004), move them into a parallel `browser` job with its own dispatched-status steps, copying the `test` job's pattern, and say so in the PR.
-- [ ] T019 [P] [US1] Update `CLAUDE.md`:
+- [X] T018 [US1] Push and confirm on the draft PR: the CI check runs the browser steps, and they pass. Record how long the browser steps took (from install to test). If it's over 5 minutes (SC-004), move them into a parallel `browser` job with its own dispatched-status steps, copying the `test` job's pattern, and say so in the PR. *Done 2026-12-28: 33 s from `npm ci` to the artifact on a cold cache (13 tests in 13.9 s), so they stay in the `test` job.*
+- [X] T019 [P] [US1] Update `CLAUDE.md`:
   - **Commands**: the suite's commands from `contracts/suite-interface.md` (`npm ci`, `npx playwright install chromium`, `npm test`, `npm run test:ui`, `npm run test:update`, in `tests/browser/`).
   - **Testing description**: replace "Beyond that, verification has been manual: exercising the web app live in a browser." with a paragraph on the browser suite: where it lives; what it covers; its isolation (port 5291, temporary data files, the generated Plus code, no network); the layout baselines and their tolerance; the field inventory and coverage guard; and the rule that **a visible change's browser checks are written as tests in `tests/browser/flows/`, never as one-off scripts**.
   - **Deployment**: the CI paragraph names the browser steps and the `browser-test-results` artifact.
-- [ ] T020 [P] [US1] Amend `.specify/memory/constitution.md` principle III:
+- [X] T020 [P] [US1] Amend `.specify/memory/constitution.md` principle III:
   - the commands that pass before a PR include the browser suite (`npm test` in `tests/browser/`);
   - "user-visible changes are also checked in a browser" becomes "user-visible changes are checked by browser tests that stay in the repo (`tests/browser/`), not by one-off scripts".
 
   Version **2.1.0**; Last Amended **the date of the commit**. Keep it consistent with T019's `CLAUDE.md` text (Governance section).
-- [ ] T021 [P] [US1] Update `.claude/skills/feature/SKILL.md`:
+- [X] T021 [P] [US1] Update `.claude/skills/feature/SKILL.md`:
   - **Gate 3, step 2**: also run the browser suite (`npm test` in `tests/browser/`), and for a visible change, add its browser checks as tests in `tests/browser/flows/` (and the field inventory, and `npm run test:update` for intended layout changes) instead of a one-off script.
   - **Gate 4**: "check it in a browser first" becomes "the browser suite passes; watch the new tests in `npm run test:ui` if useful".
-- [ ] T022 [US1] Check SC-007 by following T019-T021's text alone:
+- [X] T022 [US1] Check SC-007 by following T019-T021's text alone:
   - add `tests/browser/flows/zz-probe.spec.js` with one trivial test, push, and see it run in CI;
   - then delete it and push again.
 
@@ -161,11 +161,11 @@
 
 **Independent Test**: a CI run's `browser-test-results` artifact has the report and screenshots, and a deliberately failed test's trace (quickstart §6).
 
-- [ ] T023 [US4] In `.github/workflows/ci.yml`, after the Playwright step, add `actions/upload-artifact@v4`:
+- [X] T023 [US4] In `.github/workflows/ci.yml`, after the Playwright step, add `actions/upload-artifact@v4`:
   - `if: always() && hashFiles('tests/browser/playwright-report/**') != ''`, `name: browser-test-results`;
   - `path:` `tests/browser/playwright-report/` and `tests/browser/test-results/`;
   - `retention-days: 14`, `if-no-files-found: ignore`.
-- [ ] T024 [US4] On a throwaway commit, make one flow fail (for example expect a wrong theme), push, and confirm:
+- [X] T024 [US4] On a throwaway commit, make one flow fail (for example expect a wrong theme), push, and confirm:
   - the check fails;
   - the artifact holds the HTML report, each test's screenshot, and the failed test's `trace.zip`, which opens in `npx playwright show-trace`.
 
@@ -181,19 +181,19 @@
 
 **Independent Test**: the field tests pass; adding an `<input name="probe">` makes the coverage guard fail (quickstart §4).
 
-- [ ] T025 [US2] Confirm #151 (PR #152) and #153 (PR #154) are merged and deployed (both were, 2026-12-28, with #156 (PR #158) merged too) (`gh pr view <n> --json state,mergedAt`, and the deploy run that followed). Then `git fetch origin` and rebase `feature/145-playwright-tests` onto `origin/master`. Rerun `npm test`; fix any flow that the two features changed.
-- [ ] T026 [US2] Review the Scenario runner on the rebased `master` (`MonteCarloSimulation.Web/wwwroot/index.html`, `app.js`, `inputs.js`, `date-fields.js`): list every named control on each of its tabs (Demographics, Asset Classes, Your Money, Other Income, Employment, Graduated Withdrawals, Annuity, and whatever #151/#153 added). For each, note its kind, rule and message key (`inputs.*`, `runner.*`). Rows use a `{i}` pattern.
+- [X] T025 [US2] Confirm #151 (PR #152) and #153 (PR #154) are merged and deployed (both were, 2026-12-28, with #156 (PR #158) merged too) (`gh pr view <n> --json state,mergedAt`, and the deploy run that followed). Then `git fetch origin` and rebase `feature/145-playwright-tests` onto `origin/master`. Rerun `npm test`; fix any flow that the two features changed.
+- [X] T026 [US2] Review the Scenario runner on the rebased `master` (`MonteCarloSimulation.Web/wwwroot/index.html`, `app.js`, `inputs.js`, `date-fields.js`): list every named control on each of its tabs (Demographics, Asset Classes, Your Money, Other Income, Employment, Graduated Withdrawals, Annuity, and whatever #151/#153 added). For each, note its kind, rule and message key (`inputs.*`, `runner.*`). Rows use a `{i}` pattern.
 
   Write the result as `tests/browser/fields/runner.js` in the data-model's shape, with these fields exactly: `name`, `tab`, `kind` (one of "`money`, `number`, `percent`, `date`, `radio`, `checkbox`, `select` or `text`"), `valid`, optional `invalid` (value plus `en.json` key), optional `rows` (add button, row selector, most allowed) and optional `requires`.
-- [ ] T027 [P] [US2] Do the same for the Optimizer (`optimal.html`, `optimal.js`, `inputs.js`): `tests/browser/fields/optimizer.js`, every one of its tabs (seven since #156 added Graduated Withdrawals), the Survival range, the Simulated markets and the read-only Annuity tab's two controls.
-- [ ] T028 [US2] Write `tests/browser/flows/fields-runner.spec.js`, data-driven from `fields/runner.js`, as `plusPage`. For each entry:
+- [X] T027 [P] [US2] Do the same for the Optimizer (`optimal.html`, `optimal.js`, `inputs.js`): `tests/browser/fields/optimizer.js`, every one of its tabs (seven since #156 added Graduated Withdrawals), the Survival range, the Simulated markets and the read-only Annuity tab's two controls.
+- [X] T028 [US2] Write `tests/browser/flows/fields-runner.spec.js`, data-driven from `fields/runner.js`, as `plusPage`. For each entry:
   - open its tab and enter `valid`, then expect what the page should show (money formatting, the field's value, any dependent field updated);
   - if it has `invalid`: enter it, expect `validationMessage` to match `pattern('en', key)`, then press Run and expect its tab to be selected and no run started;
   - for `rows`: add up to the maximum, expect the add button hidden at the maximum, and remove one.
 
   One `test()` per entry, named by field, so a failure names the field.
-- [ ] T029 [P] [US2] Write `tests/browser/flows/fields-optimizer.spec.js`, the same for `fields/optimizer.js`.
-- [ ] T030 [US2] Add the coverage guard to `tests/browser/flows/guards.spec.js` (data-model "the coverage guard"):
+- [X] T029 [P] [US2] Write `tests/browser/flows/fields-optimizer.spec.js`, the same for `fields/optimizer.js`.
+- [X] T030 [US2] Add the coverage guard to `tests/browser/flows/guards.spec.js` (data-model "the coverage guard"):
   - for each page, as `plusPage`, add every row type up to its maximum;
   - collect `name` of every enabled `input, select, textarea` in the inputs form, across all tabs;
   - fail listing names without an inventory entry, and inventory entries with no control.
