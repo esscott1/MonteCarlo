@@ -5,8 +5,9 @@ namespace MonteCarloSimulation.Core
     // Buy runs right after the year's return. Each purchase takes price * (1 + rate * FractionAfter) from its source - the
     // balance the price leaving on its date would leave at year end - or, when the source has less, the share it can
     // pay, which the run's annuity then pays for the rest of the run. Tax Deferred money moves into a qualified annuity
-    // without tax (a transfer, so the 59.5 gate doesn't apply); Roth pays from what's eligible (only basis before 59.5);
-    // Brokerage sells, realizing its gain fraction of the sale, and keeps room for that gain's tax at the top 20% rate.
+    // without tax (a transfer, so the 59.5 gate doesn't apply). After-tax money comes from Brokerage first - a sale,
+    // realizing its gain fraction, that keeps room for that gain's tax at the top 20% rate - and then from Roth, tax-free,
+    // out of what's eligible (only basis before 59.5); the share bought is what both together can pay.
     //
     // PayGainsTax runs after the year's withdrawals and conversion: the purchase's gains sit on top of every other gain
     // that year, so their tax is the year's capital gains tax with them less the tax without them, at the year's final
@@ -21,39 +22,48 @@ namespace MonteCarloSimulation.Core
 
         public static readonly PurchaseYear None = default;
 
+        // What Roth paid towards this year's after-tax purchases (Brokerage paid the rest of their price)
+        public double FromRoth { get; init; }
+
         public static PurchaseYear Buy(Accounts accounts, ScheduledPurchase[] purchases, double rate, double[] shares, bool ageEligible)
         {
-            double gains = 0, taxDeferredPrice = 0;
+            double gains = 0, taxDeferredPrice = 0, fromRoth = 0;
             for (int i = 0; i < purchases.Length; i++)
             {
                 var purchase = purchases[i];
                 double needed = purchase.Price * (1 + rate * purchase.FractionAfter);
-                double gainFraction = accounts.BrokerageGainFraction;
-                double available = purchase.Source switch
+                double share;
+                if (purchase.Source == PurchaseSource.TaxDeferred)
                 {
-                    PurchaseSource.TaxDeferred => accounts.Taxable,
-                    PurchaseSource.Roth => accounts.EligibleRoth(ageEligible),
-                    _ => accounts.Brokerage * (1 - TopGainsRate * gainFraction)
-                };
-                double share = needed > 0 ? Math.Clamp(available / needed, 0, 1) : 1;
-                double amount = share * needed;
-                switch (purchase.Source)
+                    share = needed > 0 ? Math.Clamp(accounts.Taxable / needed, 0, 1) : 1;
+                    accounts.WithdrawTaxable(share * needed);
+                    taxDeferredPrice += share * purchase.Price;
+                }
+                else
                 {
-                    case PurchaseSource.TaxDeferred:
-                        accounts.WithdrawTaxable(amount);
-                        taxDeferredPrice += share * purchase.Price;
-                        break;
-                    case PurchaseSource.Roth:
-                        accounts.WithdrawRoth(amount);
-                        break;
-                    default:
-                        gains += amount * gainFraction;
-                        accounts.SellBrokerage(amount);
-                        break;
+                    // After-tax money: Brokerage first, keeping room for its sale's gains tax, then Roth (only its basis
+                    // before 59.5) for the rest
+                    double gainFraction = accounts.BrokerageGainFraction;
+                    double brokerageRoom = Math.Max(0, accounts.Brokerage * (1 - TopGainsRate * gainFraction));
+                    double rothRoom = Math.Max(0, accounts.EligibleRoth(ageEligible));
+                    share = needed > 0 ? Math.Clamp((brokerageRoom + rothRoom) / needed, 0, 1) : 1;
+                    double amount = share * needed;
+                    double sale = Math.Min(amount, brokerageRoom);
+                    double roth = amount - sale;
+                    if (sale > 0)
+                    {
+                        gains += sale * gainFraction;
+                        accounts.SellBrokerage(sale);
+                    }
+                    if (roth > 0)
+                    {
+                        accounts.WithdrawRoth(roth);
+                        fromRoth += roth;
+                    }
                 }
                 shares[purchase.AnnuityIndex] = share;
             }
-            return new PurchaseYear(gains, taxDeferredPrice, 0, 0, 0, 0, false);
+            return new PurchaseYear(gains, taxDeferredPrice, 0, 0, 0, 0, false) { FromRoth = fromRoth };
         }
 
         // The tax on Gains, given the year's final ordinary income and every other gain realized that year.

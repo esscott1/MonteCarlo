@@ -1,7 +1,8 @@
 namespace MonteCarloSimulation.Core
 {
-    // An income annuity the household already owns (its cost isn't taken from the balances): a fixed monthly payment
-    // from FirstPayment, paid monthly on that date's day of the month for the rest of the horizon. Like Social Security
+    // An income annuity the household buys during the plan (Purchase: its date, the money that pays and its price): a fixed
+    // monthly payment from FirstPayment, paid monthly on that date's day of the month for the rest of the horizon, at the
+    // share of it each simulated market could buy. There is no annuity already owned (#159). Like Social Security
     // it's income in the year received, never deposited into an account. The payment is nominal - not scaled by the
     // model's inflation - unless AnnualIncrease (a COLA) raises it each January after the first payment's year.
     //
@@ -39,8 +40,8 @@ namespace MonteCarloSimulation.Core
         public double Basis { get; init; }
         // The yearly cost-of-living increase (0.02 = 2%), applied each January after the first payment's year; 0 for none.
         public double AnnualIncrease { get; init; }
-        // Null: already owned, its cost not taken from anything. Otherwise bought during the plan (PlannedPurchase).
-        public PlannedPurchase? Purchase { get; init; }
+        // How it's bought: on the purchase date, with Tax Deferred or after-tax money (PlannedPurchase).
+        public required PlannedPurchase Purchase { get; init; }
 
         // Each payment in `calendarYear` (every payment in a calendar year is the same).
         internal double PaymentIn(int calendarYear) =>

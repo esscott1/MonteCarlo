@@ -44,7 +44,9 @@ namespace MonteCarloSimulation.Core.Tests
         {
             parameters.Annuities =
             [
-                new Annuity { MonthlyPayment = 2_600, FirstPayment = new DateOnly(2031, 4, 15), Basis = 400_000, AnnualIncrease = 0.02 }
+                // Bought with after-tax money (Brokerage, then Roth) at the end of 2029, paying from April 2031
+                new Annuity { MonthlyPayment = 2_600, FirstPayment = new DateOnly(2031, 4, 15), Basis = 400_000, AnnualIncrease = 0.02,
+                    Purchase = new PlannedPurchase(new DateOnly(2029, 12, 1), PurchaseSource.AfterTax, 400_000) }
             ];
             return parameters;
         }
@@ -66,13 +68,15 @@ namespace MonteCarloSimulation.Core.Tests
             parameters.Annuities =
             [
                 .. parameters.Annuities,
-                new Annuity { MonthlyPayment = 1_800, FirstPayment = parameters.RetirementDate, Basis = 0 }
+                new Annuity { MonthlyPayment = 1_800, FirstPayment = parameters.RetirementDate, Basis = 0,
+                    Purchase = new PlannedPurchase(parameters.RetirementDate, PurchaseSource.TaxDeferred, 300_000) }
             ];
             return parameters;
         }
 
-        // Annuities bought during the plan from each balance (PlannedPurchase): Brokerage mid-year, Roth behind the 59.5 gate
-        // (only its basis can pay, so paths buy part), and a Tax Deferred DIA starting a year after it's bought
+        // Annuities bought during the plan with each kind of money (PlannedPurchase): after-tax money mid-year (Brokerage,
+        // then Roth), after-tax money early, behind the 59.5 gate (only Roth's basis can top Brokerage up, so paths buy
+        // part), and a Tax Deferred DIA starting a year after it's bought
         private static SimulationParameters WithPlannedPurchases(SimulationParameters parameters)
         {
             var retire = parameters.RetirementDate;
@@ -80,17 +84,17 @@ namespace MonteCarloSimulation.Core.Tests
             parameters.Annuities =
             [
                 new Annuity { MonthlyPayment = 1_500, FirstPayment = brokerageDate, Basis = 250_000,
-                    Purchase = new PlannedPurchase(brokerageDate, PurchaseSource.Brokerage, 250_000) },
-                new Annuity { MonthlyPayment = 500, FirstPayment = retire.AddYears(2), Basis = 90_000,
-                    Purchase = new PlannedPurchase(retire.AddYears(2), PurchaseSource.Roth, 90_000) },
+                    Purchase = new PlannedPurchase(brokerageDate, PurchaseSource.AfterTax, 250_000) },
+                new Annuity { MonthlyPayment = 1_100, FirstPayment = retire.AddYears(2), Basis = 190_000,
+                    Purchase = new PlannedPurchase(retire.AddYears(2), PurchaseSource.AfterTax, 190_000) },
                 new Annuity { MonthlyPayment = 2_200, FirstPayment = retire.AddYears(9), Basis = 0,
                     Purchase = new PlannedPurchase(retire.AddYears(8), PurchaseSource.TaxDeferred, 350_000) }
             ];
             return parameters;
         }
 
-        // An annuity bought from Brokerage on January 1 after an inheritance lands there (the Optimizer's purchase after
-        // money arrives)
+        // An annuity bought with after-tax money on January 1 after an inheritance lands in Brokerage (the Optimizer's
+        // purchase after money arrives)
         private static SimulationParameters WithArrivalPurchase(SimulationParameters parameters)
         {
             var date = new DateOnly(parameters.RetirementDate.Year + 4, 1, 1);
@@ -98,7 +102,22 @@ namespace MonteCarloSimulation.Core.Tests
             parameters.Annuities =
             [
                 new Annuity { MonthlyPayment = 1_700, FirstPayment = date, Basis = 300_000,
-                    Purchase = new PlannedPurchase(date, PurchaseSource.Brokerage, 300_000) }
+                    Purchase = new PlannedPurchase(date, PurchaseSource.AfterTax, 300_000) }
+            ];
+            return parameters;
+        }
+
+        // An after-tax purchase Brokerage can't cover alone: Roth pays the rest (only its basis before 59.5, so some
+        // paths buy part), in the plan's third year
+        private static SimulationParameters WithRothTopUp(SimulationParameters parameters)
+        {
+            var date = parameters.RetirementDate.AddYears(2);
+            parameters.InitialBrokerageBasis = 120_000;
+            parameters.InitialBrokerageUnrealizedGain = 80_000;
+            parameters.Annuities =
+            [
+                new Annuity { MonthlyPayment = 2_300, FirstPayment = date, Basis = 380_000,
+                    Purchase = new PlannedPurchase(date, PurchaseSource.AfterTax, 380_000) }
             ];
             return parameters;
         }
@@ -168,9 +187,10 @@ namespace MonteCarloSimulation.Core.Tests
                 WithArrivals(Parameters(new DateOnly(1975, 9, 30), new DateOnly(2027, 1, 1), 100_000)),
                 // Two annuities on their own terms, the second a qualified SPIA
                 WithTwoAnnuities(Parameters(new DateOnly(1961, 5, 2), new DateOnly(2027, 7, 1), 140_000)),
-                // Annuities bought during the plan, from each balance, and from Brokerage after money arrives
+                // Annuities bought during the plan with each kind of money, after money arrives, and topped up by Roth
                 WithPlannedPurchases(Parameters(new DateOnly(1975, 9, 30), new DateOnly(2027, 1, 1), 95_000)),
                 WithArrivalPurchase(Parameters(new DateOnly(1961, 5, 2), new DateOnly(2027, 7, 1), 130_000)),
+                WithRothTopUp(Parameters(new DateOnly(1969, 2, 14), new DateOnly(2027, 1, 1), 90_000)),
                 // A job paying into the early years, overlapping Social Security and an annuity: paid less than the spending,
                 // so its Roth contributions are Brokerage sales, tax-free (the app's rule) or whatever their tax (the lab's)
                 WithJob(Parameters(new DateOnly(1966, 9, 30), new DateOnly(2027, 1, 1), 150_000)),
