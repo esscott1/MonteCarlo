@@ -37,8 +37,8 @@ namespace MonteCarloSimulation.Core
         public DateOnly SocialSecurityStartDate { get; set; }
         // Monthly Social Security benefit, in today's (2026) dollars.
         public double SocialSecurityMonthlyAmount { get; set; }
-        // Income annuities the household already owns (the Scenario runner's Annuity tab), each paid and taxed on its own
-        // terms. Empty: none.
+        // Income annuities the household buys (the Scenario runner's Annuity tab), each a planned purchase paid from the
+        // balances on its date, then paid and taxed on its own terms. Empty: none.
         public IReadOnlyList<Annuity> Annuities { get; set; } = [];
         // One W-2 job (Employment): its pay is income in the years it's paid, taxed first, and anything above the year's
         // spending is saved to Brokerage. Null: no job.

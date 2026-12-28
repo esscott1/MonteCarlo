@@ -151,6 +151,53 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Equal(2_750, inputs.SocialSecurity.MonthlyBenefitAtAge(62), 6); // the runner's own claim, at 62
             var expected = SpendingOptimizer.Optimize(inputs);
             Assert.Equal(JsonSerializer.Serialize(expected.Optimum, AppJsonOptions), events[^2].GetProperty("optimum").GetRawText());
+            // It buys on the plan start date, and the decision names its money: no source, nothing taken in advance (#159)
+            var bought = events[^2].GetProperty("optimum").GetProperty("purchase");
+            Assert.True(bought.GetProperty("amount").GetDouble() > 0);
+            Assert.Equal("TaxDeferred", bought.GetProperty("funding").GetString());
+            Assert.False(bought.TryGetProperty("source", out _));
+        }
+
+        // #159: every annuity is a planned purchase, so the keep-or-replace check (#151) weighs a row on the plan start date
+        // too. One its money buys in every market, priced well above today's rate, is kept; one its money can never buy in
+        // full (after-tax money: Brokerage can pay about $340,000 after its tax room, Roth $20,000 before 59 1/2) is replaced.
+        [Fact]
+        public async Task ARowOnThePlanStartDate_IsKeptWhenItsMoneyBuysIt_AndReplacedWhenItCant()
+        {
+            var keep = DefaultRequest();
+            keep.Annuities =
+            [
+                new AnnuityRequest
+                {
+                    MonthlyAmount = 2_000, Investment = 200_000, Type = "spia", PaidWith = "taxDeferred", PurchaseDate = keep.RetirementDate
+                }
+            ];
+            var replace = DefaultRequest();
+            replace.Annuities =
+            [
+                new AnnuityRequest
+                {
+                    MonthlyAmount = 5_700, Investment = 900_000, Type = "spia", PaidWith = "afterTax", PurchaseDate = replace.RetirementDate
+                }
+            ];
+
+            var kept = await OptimumAsync(keep);
+            var replaced = await OptimumAsync(replace);
+
+            Assert.False(kept.TryGetProperty("replacedPurchases", out _), "the well-priced Tax Deferred row came back replaced");
+            var row = Assert.Single(replaced.GetProperty("replacedPurchases").EnumerateArray());
+            Assert.Equal(0, row.GetProperty("annuityIndex").GetInt32());
+            Assert.True(row.GetProperty("unbought").GetBoolean());
+            Assert.Equal(0, row.GetProperty("boughtInFullShare").GetDouble());
+
+            async Task<JsonElement> OptimumAsync(RunRequest request)
+            {
+                using var response = await PostAsync("/api/run/optimize", request);
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                var events = Events(await response.Content.ReadAsStringAsync());
+                Assert.Equal("result", TypeOf(events[^2]));
+                return events[^2].GetProperty("optimum").Clone();
+            }
         }
 
         // #151: a planned purchase from Tax Deferred three years out. Whatever Optimize decides - keep it and buy only with

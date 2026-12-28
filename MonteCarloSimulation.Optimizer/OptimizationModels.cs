@@ -12,7 +12,7 @@ namespace MonteCarloSimulation.Optimizer
         public required SocialSecurityCurve SocialSecurity { get; init; }
         public int Paths { get; init; } = SpendingOptimizer.DefaultPaths;
         // Annuity purchases to consider (AnnuityPurchase), or null for none: on the Retire On date with today's balances,
-        // and with each money-arriving row its ArrivalRates price. Annuities the template already owns or plans count
+        // and with each money-arriving row its ArrivalRates price. Annuities the template already plans to buy count
         // towards the plan's limit (AnnuityPurchase.MaxAnnuities) but don't stop a purchase.
         public AnnuityPurchaseOptions? Purchase { get; init; }
         // The survival range aimed for: the search maximizes the spend at its midpoint, and every claiming age's
