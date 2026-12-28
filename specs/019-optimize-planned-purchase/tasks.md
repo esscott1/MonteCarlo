@@ -18,6 +18,8 @@
 
 **Baseline** (HEAD 5f22b18, Git Bash, Debug): every test passes. Core.Tests 394, Optimizer.Tests 98, Web.Tests 374, StrategyLab.Tests 27, Node tests 149.
 
+**Merged baseline** (a0dac11, after merging master dd18162 (#153); Git Bash, Debug): every test passes. Core.Tests 394, Optimizer.Tests 104 (98 + T007's 6), Web.Tests 375 (374 + T002), StrategyLab.Tests 27, Node tests 150 (149 + 1 new date-fields test from master). Master's merge changed no `.cs` file but `PagesTests.cs` (`git diff 63405f9 origin/master --stat -- '*.cs'`), so T005's before-hashes stand.
+
 ---
 
 ## Phase 2: User Story 1 - The failing test comes first (P1) 🎯
