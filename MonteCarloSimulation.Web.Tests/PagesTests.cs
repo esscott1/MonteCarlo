@@ -919,6 +919,28 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Contains("Enable Gordon", observe);
         }
 
+        // Optimize's hand-back of the annuity rows (#151): handoff-annuities.js says which entered rows stay and what the note
+        // names for each replaced one, with no DOM or text of its own (tools/handoff-annuities tests it); app.js uses it.
+        [Fact]
+        public async Task ScenarioRunner_OptimizesHandBack_ComesFromHandoffAnnuities()
+        {
+            string html = await GetAsync("/index.html");
+            string app = await GetAsync("/app.js");
+            string helper = await GetAsync("/handoff-annuities.js");
+
+            int helperScript = html.IndexOf("<script src=\"handoff-annuities.js\"></script>");
+            Assert.True(helperScript > 0 && helperScript < html.IndexOf("<script src=\"app.js\"></script>"));
+
+            Assert.Contains("window.HandoffAnnuities", helper);
+            Assert.DoesNotContain("document", helper);
+            Assert.DoesNotContain("I18n", helper);
+            Assert.DoesNotMatch(@"\bt\(", helper);
+
+            Assert.Contains("HandoffAnnuities.kept(", app);
+            Assert.Contains("runner.handoff.replaced", app);
+            Assert.Contains("runner.handoff.removed", app);
+        }
+
         // The Scenario runner's per-run table sorts by a column heading (#132): run-sort.js orders the runs by the figure each
         // cell shows, with no DOM or text of its own, and app.js draws the headings as buttons and moves the runs' rows.
         [Fact]

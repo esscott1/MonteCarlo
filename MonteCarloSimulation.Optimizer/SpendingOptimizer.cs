@@ -76,15 +76,51 @@ namespace MonteCarloSimulation.Optimizer
             return inputs.OptimizeMix ? 2 * steps + AgesWeighed(inputs.Template).Count + 2 : steps;
         }
 
+        //
+        // With planned purchases in the template (#151), each is also searched without it: the plan without a purchase (A)
+        // plus the purchase stages, counted on their upper bound, the stages of the template with no planned purchase
+        // (it has the most money, purchase kinds and free slots any search here can have). The stages keeping every planned
+        // purchase are counted on that bound too. Steps a search doesn't use are reported at once. Without planned purchases
+        // the count is exactly what it was.
         private static int PlanSteps(OptimizationInputs inputs)
         {
-            int ages = AgesWeighed(inputs.Template).Count;
-            if (inputs.Purchase is not { } options) return ages;
-            var candidates = AnnuityPurchase.Candidates(inputs.Template, options);
-            int steps = ages * (1 + FinalistCount(candidates, options)) + (candidates.Count > 0 ? 1 : 0);
-            foreach (var opportunity in AnnuityPurchase.ArrivalOpportunities(inputs.Template, options))
+            var template = inputs.Template;
+            int ages = AgesWeighed(template).Count;
+            int planned = PlannedByDate(template).Count;
+            if (planned == 0) return ages + PurchaseSteps(inputs, template);
+            int bound = PurchaseSteps(inputs, WithoutPlanned(template));
+            return ages + bound + planned * (ages + bound);
+        }
+
+        // The purchase stages' steps for this template (BuyAll): the Retire On screen and its finalists' searches, then
+        // each arrival's stage. None without purchase options.
+        private static int PurchaseSteps(OptimizationInputs inputs, SimulationParameters template)
+        {
+            if (inputs.Purchase is not { } options) return 0;
+            int ages = AgesWeighed(template).Count;
+            var candidates = AnnuityPurchase.Candidates(template, options);
+            int steps = ages * FinalistCount(candidates, options) + (candidates.Count > 0 ? 1 : 0);
+            foreach (var opportunity in AnnuityPurchase.ArrivalOpportunities(template, options))
                 steps += ArrivalSteps(AnnuityPurchase.ArrivalCandidates(opportunity, options), ages);
             return steps;
+        }
+
+        // The template's planned purchases (annuities with a Purchase), as indexes into its annuities, by purchase date
+        // and then their order (QC)
+        private static List<int> PlannedByDate(SimulationParameters template) =>
+            template.Annuities
+                .Select((annuity, index) => (annuity.Purchase, index))
+                .Where(x => x.Purchase is not null)
+                .OrderBy(x => x.Purchase!.Date).ThenBy(x => x.index)
+                .Select(x => x.index)
+                .ToList();
+
+        // The template without any planned purchase (its owned annuities stay)
+        private static SimulationParameters WithoutPlanned(SimulationParameters template)
+        {
+            var without = ParametersCopy.Of(template);
+            without.Annuities = template.Annuities.Where(annuity => annuity.Purchase is null).ToList();
+            return without;
         }
 
         // One arrival's stage: its screen, then a full search of each finalist (the best of each kind present: level, and
@@ -109,6 +145,11 @@ namespace MonteCarloSimulation.Optimizer
         // spend, the best level one and the best COLA one are searched in full,
         // and the better is kept only if it raises the midpoint spend. Stages stop once the plan holds
         // AnnuityPurchase.MaxAnnuities annuities.
+        //
+        // A scenario's own planned purchases (annuities with a Purchase) keep their money while Optimize buys
+        // (AnnuityPurchase.SetAside), and each, by purchase date, is then weighed against the same search without it: it's
+        // replaced (removed, Optimize's own purchases, or none, in its place) only when that strictly raises the midpoint
+        // spend (Purchases, #151).
         //
         // With OptimizeMix, that whole search runs first at the user's mix, exactly as without it, and then ChooseMix
         // weighs the grid's mixes (MixSearch) against it.
@@ -140,9 +181,49 @@ namespace MonteCarloSimulation.Optimizer
         // recommendation with the purchase decisions
         private sealed record WholePlan(PlanResult Best, SimulationParameters Template, SpendOptimum Optimum);
 
-        // The purchase stages on top of `without` (the plan without a purchase, searched on `template` and `paths`): the
-        // Retire On purchase, then one after each money arrival. Without purchase options, the plan as it is.
+        // Keep or replace each planned purchase (#151), on top of `without` (the plan without a purchase, searched on
+        // `template` and `paths`). Without planned purchases, exactly BuyAll. With them: BuyAll keeping every one (their
+        // money set aside), then for each, by purchase date (QC), the plan as decided so far without it - its plan without a
+        // purchase, then BuyAll, which may buy nothing (QD) - replacing the plan only on a strictly higher midpoint spend
+        // (ReplaceWins; a tie keeps it, QB). Each search's purchase stages report the steps they don't use at once, so the
+        // steps heard are PlanSteps less the first plan's ages.
         private static WholePlan Purchases(
+            OptimizationInputs inputs, SimulationParameters template, PlanResult without, double[][] paths, Progress progress,
+            CancellationToken cancellationToken)
+        {
+            var planned = PlannedByDate(template);
+            if (planned.Count == 0) return BuyAll(inputs, template, without, paths, progress, cancellationToken);
+
+            int bound = PurchaseSteps(inputs, WithoutPlanned(template));
+            var whole = BuyAll(inputs, template, without, paths, progress, cancellationToken);
+            progress.Done(bound - PurchaseSteps(inputs, template));
+
+            // Each annuity of `current` as an index into the template's (the request's) annuities
+            var indexes = Enumerable.Range(0, template.Annuities.Count).ToList();
+            var current = template;
+            var replaced = new List<ReplacedPurchase>();
+            foreach (int original in planned)
+            {
+                int at = indexes.IndexOf(original);
+                var trial = ParametersCopy.Of(current);
+                trial.Annuities = current.Annuities.Where((_, i) => i != at).ToList();
+                var trialWithout = Plan(inputs, trial, paths, progress, cancellationToken);
+                var trialWhole = BuyAll(inputs, trial, trialWithout, paths, progress, cancellationToken);
+                progress.Done(bound - PurchaseSteps(inputs, trial));
+                if (!ReplaceWins(whole.Optimum, trialWhole.Optimum)) continue;
+
+                replaced.Add(new ReplacedPurchase(original,
+                    whole.Optimum.Recommended.SpendAtMidpoint, trialWhole.Optimum.Recommended.SpendAtMidpoint));
+                (current, whole) = (trial, trialWhole);
+                indexes.RemoveAt(at);
+            }
+            return replaced.Count == 0 ? whole : whole with { Optimum = whole.Optimum with { ReplacedPurchases = replaced } };
+        }
+
+        // The purchase stages on top of `without` (the plan without a purchase, searched on `template` and `paths`): the
+        // Retire On purchase, then one after each money arrival, each sized from the money the template's planned purchases
+        // leave (AnnuityPurchase.SetAside). Without purchase options, the plan as it is.
+        private static WholePlan BuyAll(
             OptimizationInputs inputs, SimulationParameters template, PlanResult without, double[][] paths, Progress progress,
             CancellationToken cancellationToken)
         {
@@ -245,6 +326,11 @@ namespace MonteCarloSimulation.Optimizer
         // user's mix), so choosing the mix never recommends less than the search without it
         internal static bool ChosenWins(SpendOptimum user, SpendOptimum chosen) =>
             chosen.Recommended.SpendAtMidpoint > user.Recommended.SpendAtMidpoint;
+
+        // Whether the plan without a planned purchase replaces the plan keeping it (#151): only a strictly higher midpoint
+        // spend (a tie keeps the visitor's planned purchase, QB)
+        internal static bool ReplaceWins(SpendOptimum kept, SpendOptimum replaced) =>
+            replaced.Recommended.SpendAtMidpoint > kept.Recommended.SpendAtMidpoint;
 
         // Each mix, every path run once at the probe's claiming age, order, conversion line and midpoint spend, on that mix's
         // own paths: the paths surviving and the after-tax money they left

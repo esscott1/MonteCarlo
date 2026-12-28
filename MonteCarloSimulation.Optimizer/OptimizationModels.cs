@@ -139,6 +139,7 @@ namespace MonteCarloSimulation.Optimizer
     // survive at that spend, and every claiming age for comparison. When purchases were considered, Purchase says what
     // was decided on the Retire On date (Amount 0 when none helped), ArrivalPurchases each purchase kept after money
     // arrives (in date order), and the rest describes the plan with every kept purchase. Purchases lists them all.
+    // ReplacedPurchases: the scenario's planned purchases Optimize replaced (#151), null when it kept them all.
     public sealed record SpendOptimum(
         ClaimingAgeResult Recommended,
         double VerifiedSurvivalRate,
@@ -155,7 +156,18 @@ namespace MonteCarloSimulation.Optimizer
         // Every annuity bought, in date order: the Retire On purchase (when one helped), then those after money arrives
         public IReadOnlyList<AnnuityPurchaseDecision> Purchases =>
             Purchase is { Amount: > 0 } bought ? [bought, .. ArrivalPurchases] : ArrivalPurchases;
+
+        // The scenario's planned purchases (annuities with a Purchase) that Optimize replaced, in the order decided (by
+        // purchase date): the plan described here doesn't hold them, and Purchase/ArrivalPurchases say what it bought
+        // instead (nothing, possibly). Null, and then not written, when every planned purchase was kept or there were none,
+        // so such a result serializes exactly as before.
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public IReadOnlyList<ReplacedPurchase>? ReplacedPurchases { get; init; }
     }
+
+    // A planned purchase Optimize replaced: its place in the template's (the request's) annuities, counted from 0, and the
+    // midpoint annual spend of the plan keeping it and of the plan without it, with Optimize's own purchases
+    public sealed record ReplacedPurchase(int AnnuityIndex, double SpendIfKept, double SpendIfReplaced);
 
     public sealed record BenefitAtAge(int Age, double MonthlyBenefit);
 

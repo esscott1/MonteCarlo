@@ -71,37 +71,49 @@ Tax Deferred spoken for: 1,400,000 (Optimize's own 1,000,000 + planned 400,000),
 
 ## Phase 5: User Story 3 and 4 - Replace, several purchases, other accounts (P1/P2)
 
-- [ ] T011 [P] [US3] In `OptimizerTests.cs`, add:
+- [X] T011 [P] [US3] In `OptimizerTests.cs`, add:
   - `APlannedPurchaseAtAPoorRate_IsReplaced` (its entered payment far below today's rate);
   - `APlannedPurchaseAtAGoodRate_IsKept` (its entered payment far above);
   - `ReplacingWithNothing_RemovesIt` (QD);
   - `ReplaceWins_OnlyOnAStrictlyHigherSpend` (QB; the internal comparison).
-- [ ] T012 [US4] In `OptimizerTests.cs`, add:
+- [X] T012 [US4] In `OptimizerTests.cs`, add:
   - `SeveralPlannedPurchases_AreDecidedOneAtATimeByDate` (QC);
   - `APlannedBrokeragePurchase_AndARothOne_AreKeptOrReplaced` (QA);
   - `APlannedPurchaseBesideMoneyArriving_IsKeptOrReplaced` (QA);
   - `ThreeAnnuities_ReplacingOneFreesASlotForOptimizesOwn` (spec edge case);
   - `TotalSteps_CountTheReplaceChecks_AndTheListenerHearsExactlyThatMany` (also with `OptimizeMix`);
   - `WithoutPlannedPurchases_TotalStepsAreUnchanged`.
-- [ ] T013 [P] [US3] In `MonteCarloSimulation.Web.Tests/RunOptimizeEndpointTests.cs`, add `Optimize_ReportsReplacedPurchases_AndEqualsTheOptimizer`. In `OptimizerTests.cs`, add `RegressionScenario_ThePlanBuysEachKeptPurchaseInSomeMarkets` (SC-003): run the returned plan on 300 fixed seeded paths (`PathSimulator.SeededPaths`) at the recommended spend, and check each kept planned purchase is bought in full on at least one.
-- [ ] T014 [P] [US3] Add `tools/handoff-annuities/handoff-annuities.test.mjs`:
+- [X] T013 [P] [US3] In `MonteCarloSimulation.Web.Tests/RunOptimizeEndpointTests.cs`, add `Optimize_ReportsReplacedPurchases_AndEqualsTheOptimizer`. In `OptimizerTests.cs`, add `RegressionScenario_ThePlanBuysEachKeptPurchaseInSomeMarkets` (SC-003): run the returned plan on 300 fixed seeded paths (`PathSimulator.SeededPaths`) at the recommended spend, and check each kept planned purchase is bought in full on at least one.
+- [X] T014 [P] [US3] Add `tools/handoff-annuities/handoff-annuities.test.mjs`:
   - `kept` keeps every row without `replacedPurchases`;
   - it drops the replaced ones in order;
   - it gives `{ n, price, date, account }` per replaced row.
 
   In `MonteCarloSimulation.Web.Tests/PagesTests.cs`, check that `index.html` loads `handoff-annuities.js` before `app.js`, and that it uses no DOM and no `t()`.
-- [ ] T015 [US3] Run T011-T014 and confirm they fail or don't compile before any code. Note which.
-- [ ] T016 [US3] In `MonteCarloSimulation.Optimizer/OptimizationModels.cs`, add `ReplacedPurchase` and `SpendOptimum.ReplacedPurchases` (`JsonIgnore(WhenWritingNull)`).
-- [ ] T017 [US3] In `MonteCarloSimulation.Optimizer/SpendingOptimizer.cs`:
+- [X] T015 [US3] Run T011-T014 and confirm they fail or don't compile before any code. Note which.
+- [X] T016 [US3] In `MonteCarloSimulation.Optimizer/OptimizationModels.cs`, add `ReplacedPurchase` and `SpendOptimum.ReplacedPurchases` (`JsonIgnore(WhenWritingNull)`).
+- [X] T017 [US3] In `MonteCarloSimulation.Optimizer/SpendingOptimizer.cs`:
   - rename today's `Purchases` to `BuyAll`;
   - add the keep-or-replace `Purchases` around it (plan, Design "Replace");
   - count its steps on the upper bound, reporting unused steps at once.
-- [ ] T018 [US3] Add `MonteCarloSimulation.Web/wwwroot/handoff-annuities.js`, and load it in `index.html` before `app.js`. In `app.js`, keep its BOM:
+- [X] T018 [US3] Add `MonteCarloSimulation.Web/wwwroot/handoff-annuities.js`, and load it in `index.html` before `app.js`. In `app.js`, keep its BOM:
   - `applyOptimized` removes the replaced rows before adding Optimize's;
   - `handoffText` adds `runner.handoff.replaced`/`.removed`.
 
   Add those keys and `.replacedNow`/`.replacedOn` to `i18n/en.json` and `es.json`, then run `node tools/i18n/review-sheet.mjs`.
-- [ ] T019 [US3] Run every suite. T002 and T011-T014 pass, and the rest match the baseline. Commit: `#151 Optimize keeps or replaces each planned purchase`.
+**T015 record** (before T016-T018):
+- `OptimizerTests.cs` didn't compile: `SpendOptimum.ReplacedPurchases`, `SpendingOptimizer.ReplaceWins` and `PathSimulator.RunViaEngine` (a test helper beside `SurvivesViaEngine`, added with T017) didn't exist.
+- With only T016's model and those two helpers in place (the keep-or-replace wrap not yet written), 7 of the 11 failed on their assertions: `APlannedPurchaseAtAPoorRate_IsReplaced` (no `ReplacedPurchases`), `ReplacingWithNothing_RemovesIt`, `SeveralPlannedPurchases_AreDecidedOneAtATimeByDate`, `APlannedBrokeragePurchase_AndARothOne_AreKeptOrReplaced` and `APlannedPurchaseBesideMoneyArriving_IsKeptOrReplaced` (replaced indexes `[]`), `TotalSteps_CountTheReplaceChecks_AndTheListenerHearsExactlyThatMany` (65 steps, expected 130), `ThreeAnnuities_ReplacingOneFreesASlotForOptimizesOwn` (no steps beyond the ages). Four passed: `ReplaceWins_OnlyOnAStrictlyHigherSpend` (the rule alone, written with its helper), `APlannedPurchaseAtAGoodRate_IsKept` and `RegressionScenario_ThePlanBuysEachKeptPurchaseInSomeMarkets` (keeping already works since Phase 4), and `WithoutPlannedPurchases_TotalStepsAreUnchanged` (pins what must not change).
+- `Optimize_ReportsReplacedPurchases_AndEqualsTheOptimizer` failed on its assertion ("no replacedPurchases in the result"), `ScenarioRunner_OptimizesHandBack_ComesFromHandoffAnnuities` on the missing `/handoff-annuities.js` (404), and `handoff-annuities.test.mjs` on the missing script (ENOENT).
+
+- [X] T019 [US3] Run every suite. T002 and T011-T014 pass, and the rest match the baseline. Commit: `#151 Optimize keeps or replaces each planned purchase`.
+
+**T019 record** (Git Bash, Debug): every test passes. Core.Tests 394, Optimizer.Tests 115 (104 + 11), Web.Tests 377 (375 + 2), StrategyLab.Tests 27, Node tests 154 (150 + 4). Against the merged baseline, only tests were added. Three existing tests in `RunOptimizeEndpointTests.cs` changed, because a scenario with a planned purchase now runs a replace check:
+- `AScenarioWithThreeAnnuities_WeighsNoPurchase`: its third annuity, a planned Brokerage purchase, is now owned. With a planned one among the three, replacing it frees a slot (the spec's edge case, covered by `ThreeAnnuities_ReplacingOneFreesASlotForOptimizesOwn`), so purchases are weighed.
+- `AScenarioThatOwnsAnAnnuity_StillWeighsBuyingMore_AddedBesideIt`: "at most one more annuity" allows one more for each planned purchase replaced.
+- The class's `PostAsync` gives the client 10 minutes instead of HttpClient's 100 seconds: in a Debug build beside the other suites, the planned-purchase tests and `OptimalEndpointTests` (which ran beside them) passed 100 seconds.
+
+`Optimize_ReportsReplacedPurchases_AndEqualsTheOptimizer` first used a poor planned purchase dated 2030-01-01. It was kept, a tie: on the runner's defaults the Tax Deferred money is spent on withdrawals and conversions by 2030, so the planned purchase is rarely bought whatever its rate. The test now dates it on the plan start date, where it's bought in every market, and replacing wins.
 
 ---
 

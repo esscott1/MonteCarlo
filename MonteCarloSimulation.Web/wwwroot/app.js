@@ -1902,6 +1902,26 @@ function arrivalAnnuitiesText(annuities) {
     })}`).join('') + ` ${t('runner.handoff.futureRate')}`;
 }
 
+// Optimize's sentences about the planned purchases it replaced (#151), one each: what it bought in their place (its
+// purchase now, then those after money arrives), or that the plan spends more without it when it bought nothing
+const PURCHASE_SOURCE_KEYS = { taxDeferred: 'runner.purchase.source.taxDeferred', brokerage: 'runner.purchase.source.brokerage', roth: 'runner.purchase.source.roth' };
+
+function replacedText(replaced, annuities) {
+    if (!replaced?.length) return '';
+    const bought = (annuities ?? []).map((a) => (a.arrival
+        ? t('runner.handoff.replacedOn', { amount: formatCurrency(a.investment), date: Inputs.formatAsOf(a.purchaseDate) })
+        : t('runner.handoff.replacedNow', { amount: formatCurrency(a.investment) })));
+    const list = bought.length > 1 ? `${bought.slice(0, -1).join(', ')} ${t('runner.handoff.replacedAnd')} ${bought.at(-1)}` : bought[0];
+    return replaced.map((r) => {
+        const values = {
+            price: formatCurrency(r.price),
+            account: t(PURCHASE_SOURCE_KEYS[r.account] ?? PURCHASE_SOURCE_KEYS.taxDeferred),
+            date: Inputs.formatAsOf(r.date),
+        };
+        return ` ${list ? t('runner.handoff.replaced', { ...values, bought: list }) : t('runner.handoff.removed', values)}`;
+    }).join('');
+}
+
 // Optimize's sentence about the withdrawal changes it scaled with the starting amount, or kept when that was 0
 function scaledText(scaled) {
     if (!scaled) return '';
@@ -1930,6 +1950,7 @@ function handoffText() {
     if (handoff.kind === 'optimized') {
         const a = handoff.annuity;
         return t('runner.optimized', { amount: formatCurrency(handoff.withdrawalMonthly), age: handoff.recommendedAge })
+            + replacedText(handoff.replaced, handoff.annuities)
             + (a ? ` ${t(a.taxDeferred ? 'runner.optimized.annuity' : 'runner.optimized.annuityAfterTax', {
                 amount: formatCurrency(a.investment),
                 payment: formatCurrency(a.monthlyPayment),
@@ -2042,7 +2063,9 @@ function initOptimize() {
     });
 }
 
-// A full result into the form. `request`: what it was optimized from, the balances before any purchase.
+// A full result into the form. `request`: what it was optimized from, the balances before any purchase. The planned
+// purchases Optimize replaced (optimum.replacedPurchases, #151) leave the Annuity tab first, before its own purchases are
+// added; the rest of the rows stay as entered.
 function applyOptimized(optimum, request) {
     const el = form.elements;
     const r = optimum.recommended;
@@ -2071,6 +2094,10 @@ function applyOptimized(optimum, request) {
         updateBalanceTotals();
         Inputs.refreshAccountTotals(form);
     }
+    const { replaced } = HandoffAnnuities.kept(request.annuities, optimum);
+    const rows = annuityRows();
+    replaced.map((r) => r.n - 1).sort((a, b) => b - a).forEach((i) => rows[i]?.remove());
+    if (replaced.length) renumberAnnuities();
     // Every purchase, added after the rows already there (the Optimizer counted them toward its cap of 3); those bought
     // after money arrives lower no balance entered here: they're paid from it in each market on their date
     const annuities = [...(annuity ? [annuity] : []), ...arrivalHandoffAnnuities(optimum)];
@@ -2087,7 +2114,7 @@ function applyOptimized(optimum, request) {
     } else if (changes.length > 0) {
         scaled = { startOnly: true };
     }
-    handoff = { kind: 'optimized', withdrawalMonthly: monthly, recommendedAge: r.age, annuity, annuities, scaled };
+    handoff = { kind: 'optimized', withdrawalMonthly: monthly, recommendedAge: r.age, annuity, annuities, scaled, replaced };
 }
 
 // Optimize Social Security (Other Income, Plus: the full Optimizer's choice of claiming age). Its flyout holds the

@@ -136,10 +136,14 @@ namespace MonteCarloSimulation.Optimizer
         }
 
         // For tests: the same path through Core's public-facing entry point (MonteCarloEngine.Run, one iteration).
-        internal bool SurvivesViaEngine(double annualWithdrawal, int path)
+        internal bool SurvivesViaEngine(double annualWithdrawal, int path) =>
+            RunViaEngine(annualWithdrawal, path).Result.OutOfMoneyCount == 0;
+
+        // For tests: that path's whole run as the engine reports it, year by year
+        internal SimulationRunOutput RunViaEngine(double annualWithdrawal, int path)
         {
             SetWithdrawal(annualWithdrawal);
-            return MonteCarloEngine.Run(_parameters, new Random(path)).Result.OutOfMoneyCount == 0;
+            return MonteCarloEngine.Run(_parameters, new Random(path));
         }
     }
 }
