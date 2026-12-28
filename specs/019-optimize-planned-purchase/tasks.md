@@ -137,6 +137,28 @@ Tax Deferred spoken for: 1,400,000 (Optimize's own 1,000,000 + planned 400,000),
 
 ---
 
+## Phase 7: Keep a planned purchase only when it's bought (gate 4 review, QE / FR-009)
+
+The owner's decision: "only keep the planned purchase if it actually gets bought, accept 2.26×". Same rules: tests first and seen failing, Core unchanged, CRLF, stage by path.
+
+- [X] T026 Record QE, FR-009, the new SC-003 and SC-005 (2.26×) in spec.md, and these tasks. Commit the docs alone: `#151 Spec: keep a planned purchase only when it's bought`.
+- [ ] T027 [P] Tests in `MonteCarloSimulation.Optimizer.Tests/OptimizerTests.cs`:
+  - `OwnersScenario_TheUnboughtPlannedPurchaseIsNotKept`: the runner's defaults and the planned 400,000 Tax Deferred SPIA on 2030-01-01; it's replaced, and its reported share is below 82.5%;
+  - `KeptPlannedPurchases_AreBoughtInFullInAtLeast825PercentOfTheSearchsPaths`: for each kept planned purchase, rebuild the returned plan and run each of the search's own seeded paths through the engine (`PathSimulator.RunViaEngine`) at the recommended choices;
+  - `APlannedPurchaseBoughtInEveryMarket_IsStillKept`: a good rate on the plan start date;
+  - `Keepable_AtTheLine`: 82.5% of the paths keeps, one path fewer doesn't.
+- [ ] T028 [P] In `RunOptimizeEndpointTests.cs`, `OwnersScenario_ThePlannedRowIsReplaced_OrBoughtInFullInMostMarkets`: the owner's scenario through `/api/run/optimize`. The 2030 row must not come back kept: it's in `replacedPurchases`, marked `unbought` with a bought-in-full share below 82.5% (Optimize's own paths are measured by the Optimizer tests, which can reach them). In `tools/handoff-annuities/handoff-annuities.test.mjs`, each replaced row also carries `unbought` and its `boughtInFull` share.
+- [ ] T029 Run T027-T028 on 2073afb and confirm they fail or don't compile. Record the names and messages, then commit and push the tests alone: `#151 Failing tests: keep a planned purchase only when it's bought`.
+- [ ] T030 Code (Optimizer): `SpendingOptimizer.Purchases` measures the kept plan's bought-in-full share on the search's paths (a full engine run per path through `PathSimulator.RunViaEngine`, reading `AnnuityPurchaseShareEach`; no Core change) and replaces when it's below 82.5%. `ReplacedPurchase` gains `BoughtInFullShare` and `Unbought`.
+- [ ] T031 Code (page): `handoff-annuities.js` passes `unbought`/`boughtInFull`; the note gives the reason for an unbought one in English and Spanish, and says what Optimize bought once, not twice. Review sheet regenerated.
+- [ ] T032 Run every suite; adjust any earlier test whose planned purchase isn't bought often enough to be kept under QE, saying why. Commit: `#151 Keep a planned purchase only when it's bought`.
+- [ ] T033 Hash probe again (copied in, then deleted): identical to T005's.
+- [ ] T034 Timing as T023 (fastest of 8 alternated, Release, Plus). At most 2.26×; above about 2.5×, report.
+- [ ] T035 Browser check of the owner's scenario (English and Spanish): the Annuity tab, the note, and how many runs pay each row.
+- [ ] T036 CLAUDE.md. Commit, push, CI green, PR body updated (`Closes #151` kept). Stop before gate 4.
+
+---
+
 ## Dependencies
 
 - Phase 1 → Phase 2 (T004 pushed) → Phase 3 → Phase 4 → Phase 5 → Phase 6.

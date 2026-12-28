@@ -45,7 +45,7 @@ Where in the code:
   Optimize's own plan-start purchase keeps coming back as today: a row marked Already owned, with the balance it was paid from lowered.
 - **Earlier answers that still stand**:
   - **Q1** (the owner): "price as entered, if there isn't enough money then purchase as much as possible." The money set aside is the planned price as entered, less money arriving into that account before the purchase's date. Growth, withdrawals and conversions before the date aren't predicted.
-  - **Q4** (the owner): "the planned purchase does not have to be purchased in every market." Market losses and the app's conversions can still shrink the account before the date. A kept purchase then buys as much as it can.
+  - **Q4** (the owner): "the planned purchase does not have to be purchased in every market." Market losses and the app's conversions can still shrink the account before the date. A kept purchase then buys as much as it can. Since gate 4's first review this holds only below the line set by QE: a kept purchase must be bought in full in at least 82.5% of Optimize's markets, and Q4 covers the other markets.
   - **Q5** (accepted): the hand-back's row logic is tested with the Node tests, with no browser test, plus the browser check.
   - **"Leave Gordon out"** (the owner, gate 3 of the first design): Gordon's messages are out of scope.
 - **Superseded**:
@@ -61,6 +61,14 @@ The owner accepted every recommended answer and approved the spec ("accept the r
 - **QB**: On a tie in the midpoint spend, keep or replace? → **Keep the planned purchase as entered.** (accepted by the owner) Optimize changes the visitor's plan only when that strictly helps.
 - **QC**: With several planned purchases, how are they decided? → **One at a time, by purchase date, each against the plan as decided so far.** (accepted by the owner) It's at most three decisions, and each is the same keep-or-replace choice.
 - **QD**: If removing a planned purchase helps but Optimize buys nothing in its place, what happens? → **Remove it anyway, and the note says the plan spends more without it.** (accepted by the owner) That's "replace" with nothing.
+
+### Session 2026-12-27 (gate 4, first review)
+
+The browser check of the first build showed the owner's scenario keeping the planned 400,000 Tax Deferred purchase for 2030, bought in full in 0 of 20 runs: the app's withdrawals and Roth conversions spend the rest of Tax Deferred before 2030. Optimize with one planned purchase took 2.26× its time before the change.
+
+- **The owner's decision** (verbatim): "only keep the planned purchase if it actually gets bought, accept 2.26×"
+- **QE** (the rule, as put to the owner): Optimize keeps a planned purchase only if, on Optimize's own markets with the kept plan, it's bought in full in at least 82.5% of them. Otherwise keeping isn't available for it, and it's replaced: Optimize buys in its place, or removes it when buying nothing does better. "The kept plan" is the plan as decided so far with that purchase kept, at its recommended Social Security start, withdrawal order, conversion line and midpoint spend; "Optimize's markets" are the seeded paths its search used. It supersedes "a kept purchase need only be bought in some market" (User Story 2, SC-003). QB's tie rule still applies among purchases that can be kept.
+- **SC-005**: the owner accepted 2.26× as this feature's limit, in place of 2×.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -86,7 +94,8 @@ The visitor's planned purchase is the better choice. Optimize keeps it and buys 
 **Acceptance Scenarios**:
 
 1. **Given** the owner's scenario with keeping the better choice, **When** Optimize runs, **Then** its own Tax Deferred purchase is at most 600,000, and the planned 400,000 row comes back unchanged.
-2. **Given** that hand-back, **When** it runs, **Then** the planned purchase is bought in full in at least one market (today in none). Full purchase in every market isn't required (Q4).
+2. **Given** that hand-back, **Then** the planned purchase is bought in full in at least 82.5% of Optimize's own markets (QE). Below that it isn't kept. Full purchase in every market isn't required (Q4).
+3. **Given** the owner's scenario (a planned 400,000 Tax Deferred SPIA on January 1, 2030, which the plan's withdrawals and conversions leave unpaid in most markets), **When** Optimize runs, **Then** that row doesn't come back kept (QE).
 
 ---
 
@@ -123,7 +132,7 @@ Each planned purchase is kept or replaced on its own (QC), whether it's paid fro
 
 ### Edge Cases
 
-- **A planned purchase that the entered balances already can't cover in full**, before Optimize buys anything: keep or replace is weighed as usual. If kept, it buys as much as the account can pay, as today (Q1).
+- **A planned purchase that the entered balances already can't cover in full**, before Optimize buys anything: it can't be bought in full in any market, so it isn't kept (QE). It's replaced by Optimize's purchase, or removed.
 - **A planned purchase dated on the plan start date**: the same rule applies.
 - **A planned DIA**: the same rule. Replacing removes it, and Optimize's own purchase is a SPIA as today.
 - **A scenario already holding three annuities**: replacing one frees a slot for Optimize's own purchase. Keeping all three leaves no slot, as today.
@@ -144,6 +153,7 @@ Each planned purchase is kept or replaced on its own (QC), whether it's paid fro
 - **FR-006**: For scenarios without planned purchases, Optimize's results, streamed events and step counts MUST be byte-identical. The engine's math MUST NOT change.
 - **FR-007**: Tests MUST cover keep, replace, the tie (QB), several planned purchases, a Brokerage and a Roth planned purchase, a planned purchase beside money arriving (QA), and the hand-back's rows and note.
 - **FR-008**: Every suite passes, and CI is green on the PR.
+- **FR-009** (QE): Optimize MUST keep a planned purchase only when, with the plan as decided so far keeping it, at its recommended claiming age, order, conversion line and midpoint spend, the engine buys it in full on its date in at least 82.5% of the search's seeded paths. Otherwise it MUST replace it, whatever the spends: with Optimize's own purchases, or with nothing. Its result reports that share for each replaced one, and the note says when one was replaced because it wasn't bought often enough. Core doesn't change: the share is read from full engine runs (`AnnuityPurchaseShareEach`).
 
 ## Success Criteria *(mandatory)*
 
@@ -151,13 +161,13 @@ Each planned purchase is kept or replaced on its own (QC), whether it's paid fro
 
 - **SC-001**: The FR-001 test fails on today's code and passes after the fix.
 - **SC-002**: In every tested scenario, 0 planned rows come back starved: the kept planned prices plus Optimize's purchases fit each account.
-- **SC-003**: In the owner's scenario, the plan handed back buys each kept planned purchase in full in at least one of 300 fixed markets (today 0 of 300). A replaced one is no longer in the plan.
+- **SC-003**: Every kept planned purchase is bought in full in at least 82.5% of Optimize's own markets (QE, superseding "at least one of 300 fixed markets"). In the owner's scenario the 2030 row is replaced or removed, not kept. A replaced one is no longer in the plan.
 - **SC-004**: Scenarios without planned purchases give byte-identical Optimize results and streams.
-- **SC-005**: With one planned purchase, Optimize takes at most 2× its time on the same scenario before the change, measured through the local web app (Release, as a Plus visitor, fastest of 12).
+- **SC-005**: With one planned purchase, Optimize takes at most 2.26× its time on the same scenario before the change (the owner accepted 2.26×, QE session; first 2×), measured through the local web app (Release, as a Plus visitor, fastest of 8 alternated runs). A rise above about 2.5× is reported to the owner, not fixed by changing the rule.
 
 ## Assumptions
 
 - The fix is in the Optimizer's choices and the page's hand-back. Core's math is unchanged, and the Strategy Lab (which passes no purchase options) isn't rerun.
 - Optimize's own purchases keep their rules: sizes in 100,000 steps, at most three annuities, the COLA's 59½ rule, and keeping a purchase only when it raises the spend.
 - New visible text gets its Spanish, and the review sheet is regenerated.
-- Out of scope: Gordon's messages, removing Already owned, changing a planned purchase's date or amount, splitting purchases by account, and protecting planned money from conversions or market losses (Q4).
+- Out of scope: Gordon's messages, removing Already owned, changing a planned purchase's date or amount, splitting purchases by account, and protecting planned money from conversions or market losses (Q4). A purchase those leave unbought in more than 17.5% of markets isn't kept (QE).
