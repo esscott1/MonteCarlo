@@ -8,9 +8,9 @@
 // money-arriving rows (a count, then each row's ARRIVAL_FIELDS) and the annuities (a count, then each one's
 // ANNUITY_FIELDS); it opens with no job. Version 1 (read only): one inheritance among its fields and an annuity whose
 // values follow when it's included; it opens as one row of each, with no job.
-// An annuity paid with a money-arriving row ('1'-'3', written before money arriving stopped paying for annuities) opens
-// as a purchase from the account that money lands in, on January 1 after it arrives (mapArrivalPurchase); a link never
-// writes one now.
+// Every annuity is a purchase with Tax Deferred money ('t') or after-tax money ('a') on its purchase date. Older links'
+// Brokerage ('b') and Roth ('r') open as after-tax money; an annuity already owned ('o', and every version 1 annuity) or
+// paid with a money-arriving row ('1'-'3') is left out (#159). A link never writes those now.
 // Also which paid features a link's inputs use (mirroring FreeTier.LockedInputs/LockedAnnuity and SplitAccounts), so
 // app.js can send a visitor without them to the access page first. No page text here; app.js says what happened.
 window.ScenarioLink = (function () {
@@ -32,16 +32,15 @@ window.ScenarioLink = (function () {
         ['cashReturn', 'pct'], ['cashStdDev', 'pct'], ['stockBondCorrelation', 'num'],
     ];
     const ARRIVAL_FIELDS = [['amount', 'num'], ['years', 'num'], ['kind', { afterTax: 'a', taxDeferred: 't' }]];
-    // Version 1's annuity, and version 2's after it: what pays for it (already owned or a balance; a money-arriving row
-    // in older links, read only) and, for a balance, its purchase date
+    // Version 1's annuity, and version 2's after it: what pays for it and its purchase date. taxDeferred, from before
+    // Paid with said it, is written as whether Tax Deferred money pays and left out of the request.
     const V1_ANNUITY_FIELDS = [
         ['monthlyAmount', 'num'], ['investment', 'num'], ['type', { spia: 's', dia: 'd' }],
         ['startDate', 'date?'], ['taxDeferred', 'bool'], ['cola', 'bool'], ['colaRate', 'cola'],
     ];
-    const PAID_WITH = { owned: 'o', taxDeferred: 't', brokerage: 'b', roth: 'r', arrival1: '1', arrival2: '2', arrival3: '3' };
-    const BALANCE_SOURCES = ['taxDeferred', 'brokerage', 'roth'];
-    // What a link writes: anything else (a money-arriving row among them) as already owned
-    const WRITABLE = ['owned', ...BALANCE_SOURCES];
+    // Written: t and a. Read only: b and r (after-tax money now), o and 1-3 (left out)
+    const PAID_WITH = { taxDeferred: 't', afterTax: 'a', brokerage: 'b', roth: 'r', owned: 'o', arrival1: '1', arrival2: '2', arrival3: '3' };
+    const AFTER_TAX = ['afterTax', 'brokerage', 'roth'];
     const ANNUITY_FIELDS = [...V1_ANNUITY_FIELDS, ['paidWith', PAID_WITH], ['purchaseDate', 'date?']];
     // Version 3's job, after the annuities: the pay, then its dates only when there's pay
     const EMPLOYMENT_FIELDS = [['monthlyGross', 'num'], ['startDate', 'date'], ['endDate', 'date']];
@@ -105,7 +104,7 @@ window.ScenarioLink = (function () {
             String(arrivals.length),
             ...arrivals.flatMap((arrival) => ARRIVAL_FIELDS.map(([name, how]) => write(name === 'kind' ? arrival.kind ?? 'afterTax' : arrival[name], how))),
             String(annuities.length),
-            // A SPIA leaves out the start date it doesn't use, and only a balance's purchase has a purchase date
+            // A SPIA leaves out the start date it doesn't use
             ...annuities.flatMap((annuity) => ANNUITY_FIELDS.map(([name, how]) => write(annuityValue(annuity, name), how))),
             // No job (or no pay): just 0
             ...(request.employment?.monthlyGross > 0
@@ -118,13 +117,21 @@ window.ScenarioLink = (function () {
     }
 
     function annuityValue(annuity, name) {
-        const paidWith = WRITABLE.includes(annuity.paidWith) ? annuity.paidWith : 'owned';
+        const paidWith = AFTER_TAX.includes(annuity.paidWith) ? 'afterTax' : 'taxDeferred';
         switch (name) {
             case 'startDate': return annuity.type === 'dia' ? annuity.startDate : null;
+            case 'taxDeferred': return paidWith === 'taxDeferred';
             case 'paidWith': return paidWith;
-            case 'purchaseDate': return BALANCE_SOURCES.includes(paidWith) ? annuity.purchaseDate : null;
             default: return annuity[name];
         }
+    }
+
+    // A decoded annuity as the page sends it: Paid with Tax Deferred or after-tax money, or null (left out) when it was
+    // already owned or paid with a money-arriving row
+    function purchaseOf(annuity) {
+        if (!['taxDeferred', ...AFTER_TAX].includes(annuity.paidWith)) return null;
+        const { taxDeferred, ...rest } = annuity;
+        return { ...rest, paidWith: AFTER_TAX.includes(annuity.paidWith) ? 'afterTax' : 'taxDeferred' };
     }
 
     // Reads fields from values starting at at into target, or returns false when one isn't a value (cola is checked, not kept)
@@ -161,7 +168,7 @@ window.ScenarioLink = (function () {
         request.annuities = rows(ANNUITY_FIELDS);
         if (!request.annuities) return null;
         if (request.annuities.some((annuity) => annuity.type === 'dia' && !annuity.startDate)) return null;
-        request.annuities = request.annuities.map((annuity) => mapArrivalPurchase(annuity, request));
+        request.annuities = request.annuities.map(purchaseOf).filter(Boolean);
         request.employment = null;
         request.withdrawalChanges = [];
         if (version !== '2') {
@@ -183,40 +190,19 @@ window.ScenarioLink = (function () {
         return at === values.length ? request : null;
     }
 
-    // An annuity paid with money-arriving row n (paidWith 'arrivalN', from an older link or hand-off) as a purchase from
-    // the account that money lands in - Brokerage for after-tax money, Tax Deferred for Tax Deferred money - on January 1
-    // after it arrives (MoneyArrival.PurchaseDate), with arrival: n, the row it follows; already owned when the request
-    // has no such row. Any other annuity is returned as it is. request: { retirementDate, moneyArrivals }.
-    function mapArrivalPurchase(annuity, request) {
-        const m = /^arrival([1-3])$/.exec(annuity?.paidWith ?? '');
-        if (!m) return annuity;
-        const n = Number(m[1]);
-        const row = (request?.moneyArrivals ?? [])[n - 1];
-        const retire = request?.retirementDate ?? '';
-        if (!row || !Number.isInteger(row.years) || row.years < 0 || !/^\d{4}-\d{2}-\d{2}$/.test(retire))
-            return { ...annuity, paidWith: 'owned', purchaseDate: null };
-        return {
-            ...annuity,
-            paidWith: row.kind === 'taxDeferred' ? 'taxDeferred' : 'brokerage',
-            purchaseDate: `${Number(retire.slice(0, 4)) + row.years + 1}-01-01`,
-            arrival: n,
-        };
-    }
-
-    // Version 1: its one inheritance and its annuity, if included, as one row each
+    // Version 1: its one inheritance as one row; its annuity, if included, was one already owned, so it's checked and left out
     function decodeV1(values) {
         const withAnnuity = values.length === V1_FIELDS.length + V1_ANNUITY_FIELDS.length;
         if (values.length !== V1_FIELDS.length && !withAnnuity) return null;
         const flat = {};
         if (!readInto(flat, V1_FIELDS, values, 0)) return null;
         if (flat.includeAnnuity !== withAnnuity) return null;
-        // Its annuity is one already owned
-        const annuity = { paidWith: 'owned', purchaseDate: null };
+        const annuity = {};
         if (withAnnuity && !readInto(annuity, V1_ANNUITY_FIELDS, values, V1_FIELDS.length)) return null;
         if (withAnnuity && annuity.type === 'dia' && !annuity.startDate) return null;
         const { newMoney, yearNewMoney, includeAnnuity, ...request } = flat;
         request.moneyArrivals = newMoney !== 0 ? [{ amount: newMoney, years: yearNewMoney, kind: 'afterTax' }] : [];
-        request.annuities = withAnnuity ? [annuity] : [];
+        request.annuities = [];
         request.employment = null;
         request.withdrawalChanges = [];
         return request;
@@ -262,5 +248,5 @@ window.ScenarioLink = (function () {
         return needed;
     }
 
-    return { encode, decode, featuresNeeded, mapArrivalPurchase };
+    return { encode, decode, featuresNeeded };
 })();

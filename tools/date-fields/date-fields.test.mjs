@@ -94,14 +94,11 @@ test("a withdrawal change's date: January 1 of the plan's second calendar year t
     assert.deepEqual(bounds('graduatedDate', { retirementDate: '0002-01-01', years: 30 }), { min: EARLIEST, max: LATEST });
 });
 
-test("a planned DIA's start: after its purchase and within two years of it", () => {
-    assert.deepEqual(bounds('annuityStartDate', { ...FACTS, owned: false, purchaseDate: '2030-01-15' }), { min: '2030-01-16', max: '2032-01-15' });
-    assert.deepEqual(bounds('annuityStartDate', { ...FACTS, owned: false, purchaseDate: '0002-01-15' }), { min: EARLIEST, max: LATEST });
-});
-
-test("an owned DIA's start: two years from today to the plan's end", () => {
-    assert.deepEqual(bounds('annuityStartDate', { ...FACTS, owned: true }), { min: '2028-12-27', max: '2057-01-01' });
-    assert.deepEqual(bounds('annuityStartDate', { owned: true }), { min: '2028-12-27', max: LATEST });
+test("a DIA's start: after its purchase and within two years of it", () => {
+    assert.deepEqual(bounds('annuityStartDate', { ...FACTS, purchaseDate: '2030-01-15' }), { min: '2030-01-16', max: '2032-01-15' });
+    assert.deepEqual(bounds('annuityStartDate', { ...FACTS, purchaseDate: '0002-01-15' }), { min: EARLIEST, max: LATEST });
+    // There is no annuity already owned any more (#159): without a purchase date there's no range to give
+    assert.deepEqual(bounds('annuityStartDate', { ...FACTS, owned: true }), { min: EARLIEST, max: LATEST });
 });
 
 test('a horizon that runs past 2200 counts as no plan end', () => {
@@ -110,7 +107,7 @@ test('a horizon that runs past 2200 counts as no plan end', () => {
 
 test('every bound is plausible, so the year keeps four digits', () => {
     const factSets = [FACTS, {}, { birthdate: '0002-07-07', retirementDate: '196900-07-07', years: -3 },
-        { ...FACTS, owned: true }, { ...FACTS, owned: false, purchaseDate: '2030-01-15' }];
+        { ...FACTS, purchaseDate: '2030-01-15' }];
     for (const kind of KINDS) {
         for (const facts of factSets) {
             const { min, max } = range(kind, facts, TODAY);

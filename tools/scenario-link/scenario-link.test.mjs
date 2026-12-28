@@ -12,7 +12,7 @@ import vm from 'node:vm';
 const script = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'MonteCarloSimulation.Web', 'wwwroot', 'scenario-link.js');
 const context = { window: {}, btoa, atob };
 vm.runInNewContext(readFileSync(script, 'utf8'), context);
-const { encode, decode, featuresNeeded, mapArrivalPurchase } = context.window.ScenarioLink;
+const { encode, decode, featuresNeeded } = context.window.ScenarioLink;
 // Objects made in the script's context have their own prototypes, so compare them as plain data
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
@@ -46,21 +46,25 @@ const freeRequest = {
     initialRothBasis: 20000, initialRothUnrealizedGain: 0, initialBrokerageBasis: 200000, initialBrokerageUnrealizedGain: 200000,
 };
 
+// Every annuity is a purchase: with Tax Deferred money by default, on the plan start date
 const spia = (annuity) => ({
-    monthlyAmount: 2600, investment: 400000, type: 'spia', startDate: null, taxDeferred: false, cola: false, paidWith: 'owned', purchaseDate: null, ...annuity,
+    monthlyAmount: 2600, investment: 400000, type: 'spia', startDate: null, cola: false, paidWith: 'taxDeferred', purchaseDate: '2027-01-01', ...annuity,
 });
 const dia = (annuity) => spia({ type: 'dia', startDate: '2029-03-15', ...annuity });
 const withAnnuities = (...annuities) => ({ ...pageDefaults, annuities });
 
-// Two arrivals of both kinds and two annuities, on their own terms: one owned, one a planned purchase with Brokerage money
+// Two arrivals of both kinds and two annuities: one bought with Tax Deferred money, one with after-tax money
 const rows = {
     ...pageDefaults,
     moneyArrivals: [{ amount: 1000000, years: 10, kind: 'afterTax' }, { amount: 350000, years: 4, kind: 'taxDeferred' }],
     annuities: [
-        spia({ taxDeferred: true }),
-        dia({ monthlyAmount: 1800.5, investment: 250000, cola: true, paidWith: 'brokerage', purchaseDate: '2028-06-01' }),
+        spia({}),
+        dia({ monthlyAmount: 1800.5, investment: 250000, cola: true, paidWith: 'afterTax', purchaseDate: '2028-06-01' }),
     ],
 };
+// rows as the links pinned before #159 open: their first annuity was already owned, so it's left out, and the second,
+// bought with Brokerage money, is bought with after-tax money
+const oldRows = { ...rows, annuities: [rows.annuities[1]] };
 
 const toBase64Url = (text) => btoa(text).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 // Rebuilds a hash of a version from its values, so a test can damage one
@@ -69,12 +73,14 @@ const valuesOf = (hash) => atob(hash.slice(4).replaceAll('-', '+').replaceAll('_
 
 // The version-1 link of the page's defaults, made before version 2 (pinned: its order never changes)
 const PINNED_V1 = 's=1.NDB-MjB-ODAwMH4xOTY5MDcwN34yMDI3MDEwMX5zfjEwMDAwMDB-MTUwMDB-NTAwMH4xMDAwMDB-MzAwMDAwfjF-Mjc1MH4yMDMxMDcwN34xMDAwMDAwfjEwfjE2MDAwfjYwfjMwfjEwfjh-MTl-NC41fjR-My41fjF-MC4xfjA';
-// The version-3 link of rows with a job (pinned: its order never changes)
+// The version-3 link of rows with a job, written before #159 (pinned: its order never changes)
 const PINNED_V3 = 's=3.NDB-MjB-ODAwMH4xOTY5MDcwN34yMDI3MDEwMX5zfjEwMDAwMDB-MTUwMDB-NTAwMH4xMDAwMDB-MzAwMDAwfjF-Mjc1MH4yMDMxMDcwN34xNjAwMH42MH4zMH4xMH44fjE5fjQuNX40fjMuNX4xfjAuMX4yfjEwMDAwMDB-MTB-YX4zNTAwMDB-NH50fjJ-MjYwMH40MDAwMDB-c35-MX4wfjJ-b35-MTgwMC41fjI1MDAwMH5kfjIwMjkwMzE1fjB-MX4yfmJ-MjAyODA2MDF-OTUwMH4yMDI3MDEwMX4yMDMxMDYzMA';
 // Two withdrawal changes, in the page's order: $6,500 a month from year 15, then $8,000 from year 5
 const changes = [{ year: 15, amount: 6500 * 12 }, { year: 5, amount: 8000 * 12 }];
-// The version-4 link of rows with a job and the two changes (pinned: its order never changes)
-const PINNED_V4 = 's=4.NDB-MjB-ODAwMH4xOTY5MDcwN34yMDI3MDEwMX5zfjEwMDAwMDB-MTUwMDB-NTAwMH4xMDAwMDB-MzAwMDAwfjF-Mjc1MH4yMDMxMDcwN34xNjAwMH42MH4zMH4xMH44fjE5fjQuNX40fjMuNX4xfjAuMX4yfjEwMDAwMDB-MTB-YX4zNTAwMDB-NH50fjJ-MjYwMH40MDAwMDB-c35-MX4wfjJ-b35-MTgwMC41fjI1MDAwMH5kfjIwMjkwMzE1fjB-MX4yfmJ-MjAyODA2MDF-OTUwMH4yMDI3MDEwMX4yMDMxMDYzMH4yfjY1MDB-MTV-ODAwMH41';
+// The version-4 link of rows with a job and the two changes, written before #159: owned and Brokerage letters (pinned)
+const PINNED_V4_OLD = 's=4.NDB-MjB-ODAwMH4xOTY5MDcwN34yMDI3MDEwMX5zfjEwMDAwMDB-MTUwMDB-NTAwMH4xMDAwMDB-MzAwMDAwfjF-Mjc1MH4yMDMxMDcwN34xNjAwMH42MH4zMH4xMH44fjE5fjQuNX40fjMuNX4xfjAuMX4yfjEwMDAwMDB-MTB-YX4zNTAwMDB-NH50fjJ-MjYwMH40MDAwMDB-c35-MX4wfjJ-b35-MTgwMC41fjI1MDAwMH5kfjIwMjkwMzE1fjB-MX4yfmJ-MjAyODA2MDF-OTUwMH4yMDI3MDEwMX4yMDMxMDYzMH4yfjY1MDB-MTV-ODAwMH41';
+// The version-4 link of rows with a job and the two changes as written since #159 (pinned: its order never changes)
+const PINNED_V4 = 's=4.NDB-MjB-ODAwMH4xOTY5MDcwN34yMDI3MDEwMX5zfjEwMDAwMDB-MTUwMDB-NTAwMH4xMDAwMDB-MzAwMDAwfjF-Mjc1MH4yMDMxMDcwN34xNjAwMH42MH4zMH4xMH44fjE5fjQuNX40fjMuNX4xfjAuMX4yfjEwMDAwMDB-MTB-YX4zNTAwMDB-NH50fjJ-MjYwMH40MDAwMDB-c35-MX4wfjJ-dH4yMDI3MDEwMX4xODAwLjV-MjUwMDAwfmR-MjAyOTAzMTV-MH4xfjJ-YX4yMDI4MDYwMX45NTAwfjIwMjcwMTAxfjIwMzEwNjMwfjJ-NjUwMH4xNX44MDAwfjU';
 // Version 1 with its annuity: the flag set and the annuity's values after it
 const v1WithAnnuity = (annuityValues) => hashOf([...valuesOf(PINNED_V1).slice(0, -1), '1', ...annuityValues], 1);
 
@@ -82,7 +88,7 @@ test('a request survives the round trip, with 0 to 3 arrivals and 0 to 3 annuiti
     const arrivals = [{ amount: 1000000, years: 10, kind: 'afterTax' }, { amount: 350000, years: 4, kind: 'taxDeferred' }, { amount: 0, years: 0, kind: 'afterTax' }];
     const annuities = [
         spia({}),
-        dia({ taxDeferred: true, paidWith: 'roth', purchaseDate: '2028-01-01' }),
+        dia({ paidWith: 'afterTax', purchaseDate: '2028-01-01' }),
         spia({ cola: true, monthlyAmount: 2340, paidWith: 'taxDeferred', purchaseDate: '2033-01-01' }),
     ];
     for (const request of [
@@ -122,6 +128,8 @@ test('version 4 keeps its order: a link made today still opens the same scenario
     const scenario = { ...rows, employment: job, withdrawalChanges: changes };
     assert.equal(encode(scenario), PINNED_V4);
     assert.deepEqual(plain(decode(PINNED_V4)), scenario);
+    // One written before #159 opens without its owned annuity, its Brokerage purchase bought with after-tax money
+    assert.deepEqual(plain(decode(PINNED_V4_OLD)), { ...oldRows, employment: job, withdrawalChanges: changes });
 });
 
 test('a job with no pay writes no dates, and opens as no job', () => {
@@ -139,28 +147,26 @@ test('a job with no pay writes no dates, and opens as no job', () => {
 });
 
 test('a version 3 link still opens, with no withdrawal changes', () => {
-    const scenario = { ...rows, employment: job };
-    assert.deepEqual(plain(decode(PINNED_V3)), scenario);
-    // It's today's link without the changes' count
-    assert.deepEqual(valuesOf(PINNED_V3), valuesOf(encode(scenario)).slice(0, -1));
+    assert.deepEqual(plain(decode(PINNED_V3)), { ...oldRows, employment: job });
+    // It's version 4's link without the changes
+    assert.deepEqual(valuesOf(PINNED_V3), valuesOf(PINNED_V4_OLD).slice(0, -5));
 });
 
 test('a version 2 link still opens, with no job', () => {
     const pinned = 's=2.NDB-MjB-ODAwMH4xOTY5MDcwN34yMDI3MDEwMX5zfjEwMDAwMDB-MTUwMDB-NTAwMH4xMDAwMDB-MzAwMDAwfjF-Mjc1MH4yMDMxMDcwN34xNjAwMH42MH4zMH4xMH44fjE5fjQuNX40fjMuNX4xfjAuMX4yfjEwMDAwMDB-MTB-YX4zNTAwMDB-NH50fjJ-MjYwMH40MDAwMDB-c35-MX4wfjJ-b35-MTgwMC41fjI1MDAwMH5kfjIwMjkwMzE1fjB-MX4yfmJ-MjAyODA2MDE';
-    assert.deepEqual(plain(decode(pinned)), rows);
+    assert.deepEqual(plain(decode(pinned)), oldRows);
     assert.equal(plain(decode(pinned)).employment, null);
     assert.deepEqual(plain(decode(pinned)).withdrawalChanges, []);
 });
 
-test('a version 1 link still opens: its inheritance and annuity as one row each', () => {
+test('a version 1 link still opens: its inheritance as one row, its annuity (already owned) left out', () => {
     assert.deepEqual(plain(decode(PINNED_V1)), pageDefaults);
     // Without an inheritance: no rows
     const noInheritance = hashOf(valuesOf(PINNED_V1).map((v, i) => (i === 14 ? '0' : v)), 1);
     assert.deepEqual(plain(decode(noInheritance)).moneyArrivals, []);
-    // With a DIA, its COLA rate read and dropped (an older link's 3% opens at the app's one rate)
-    assert.deepEqual(plain(decode(v1WithAnnuity(['2600', '400000', 'd', '20290315', '1', '1', '3']))),
-        withAnnuities(dia({ taxDeferred: true, cola: true })));
-    assert.deepEqual(plain(decode(v1WithAnnuity(['2600', '400000', 's', '', '0', '0', '2']))), withAnnuities(spia({})));
+    // Its annuity was one already owned: read, checked and left out
+    assert.deepEqual(plain(decode(v1WithAnnuity(['2600', '400000', 'd', '20290315', '1', '1', '3']))), pageDefaults);
+    assert.deepEqual(plain(decode(v1WithAnnuity(['2600', '400000', 's', '', '0', '0', '2']))), pageDefaults);
     // Damaged version 1 links are still refused whole
     assert.equal(decode(v1WithAnnuity(['2600', '400000', 'd', '', '1', '1', '2'])), null, 'a DIA needs its start date');
     assert.equal(decode(v1WithAnnuity(['2600', '400000', 's', '', '0', '0'])), null, 'an annuity value missing');
@@ -181,76 +187,54 @@ test('a SPIA leaves out the start date it does not use', () => {
     assert.equal(values.at(-8), '');
 });
 
-test('a planned purchase keeps what pays for it, and a purchase date only for a balance', () => {
-    for (const [paidWith, letter] of [['owned', 'o'], ['taxDeferred', 't'], ['brokerage', 'b'], ['roth', 'r']]) {
-        const balance = paidWith !== 'owned';
+test('every annuity is bought with Tax Deferred or after-tax money, on its purchase date', () => {
+    for (const [paidWith, letter] of [['taxDeferred', 't'], ['afterTax', 'a']]) {
         const annuity = spia({ paidWith, purchaseDate: '2031-07-01' });
         const values = valuesOf(encode(withAnnuities(annuity)));
         assert.equal(values.at(-4), letter, paidWith);
-        assert.equal(values.at(-3), balance ? '20310701' : '', paidWith);
-        assert.deepEqual(plain(decode(encode(withAnnuities(annuity)))), withAnnuities({ ...annuity, purchaseDate: balance ? '2031-07-01' : null }));
+        assert.equal(values.at(-3), '20310701', paidWith);
+        // The old tax-deferred flag still has its place: whether Tax Deferred money pays
+        assert.equal(values.at(-7), paidWith === 'taxDeferred' ? '1' : '0', paidWith);
+        assert.deepEqual(plain(decode(encode(withAnnuities(annuity)))), withAnnuities(annuity));
     }
-    // Money arriving no longer pays for an annuity: a request that still says so is written as already owned
-    for (const paidWith of ['arrival1', 'arrival2', 'arrival3']) {
-        const values = valuesOf(encode(withAnnuities(spia({ paidWith, purchaseDate: '2031-07-01' }))));
-        assert.equal(values.at(-4), 'o', paidWith);
-        assert.equal(values.at(-3), '', paidWith);
+    // Brokerage and Roth are after-tax money; a request without paidWith, or with anything else, is Tax Deferred money
+    for (const [paidWith, opened] of [['brokerage', 'afterTax'], ['roth', 'afterTax'], [undefined, 'taxDeferred'], ['owned', 'taxDeferred']]) {
+        const annuity = spia({ paidWith, purchaseDate: '2031-07-01' });
+        assert.deepEqual(plain(decode(encode(withAnnuities(annuity)))).annuities, [spia({ paidWith: opened, purchaseDate: '2031-07-01' })], String(paidWith));
     }
-    // A request without paidWith is owned
-    const { paidWith, purchaseDate, ...older } = spia({});
-    assert.deepEqual(plain(decode(encode(withAnnuities(older)))), withAnnuities(spia({})));
-    // An unknown source or a bad date is refused whole
-    const values = valuesOf(encode(withAnnuities(spia({ paidWith: 'roth', purchaseDate: '2031-07-01' }))));
+    // An unknown letter or a bad date is refused whole
+    const values = valuesOf(encode(withAnnuities(spia({ paidWith: 'afterTax', purchaseDate: '2031-07-01' }))));
     assert.equal(decode(hashOf(values.map((v, i, all) => (i === all.length - 4 ? 'x' : v)))), null);
     assert.equal(decode(hashOf(values.map((v, i, all) => (i === all.length - 3 ? '20310231' : v)))), null);
 });
 
-// An older link whose annuity was paid with a money-arriving row ('1'-'3'): rows' after-tax year-10 row and Tax Deferred
-// year-4 row, the plan starting 2027-01-01. The annuity's values are written as a Brokerage purchase, then the letter is
-// swapped in and the purchase date left empty, as those links had it.
-function oldArrivalLink(annuity, letter, version) {
-    const request = { ...rows, annuities: [{ ...annuity, paidWith: 'brokerage', purchaseDate: '2030-01-01' }] };
-    const values = valuesOf(encode(request));
+// A link written before #159, of rows with its annuity paid with `letter` and the purchase date `date` (yyyymmdd, or ''),
+// as version 2, 3 or 4
+function olderLink(annuity, letter, date, version) {
+    const values = valuesOf(encode({ ...rows, annuities: [annuity] }));
     const job = values.length - 2; // no job: one 0, then no changes: another 0
     values[job - 2] = letter;
-    values[job - 1] = '';
-    return hashOf(values.slice(0, version === 2 ? job : job + 1), version);
+    values[job - 1] = date;
+    return hashOf(values.slice(0, version === 2 ? job : version === 3 ? job + 1 : values.length), version);
 }
 
-test('an older link paid with money arriving opens as a purchase from the account the money lands in', () => {
+test('an older link\'s Brokerage or Roth purchase opens as after-tax money; one already owned or paid with money arriving is left out', () => {
     const level = spia({ monthlyAmount: 2100, investment: 300000 });
     const colaDia = dia({ monthlyAmount: 1800.5, investment: 250000, cola: true });
-    for (const version of [2, 3]) {
+    for (const version of [2, 3, 4]) {
         for (const annuity of [level, colaDia]) {
-            // After-tax money arriving in year 10 lands in Brokerage; it buys on January 1, 2038
-            assert.deepEqual(plain(decode(oldArrivalLink(annuity, '1', version))).annuities,
-                [{ ...annuity, paidWith: 'brokerage', purchaseDate: '2038-01-01', arrival: 1 }], `v${version} row 1`);
-            // Tax Deferred money arriving in year 4 lands in Tax Deferred; it buys on January 1, 2032
-            assert.deepEqual(plain(decode(oldArrivalLink(annuity, '2', version))).annuities,
-                [{ ...annuity, paidWith: 'taxDeferred', purchaseDate: '2032-01-01', arrival: 2 }], `v${version} row 2`);
-            // A row the link doesn't have: already owned
-            assert.deepEqual(plain(decode(oldArrivalLink(annuity, '3', version))).annuities,
-                [{ ...annuity, paidWith: 'owned', purchaseDate: null }], `v${version} row 3`);
-            // The rest of the scenario is unchanged, its rows keeping their amounts
-            assert.deepEqual(plain(decode(oldArrivalLink(annuity, '1', version))).moneyArrivals, rows.moneyArrivals);
+            for (const letter of ['b', 'r']) {
+                assert.deepEqual(plain(decode(olderLink(annuity, letter, '20300101', version))).annuities,
+                    [{ ...annuity, paidWith: 'afterTax', purchaseDate: '2030-01-01' }], `v${version} ${letter}`);
+            }
+            for (const letter of ['o', '1', '2', '3']) {
+                const opened = plain(decode(olderLink(annuity, letter, '', version)));
+                assert.deepEqual(opened.annuities, [], `v${version} ${letter}`);
+                // The rest of the scenario is unchanged, its rows keeping their amounts
+                assert.deepEqual(opened.moneyArrivals, rows.moneyArrivals);
+            }
         }
     }
-    // Opened and shared again, it's written as the Brokerage purchase it became
-    const reopened = plain(decode(oldArrivalLink(level, '1', 3)));
-    const { arrival, ...written } = reopened.annuities[0];
-    assert.deepEqual(plain(decode(encode(reopened))).annuities, [written]);
-});
-
-test('mapArrivalPurchase maps only a money-arriving purchase, as MoneyArrival.PurchaseDate dates it', () => {
-    const request = { retirementDate: '2027-07-01', moneyArrivals: [{ amount: 500000, years: 0, kind: 'afterTax' }, { amount: 1, years: 2.5, kind: 'taxDeferred' }] };
-    // Year 0 is 2027: it buys on January 1, 2028
-    assert.deepEqual(plain(mapArrivalPurchase(spia({ paidWith: 'arrival1' }), request)),
-        spia({ paidWith: 'brokerage', purchaseDate: '2028-01-01', arrival: 1 }));
-    // A row with no whole number of years can't be dated: already owned
-    assert.deepEqual(plain(mapArrivalPurchase(spia({ paidWith: 'arrival2' }), request)), spia({}));
-    // Every other annuity is left as it is
-    for (const annuity of [spia({}), spia({ paidWith: 'roth', purchaseDate: '2030-01-01' })])
-        assert.equal(mapArrivalPurchase(annuity, request), annuity);
 });
 
 test('the default scenario makes a short link', () => {
