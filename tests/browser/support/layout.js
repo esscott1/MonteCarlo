@@ -7,8 +7,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect } from '@playwright/test';
 
-// One tolerance for the whole suite, in CSS px, set by measuring Windows against CI (tasks T033)
-export const TOLERANCE_PX = 0;
+// One tolerance for the whole suite, in CSS px, set by measuring Windows against CI (tasks T033): on 2026-12-28 Windows
+// repeated every measurement exactly and Linux CI differed by at most 1 px (51 of the elements by 0.5 or 1), so the
+// largest difference plus 1.
+export const TOLERANCE_PX = 2;
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'baselines', 'layout');
 const round = (n) => Math.round(n * 2) / 2;
