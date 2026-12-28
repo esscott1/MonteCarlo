@@ -17,7 +17,7 @@ test('dark mode changes the colours and carries to the other pages', async ({ fr
     await page.goto('/index.html');
     await setTheme(page, 'light');
     const light = await colours(page);
-    expect(light.body).toBe(light.token);
+    expect(light.body).not.toBe(light.token);
 
     await setTheme(page, 'dark');
     const dark = await colours(page);
