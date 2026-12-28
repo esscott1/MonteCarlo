@@ -35,7 +35,7 @@ Field and layout coverage waits until #151 and #153 are deployed (spec FR-013). 
 **Constraints**: no network, no shared files, no secrets, no time-based waits or retries (FR-005, FR-007, FR-008); no wording pinned (FR-006)
 
 **Scale/Scope**:
-- 7 flows, plus field coverage of the Scenario runner's 7 tabs and the Optimizer's 6;
+- 7 flows, plus field coverage of the Scenario runner's 7 tabs and the Optimizer's 7 (Graduated Withdrawals added by #156);
 - layout baselines for 3 window sizes (2 on the Optimizer) across each tab;
 - about 15-20 spec files.
 

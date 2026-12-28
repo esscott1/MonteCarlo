@@ -25,12 +25,12 @@
 
 **Purpose**: the suite's Node project and its ignores.
 
-- [ ] T001 Create `tests/browser/package.json`:
+- [X] T001 Create `tests/browser/package.json`:
   - `"name": "montecarlo-browser-tests"`, `"private": true`, `"type": "module"`;
   - scripts `"test": "playwright test"`, `"test:ui": "playwright test --ui"`, `"test:update": "playwright test --update-snapshots"`;
   - then run `npm install --save-dev --save-exact @playwright/test@latest` in `tests/browser/`, which writes the exact version and `tests/browser/package-lock.json` (research R1, R2).
-- [ ] T002 [P] Add to `.gitignore`: `tests/browser/node_modules/`, `tests/browser/.app/`, `tests/browser/.auth/`, `tests/browser/test-results/` and `tests/browser/playwright-report/`. Check first whether the root `.gitignore` already ignores `node_modules/`, and don't duplicate it.
-- [ ] T003 Run `npx playwright install chromium` in `tests/browser/`, and confirm `npx playwright --version` matches the pinned version.
+- [X] T002 [P] Add to `.gitignore`: `tests/browser/node_modules/`, `tests/browser/.app/`, `tests/browser/.auth/`, `tests/browser/test-results/` and `tests/browser/playwright-report/`. Check first whether the root `.gitignore` already ignores `node_modules/`, and don't duplicate it.
+- [X] T003 Run `npx playwright install chromium` in `tests/browser/`, and confirm `npx playwright --version` matches the pinned version.
 
 ---
 
@@ -40,7 +40,7 @@
 
 **⚠️ CRITICAL**: no flow can be written until this phase is done.
 
-- [ ] T004 Write `tests/browser/playwright.config.js` (research R3, R4, R11, R12):
+- [X] T004 Write `tests/browser/playwright.config.js` (research R3, R4, R11, R12):
   - **Run-time settings**, made once in the main process and guarded by `process.env.E2E_DATA_DIR`:
     - `E2E_DATA_DIR` = `fs.mkdtempSync(path.join(os.tmpdir(), 'mc-e2e-'))`;
     - `E2E_PLUS_CODE` = `crypto.randomBytes(24).toString('base64url')`;
@@ -51,17 +51,17 @@
     - `env`: `ASPNETCORE_ENVIRONMENT=Production`, `ASPNETCORE_CONTENTROOT=<absolute .app>`, `SiteFlags__Path=<E2E_DATA_DIR>/site-flags.json`, `Visits__Path=<E2E_DATA_DIR>/visits.json`, `SpiaRates__Path=<E2E_DATA_DIR>/spia-index.json`, `SpiaRates__IndexUrl=http://127.0.0.1:9/`, `Tiers__Plus__AccessCode=<E2E_PLUS_CODE>`.
   - **`use`**: `baseURL`, `trace: 'retain-on-failure'`, `screenshot: 'on'`, `viewport` 1280×900.
   - **Runner options**: `testDir: 'flows'`; `retries: 0`; `forbidOnly: !!process.env.CI`; `workers: process.env.CI ? 2 : undefined`; reporters `list` and `html` (`open: 'never'`); `updateSnapshots: process.env.CI ? 'none' : 'missing'`; one project, `chromium`; `globalSetup: './global-setup.js'`.
-- [ ] T005 Verify T004's app start on Windows, using a placeholder test that opens `/` and expects the splash's `.page-header`:
+- [X] T005 Verify T004's app start on Windows, using a placeholder test that opens `/` and expects the splash's `.page-header`:
   - `npm test` publishes, serves the pages with their CSS (so `wwwroot` was found through the content root), and stops the app afterwards (no `MonteCarloSimulation.Web` process left);
   - with your own `dotnet run --project MonteCarloSimulation.Web` running on 5091, both work, and a later `dotnet build` isn't blocked;
   - if `ASPNETCORE_CONTENTROOT` isn't honoured, switch to the plan's fallback, `tests/browser/support/start-app.js`: publish, then spawn `dotnet MonteCarloSimulation.Web.dll` with `cwd: .app`, passing signals through.
 
   Delete the placeholder afterwards.
-- [ ] T006 Write `tests/browser/global-setup.js` (research R6): with Playwright's `request.newContext({ baseURL })`, `POST /api/tier-access` with the body `TierAccessRequest` expects (read `MonteCarloSimulation.Web/TierAccess.cs` for its fields) and `process.env.E2E_PLUS_CODE` as the code. Assert 200, then save `storageState` to `tests/browser/.auth/plus.json`. Never log the code.
-- [ ] T007 [P] Write `tests/browser/support/i18n.js` (research R7):
+- [X] T006 Write `tests/browser/global-setup.js` (research R6): with Playwright's `request.newContext({ baseURL })`, `POST /api/tier-access` with the body `TierAccessRequest` expects (read `MonteCarloSimulation.Web/TierAccess.cs` for its fields) and `process.env.E2E_PLUS_CODE` as the code. Assert 200, then save `storageState` to `tests/browser/.auth/plus.json`. Never log the code.
+- [X] T007 [P] Write `tests/browser/support/i18n.js` (research R7):
   - load `../../MonteCarloSimulation.Web/wwwroot/i18n/en.json` and `es.json` once;
   - export `text(lang, key)` (tags stripped, whitespace normalised), `pattern(lang, key)` (a RegExp: the text around each `{placeholder}` escaped and exact, each placeholder `.+?`) and `hasPlaceholder(lang, key)`.
-- [ ] T008 [P] Write `tests/browser/support/pages.js`, shared steps found only by id, `name`, role or `data-*`:
+- [X] T008 [P] Write `tests/browser/support/pages.js`, shared steps found only by id, `name`, role or `data-*`:
   - `openRunner(page)`;
   - `openOptimizer(page)`;
   - `openTab(page, tabId)`;
@@ -70,14 +70,14 @@
   - `setTheme(page, theme)`: click `.theme-toggle`, then wait for `html[data-theme]`.
 
   Check each selector against the current HTML and scripts.
-- [ ] T009 Write `tests/browser/support/fixtures.js`: `test = base.extend({...})` with:
+- [X] T009 Write `tests/browser/support/fixtures.js`: `test = base.extend({...})` with:
   - an automatic `context` override, the offline guard (research R5): `context.route('**/*', …)` aborts and records every request whose origin isn't `http://127.0.0.1:5291`, and after each test `expect(recorded).toEqual([])`;
   - `freePage`: a new context, no storage state;
   - `plusPage`: a new context with `storageState: '.auth/plus.json'`;
   - `text` and `pattern` re-exported from `support/i18n.js`.
 
   Export `test` and `expect`. Depends on T006 and T007.
-- [ ] T010 Write the timing guard, `tests/browser/flows/guards.spec.js` (research R12): read every file under `tests/browser/flows/` and `tests/browser/support/`, and fail, naming the file and line, if any contains `waitForTimeout(` or `setTimeout(`. The file excludes itself by its own path.
+- [X] T010 Write the timing guard, `tests/browser/flows/guards.spec.js` (research R12): read every file under `tests/browser/flows/` and `tests/browser/support/`, and fail, naming the file and line, if any contains `waitForTimeout(` or `setTimeout(`. The file excludes itself by its own path.
 
 **Checkpoint**: `npm test` starts the app in isolation and runs the guard green. Flows can now be written in parallel.
 
@@ -89,28 +89,28 @@
 
 **Independent Test**: `npm test` passes, and each flow fails when its feature is broken on purpose (quickstart §4).
 
-- [ ] T011 [P] [US2] Write `tests/browser/flows/runner.spec.js` (scenario 1): as a Free visitor, open the Scenario runner, `runAndWait`, then expect the survival summary to be visible; the chart's SVG to have a plotted path; and the per-run table to have one `tbody.run-group` per iteration (read the Iterations field's value; don't hard-code 99). Check no numbers.
-- [ ] T012 [P] [US2] Write `tests/browser/flows/chart-toggle.spec.js` (scenario 2):
+- [X] T011 [P] [US2] Write `tests/browser/flows/runner.spec.js` (scenario 1): as a Free visitor, open the Scenario runner, `runAndWait`, then expect the survival summary to be visible; the chart's SVG to have a plotted path; and the per-run table to have one `tbody.run-group` per iteration (read the Iterations field's value; don't hard-code 99). Check no numbers.
+- [X] T012 [P] [US2] Write `tests/browser/flows/chart-toggle.spec.js` (scenario 2):
   - after a run, click `#chart-toggle`;
   - expect `#chart-tile` hidden, `.inputs-layout` to have class `chart-hidden`, and the inputs tile's width to be at least 95% of `.inputs-layout`'s width;
   - click again: `#chart-tile` visible, with an SVG path drawn.
-- [ ] T013 [P] [US2] Write `tests/browser/flows/optimizer-handoff.spec.js` (scenario 3):
+- [X] T013 [P] [US2] Write `tests/browser/flows/optimizer-handoff.spec.js` (scenario 3):
   - as a Plus visitor (`plusPage`), open the Optimizer, choose the 167 **Simulated markets** radio, and click Find optimal;
   - wait for the recommendation card's spend, and read the monthly spend shown;
   - click Run in Scenario runner, handling both a same-tab navigation (`waitForURL(/index\.html/)`) and a new page (`context.waitForEvent('page')`), whichever `optimal.js` does;
   - on the runner, expect the Monthly Withdrawal field to equal the card's spend, the hand-off note to be visible, and the survival summary to appear.
-- [ ] T014 [P] [US2] Write `tests/browser/flows/language.spec.js` (scenario 4), for each of splash `/`, `/index.html`, `/optimal.html` and `/model-info.html`:
+- [X] T014 [P] [US2] Write `tests/browser/flows/language.spec.js` (scenario 4), for each of splash `/`, `/index.html`, `/optimal.html` and `/model-info.html`:
   - `setLanguage(page, 'es')`;
   - for every visible `[data-i18n]` element whose key has no placeholder in `es.json`, expect its normalised `innerText` to equal `text('es', key)`, collecting every mismatch into one failure message listing page, key and what was shown;
   - then `setLanguage(page, 'en')` and expect `text('en', key)` the same way.
 
   Elements whose text a script replaces (a `data-i18n` element that is also filled by `t()`) may need skipping; list any skips in the file with the reason.
-- [ ] T015 [P] [US2] Write `tests/browser/flows/theme.spec.js` (scenario 5):
+- [X] T015 [P] [US2] Write `tests/browser/flows/theme.spec.js` (scenario 5):
   - on `/index.html`, read `getComputedStyle(document.body).backgroundColor` and the button's label;
   - `setTheme(page, 'dark')`, then expect `html[data-theme=dark]` and the body's background colour to differ from light and to equal the resolved `--page` custom property;
   - open `/optimal.html` in the same context and expect `data-theme=dark` there too;
   - switch back and expect the light colour.
-- [ ] T016 [P] [US2] Write `tests/browser/flows/tiers.spec.js` (scenario 6): for `/index.html` and `/optimal.html`, as `freePage` and as `plusPage`, read `/api/me` through `page.request` to get the visitor's `features`. For every `[data-requires]` input (inputs revealed by a row button included: add one annuity row as Plus first):
+- [X] T016 [P] [US2] Write `tests/browser/flows/tiers.spec.js` (scenario 6): for `/index.html` and `/optimal.html`, as `freePage` and as `plusPage`, read `/api/me` through `page.request` to get the visitor's `features`. For every `[data-requires]` input (inputs revealed by a row button included: add one annuity row as Plus first):
   - when its feature is in `features`, expect it enabled and not `readonly`;
   - otherwise, expect it locked (`readonly`, or `disabled` for buttons, checkboxes, radios and selects).
 
@@ -181,11 +181,11 @@
 
 **Independent Test**: the field tests pass; adding an `<input name="probe">` makes the coverage guard fail (quickstart §4).
 
-- [ ] T025 [US2] Confirm #151 (PR #152) and #153 (PR #154) are merged and deployed (`gh pr view <n> --json state,mergedAt`, and the deploy run that followed). Then `git fetch origin` and rebase `feature/145-playwright-tests` onto `origin/master`. Rerun `npm test`; fix any flow that the two features changed.
+- [ ] T025 [US2] Confirm #151 (PR #152) and #153 (PR #154) are merged and deployed (both were, 2026-12-28, with #156 (PR #158) merged too) (`gh pr view <n> --json state,mergedAt`, and the deploy run that followed). Then `git fetch origin` and rebase `feature/145-playwright-tests` onto `origin/master`. Rerun `npm test`; fix any flow that the two features changed.
 - [ ] T026 [US2] Review the Scenario runner on the rebased `master` (`MonteCarloSimulation.Web/wwwroot/index.html`, `app.js`, `inputs.js`, `date-fields.js`): list every named control on each of its tabs (Demographics, Asset Classes, Your Money, Other Income, Employment, Graduated Withdrawals, Annuity, and whatever #151/#153 added). For each, note its kind, rule and message key (`inputs.*`, `runner.*`). Rows use a `{i}` pattern.
 
   Write the result as `tests/browser/fields/runner.js` in the data-model's shape, with these fields exactly: `name`, `tab`, `kind` (one of "`money`, `number`, `percent`, `date`, `radio`, `checkbox`, `select` or `text`"), `valid`, optional `invalid` (value plus `en.json` key), optional `rows` (add button, row selector, most allowed) and optional `requires`.
-- [ ] T027 [P] [US2] Do the same for the Optimizer (`optimal.html`, `optimal.js`, `inputs.js`): `tests/browser/fields/optimizer.js`, its six tabs, the Survival range, the Simulated markets and the read-only Annuity tab's two controls.
+- [ ] T027 [P] [US2] Do the same for the Optimizer (`optimal.html`, `optimal.js`, `inputs.js`): `tests/browser/fields/optimizer.js`, every one of its tabs (seven since #156 added Graduated Withdrawals), the Survival range, the Simulated markets and the read-only Annuity tab's two controls.
 - [ ] T028 [US2] Write `tests/browser/flows/fields-runner.spec.js`, data-driven from `fields/runner.js`, as `plusPage`. For each entry:
   - open its tab and enter `valid`, then expect what the page should show (money formatting, the field's value, any dependent field updated);
   - if it has `invalid`: enter it, expect `validationMessage` to match `pattern('en', key)`, then press Run and expect its tab to be selected and no run started;
