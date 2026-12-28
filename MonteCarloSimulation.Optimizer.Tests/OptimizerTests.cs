@@ -1018,26 +1018,523 @@ namespace MonteCarloSimulation.Optimizer.Tests
             late.MoneyArrivals = [new MoneyArrival(500_000, 29), new MoneyArrival(500_000, 28)];
             Assert.Equal([1], AnnuityPurchase.ArrivalOpportunities(late, options with { ArrivalRates = [700, 700] }).Select(o => o.ArrivalIndex));
 
-            // A purchase the scenario already plans from Brokerage that day isn't subtracted: the engine buys in order, so
-            // the later purchase buys the share Brokerage has left, which the search measures
-            var planned = Mixed();
-            planned.MoneyArrivals = [new MoneyArrival(500_000, 12)];
-            planned.Annuities =
-            [
-                new Annuity
-                {
-                    MonthlyPayment = 1_000, FirstPayment = new DateOnly(2039, 1, 1), Basis = 250_000,
-                    Purchase = new PlannedPurchase(new DateOnly(2039, 1, 1), PurchaseSource.Brokerage, 250_000)
-                }
-            ];
-            Assert.Equal(500_000, Assert.Single(AnnuityPurchase.ArrivalOpportunities(planned, options)).Available);
-
             // Every $100,000 step of the row, level and then with the COLA, paid the opportunity's way
             var candidates = AnnuityPurchase.ArrivalCandidates(opportunities[1], options);
             Assert.Equal(Enumerable.Range(1, 5).Select(k => k * 100_000.0).Concat(Enumerable.Range(1, 5).Select(k => k * 100_000.0)), candidates.Select(c => c.Amount));
             Assert.Equal(5, candidates.Count(c => c.Cola));
             Assert.All(candidates, c => Assert.Equal(AnnuityFunding.AfterTax, c.Funding));
             Assert.All(AnnuityPurchase.ArrivalCandidates(opportunities[1], options with { ConsiderCola = false }), c => Assert.False(c.Cola));
+        }
+
+        // --- A scenario's own planned purchases (#151): Optimize sizes its purchases from the money they leave ---
+
+        // A planned SPIA from `source` at `price` on `date`, paying $1,000 a month from then
+        private static Annuity Planned(PurchaseSource source, double price, DateOnly date) => new()
+        {
+            MonthlyPayment = 1_000, FirstPayment = date, Basis = source == PurchaseSource.TaxDeferred ? 0 : price,
+            Purchase = new PlannedPurchase(date, source, price)
+        };
+
+        [Fact]
+        public void Sizes_BesideAPlannedTaxDeferredPurchase_LeaveItsPrice()
+        {
+            var options = new AnnuityPurchaseOptions(612, "2026-10-01");
+            var template = Mixed(); // $900,000 Tax Deferred
+            var planned = Planned(PurchaseSource.TaxDeferred, 400_000, new DateOnly(2029, 1, 1));
+            template.Annuities = [planned];
+
+            // Only the $500,000 the planned purchase doesn't need
+            Assert.Equal(Enumerable.Range(1, 5).Select(k => k * 100_000.0), AnnuityPurchase.Amounts(template, options));
+            Assert.Equal(5, AnnuityPurchase.Candidates(template, options).Count(c => c.Funding == AnnuityFunding.TaxDeferred));
+
+            // A purchase still comes out of the real balance, and the planned purchase stays as it was
+            var bought = AnnuityPurchase.Apply(template, options, 500_000);
+            Assert.Equal(400_000, bought.InitialTaxableBalance);
+            Assert.Same(planned, bought.Annuities[0]);
+            Assert.Equal(2, bought.Annuities.Count);
+        }
+
+        [Fact]
+        public void AnAfterTaxPurchase_LeavesPlannedBrokerageAndRothMoney()
+        {
+            var options = new AnnuityPurchaseOptions(612, "2026-10-01", ConsiderAfterTax: true);
+            // Brokerage $200,000 basis + $200,000 gain, Roth $50,000 + $50,000, 60 on the Retire On date. A planned $200,000
+            // from Brokerage takes half of each; a planned $60,000 from Roth at 63 takes its gains first, then $10,000 of basis.
+            var template = Mixed();
+            template.Annuities =
+            [
+                Planned(PurchaseSource.Brokerage, 200_000, new DateOnly(2029, 1, 1)),
+                Planned(PurchaseSource.Roth, 60_000, new DateOnly(2029, 1, 1))
+            ];
+
+            var source = AnnuityPurchase.Source(template, 300_000, AnnuityFunding.AfterTax);
+            Assert.True(source.FromBrokerageBasis + source.FromBrokerageGain <= 200_000 + 1e-6);
+            Assert.Equal(source.FromBrokerageBasis, source.FromBrokerageGain, 6); // the half left is still half gain
+            Assert.Equal(40_000, source.FromRothBasis, 6);
+            Assert.Equal(0, source.FromRothGain);
+            // Brokerage nets a little under $200,000 and Roth adds its $40,000: two sizes (four without the planned purchases)
+            Assert.Equal(new[] { 100_000.0, 200_000 }, AnnuityPurchase.AfterTaxAmounts(template, options));
+
+            // Before 59½ on its date, a planned Roth purchase takes basis first: born 1970, 59 on 2029-01-01
+            var young = Mixed();
+            young.Birthdate = new DateOnly(1970, 1, 1);
+            young.Annuities = [Planned(PurchaseSource.Roth, 30_000, new DateOnly(2029, 1, 1))];
+            var youngSource = AnnuityPurchase.Source(young, 450_000, AnnuityFunding.AfterTax);
+            Assert.Equal(20_000, youngSource.FromRothBasis, 6);
+            Assert.Equal(0, youngSource.FromRothGain);
+
+            // The purchase still comes out of the real balances
+            var bought = AnnuityPurchase.Apply(template, options, 100_000, funding: AnnuityFunding.AfterTax);
+            Assert.Equal(150_000, bought.InitialBrokerageBasis, 6);
+            Assert.Equal(150_000, bought.InitialBrokerageUnrealizedGain, 6);
+            Assert.Equal(template.InitialRothBasis, bought.InitialRothBasis);
+        }
+
+        [Fact]
+        public void SetAside_CountsMoneyArrivingBeforeThePlannedDate()
+        {
+            // Tax Deferred $300,000, $500,000 more rolled over at the end of year 3 (2029), and a planned $600,000 from Tax
+            // Deferred in year 5: the rollover pays $500,000 of it first, so $100,000 of today's balance is set aside
+            var options = new AnnuityPurchaseOptions(612, "2026-10-01", ArrivalRates: [700]);
+            var template = Mixed();
+            template.InitialTaxableBalance = 300_000;
+            template.MoneyArrivals = [new MoneyArrival(500_000, 3, MoneyKind.TaxDeferred)];
+            template.Annuities = [Planned(PurchaseSource.TaxDeferred, 600_000, new DateOnly(2031, 6, 1))];
+
+            Assert.Equal(new[] { 100_000.0, 200_000 }, AnnuityPurchase.Amounts(template, options));
+            // The rollover is all spoken for, so there's nothing left to buy with after it arrives
+            Assert.Empty(AnnuityPurchase.ArrivalOpportunities(template, options));
+
+            // Money arriving after the planned date doesn't help it: today's balance pays it all
+            var late = Mixed();
+            late.InitialTaxableBalance = 300_000;
+            late.MoneyArrivals = [new MoneyArrival(500_000, 6, MoneyKind.TaxDeferred)];
+            late.Annuities = [Planned(PurchaseSource.TaxDeferred, 200_000, new DateOnly(2031, 6, 1))];
+            Assert.Equal(new[] { 100_000.0 }, AnnuityPurchase.Amounts(late, options));
+            Assert.Equal(500_000, Assert.Single(AnnuityPurchase.ArrivalOpportunities(late, options)).Available);
+        }
+
+        [Fact]
+        public void ArrivalOpportunities_LeaveAPlannedPurchasesShare()
+        {
+            // $500,000 after-tax arriving in year 12, bought with from 2039-01-01, and a planned $250,000 from Brokerage that
+            // day: the arrival pays for the planned purchase first, so $250,000 of it is left to buy with
+            var options = new AnnuityPurchaseOptions(612, "2026-10-01", ConsiderCola: true, ArrivalRates: [700]);
+            var template = Mixed();
+            template.MoneyArrivals = [new MoneyArrival(500_000, 12)];
+            template.Annuities = [Planned(PurchaseSource.Brokerage, 250_000, new DateOnly(2039, 1, 1))];
+
+            var opportunity = Assert.Single(AnnuityPurchase.ArrivalOpportunities(template, options));
+            Assert.Equal(250_000, opportunity.Available);
+            Assert.Equal(new[] { 100_000.0, 200_000 }, AnnuityPurchase.ArrivalCandidates(opportunity, options).Where(c => !c.Cola).Select(c => c.Amount));
+            // Today's Brokerage isn't touched by it
+            Assert.Equal(4, AnnuityPurchase.AfterTaxAmounts(template, options with { ConsiderAfterTax = true }).Count);
+        }
+
+        [Fact]
+        public void PlannedPurchasesNeedingTheWholeAccount_LeaveNoSizesFromIt()
+        {
+            // $900,000 Tax Deferred and $1,200,000 of planned purchases from it: nothing is free, and nothing is negative
+            var options = new AnnuityPurchaseOptions(612, "2026-10-01", ConsiderCola: true, ConsiderAfterTax: true);
+            var template = Mixed();
+            template.Annuities =
+            [
+                Planned(PurchaseSource.TaxDeferred, 900_000, new DateOnly(2028, 1, 1)),
+                Planned(PurchaseSource.TaxDeferred, 300_000, new DateOnly(2030, 1, 1))
+            ];
+
+            Assert.Empty(AnnuityPurchase.Amounts(template, options));
+            Assert.DoesNotContain(AnnuityPurchase.Candidates(template, options), c => c.Funding == AnnuityFunding.TaxDeferred);
+            // After-tax money is still there to buy with
+            Assert.Equal(4, AnnuityPurchase.AfterTaxAmounts(template, options).Count);
+        }
+
+        [Fact]
+        public void WithoutPlannedPurchases_SizesAreUnchanged()
+        {
+            // An owned annuity sets nothing aside: every size, source and opportunity is the plain template's
+            var options = new AnnuityPurchaseOptions(612, "2026-10-01", ConsiderCola: true, ConsiderAfterTax: true, ArrivalRates: [700]);
+            var plain = Mixed();
+            plain.MoneyArrivals = [new MoneyArrival(500_000, 4, MoneyKind.TaxDeferred)];
+            var owned = Mixed();
+            owned.MoneyArrivals = plain.MoneyArrivals;
+            owned.Annuities = [new Annuity { MonthlyPayment = 1_000, FirstPayment = owned.RetirementDate, Basis = 50_000 }];
+
+            Assert.Equal(AnnuityPurchase.Amounts(plain, options), AnnuityPurchase.Amounts(owned, options));
+            Assert.Equal(AnnuityPurchase.AfterTaxAmounts(plain, options), AnnuityPurchase.AfterTaxAmounts(owned, options));
+            Assert.Equal(AnnuityPurchase.Source(plain, 450_000, AnnuityFunding.AfterTax), AnnuityPurchase.Source(owned, 450_000, AnnuityFunding.AfterTax));
+            Assert.Equal(AnnuityPurchase.ArrivalOpportunities(plain, options), AnnuityPurchase.ArrivalOpportunities(owned, options));
+            Assert.Equal(500_000, Assert.Single(AnnuityPurchase.ArrivalOpportunities(owned, options)).Available);
+        }
+
+        // --- Keep or replace each planned purchase (#151) ---
+
+        // Mixed() holding `annuities`, with purchases at `retireRate` on the Retire On date (0: none) and after money
+        // arrives at `arrivalRates`
+        private static OptimizationInputs WithPlanned(
+            double retireRate, IReadOnlyList<Annuity> annuities, bool cola = false, bool afterTax = false,
+            IReadOnlyList<MoneyArrival>? arrivals = null, IReadOnlyList<double?>? arrivalRates = null, int paths = 60)
+        {
+            var template = Mixed();
+            template.Annuities = [.. annuities];
+            template.MoneyArrivals = arrivals is null ? [] : [.. arrivals];
+            return new OptimizationInputs
+            {
+                Template = template,
+                SocialSecurity = Defaults,
+                Paths = paths,
+                Purchase = new AnnuityPurchaseOptions(retireRate, "2026-10-01", ConsiderCola: cola, ConsiderAfterTax: afterTax, ArrivalRates: arrivalRates)
+            };
+        }
+
+        private static IReadOnlyList<int> ReplacedIndexes(SpendOptimum optimum) =>
+            optimum.ReplacedPurchases?.Select(r => r.AnnuityIndex).ToList() ?? [];
+
+        // A planned Tax Deferred purchase paying $100 a month per $100,000 (far below today's 612), and one paying $1,500
+        private static Annuity PoorTaxDeferred(DateOnly date, double price = 400_000) =>
+            Planned(PurchaseSource.TaxDeferred, price, date) with { MonthlyPayment = price / 100_000 * 100 };
+        private static Annuity GoodTaxDeferred(DateOnly date, double price = 400_000) =>
+            Planned(PurchaseSource.TaxDeferred, price, date) with { MonthlyPayment = price / 100_000 * 1_500 };
+
+        [Fact]
+        public void APlannedPurchaseAtAPoorRate_IsReplaced()
+        {
+            var inputs = WithPlanned(612, [PoorTaxDeferred(new DateOnly(2029, 1, 1))]);
+
+            var optimum = SpendingOptimizer.Optimize(inputs).Optimum;
+
+            var replaced = Assert.Single(optimum.ReplacedPurchases!);
+            Assert.Equal(0, replaced.AnnuityIndex);
+            Assert.True(replaced.SpendIfReplaced > replaced.SpendIfKept);
+            Assert.Equal(replaced.SpendIfReplaced, optimum.Recommended.SpendAtMidpoint);
+        }
+
+        [Fact]
+        public void APlannedPurchaseAtAGoodRate_IsKept()
+        {
+            var inputs = WithPlanned(612, [GoodTaxDeferred(new DateOnly(2029, 1, 1))]);
+
+            var optimum = SpendingOptimizer.Optimize(inputs).Optimum;
+
+            Assert.Null(optimum.ReplacedPurchases);
+            // and Optimize's own Tax Deferred purchase fits beside it
+            Assert.True((optimum.Purchase?.Source?.FromTaxDeferred ?? 0) <= 500_000);
+        }
+
+        [Fact]
+        public void ReplacingWithNothing_RemovesIt()
+        {
+            // No rate today and no money arriving: nothing to buy in its place, and the plan still spends more without it
+            var inputs = WithPlanned(0, [PoorTaxDeferred(new DateOnly(2029, 1, 1))]);
+
+            var optimum = SpendingOptimizer.Optimize(inputs).Optimum;
+
+            Assert.Equal([0], ReplacedIndexes(optimum));
+            Assert.Empty(optimum.Purchases);
+            // It's the plan without any annuity
+            var none = Mixed();
+            var alone = SpendingOptimizer.Optimize(new OptimizationInputs { Template = none, SocialSecurity = Defaults, Paths = 60 }).Optimum;
+            Assert.Equal(alone.Recommended.SpendAtMidpoint, optimum.Recommended.SpendAtMidpoint);
+        }
+
+        [Fact]
+        public void ReplaceWins_OnlyOnAStrictlyHigherSpend()
+        {
+            SpendOptimum At(double spend) => new(
+                new ClaimingAgeResult(67, new DateOnly(2033, 1, 1), 3_900, 0, spend, spend, spend, WithdrawalStrategy.TaxOptimized, RothConversionTarget.Bracket12),
+                0.825, []);
+
+            Assert.False(SpendingOptimizer.ReplaceWins(At(80_000), At(80_000))); // a tie keeps it (QB)
+            Assert.False(SpendingOptimizer.ReplaceWins(At(80_000), At(79_900)));
+            Assert.True(SpendingOptimizer.ReplaceWins(At(80_000), At(80_100)));
+        }
+
+        [Fact]
+        public void SeveralPlannedPurchases_AreDecidedOneAtATimeByDate()
+        {
+            // The later one first in the list: decided second
+            var inputs = WithPlanned(0, [PoorTaxDeferred(new DateOnly(2032, 1, 1), 200_000), PoorTaxDeferred(new DateOnly(2029, 1, 1), 200_000)]);
+
+            var optimum = SpendingOptimizer.Optimize(inputs).Optimum;
+
+            Assert.Equal([1, 0], ReplacedIndexes(optimum));
+            // Each check starts from the plan the last one kept: the second's "kept" is the first's "replaced"
+            Assert.Equal(optimum.ReplacedPurchases![0].SpendIfReplaced, optimum.ReplacedPurchases[1].SpendIfKept);
+        }
+
+        [Fact]
+        public void APlannedBrokeragePurchase_AndARothOne_AreKeptOrReplaced()
+        {
+            // A poor Brokerage purchase ($100 a month per $100,000) and a generous Roth one ($2,500 per $100,000), both at 63
+            var brokerage = Planned(PurchaseSource.Brokerage, 200_000, new DateOnly(2029, 1, 1)) with { MonthlyPayment = 200 };
+            var roth = Planned(PurchaseSource.Roth, 60_000, new DateOnly(2029, 1, 1)) with { MonthlyPayment = 1_500 };
+            var inputs = WithPlanned(612, [brokerage, roth], afterTax: true);
+
+            var optimum = SpendingOptimizer.Optimize(inputs).Optimum;
+
+            Assert.Equal([0], ReplacedIndexes(optimum));
+        }
+
+        [Fact]
+        public void APlannedPurchaseBesideMoneyArriving_IsKeptOrReplaced()
+        {
+            // $500,000 after-tax arriving in year 3 (bought with from 2030-01-01) and a planned $300,000 from Brokerage then
+            List<MoneyArrival> arrivals = [new MoneyArrival(500_000, 3)];
+            var date = new DateOnly(2030, 1, 1);
+
+            var poor = SpendingOptimizer.Optimize(WithPlanned(0,
+                [Planned(PurchaseSource.Brokerage, 300_000, date) with { MonthlyPayment = 300 }], arrivals: arrivals, arrivalRates: [700])).Optimum;
+            Assert.Equal([0], ReplacedIndexes(poor));
+            Assert.All(poor.ArrivalPurchases, bought => Assert.True(bought.Amount <= 500_000));
+
+            var good = SpendingOptimizer.Optimize(WithPlanned(0,
+                [Planned(PurchaseSource.Brokerage, 300_000, date) with { MonthlyPayment = 4_500 }], arrivals: arrivals, arrivalRates: [700])).Optimum;
+            Assert.Null(good.ReplacedPurchases);
+            // Kept: Optimize buys only with the $200,000 the planned purchase leaves
+            Assert.All(good.ArrivalPurchases, bought => Assert.True(bought.Amount <= 200_000));
+        }
+
+        [Fact]
+        public void ThreeAnnuities_ReplacingOneFreesASlotForOptimizesOwn()
+        {
+            // Two owned and one poor planned purchase: the plan is full, but replacing the planned one leaves room for one
+            var inputs = WithPlanned(700,
+            [
+                new Annuity { MonthlyPayment = 500, FirstPayment = new DateOnly(2026, 1, 1) },
+                new Annuity { MonthlyPayment = 400, FirstPayment = new DateOnly(2026, 1, 1) },
+                PoorTaxDeferred(new DateOnly(2029, 1, 1))
+            ]);
+            Assert.True(SpendingOptimizer.TotalSteps(inputs) > SpendingOptimizer.ClaimingAges.Count);
+
+            var optimum = SpendingOptimizer.Optimize(inputs).Optimum;
+
+            Assert.Equal([2], ReplacedIndexes(optimum));
+            Assert.Single(optimum.Purchases);
+        }
+
+        [Fact]
+        public void TotalSteps_CountTheReplaceChecks_AndTheListenerHearsExactlyThatMany()
+        {
+            List<MoneyArrival> arrivals = [new MoneyArrival(500_000, 5)];
+            var inputs = WithPlanned(612, [PoorTaxDeferred(new DateOnly(2029, 1, 1))], cola: true, afterTax: true, arrivals: arrivals, arrivalRates: [700], paths: 30);
+            var unplanned = WithPlanned(612, [], cola: true, afterTax: true, arrivals: arrivals, arrivalRates: [700], paths: 30);
+            int ages = SpendingOptimizer.ClaimingAges.Count;
+            int bound = SpendingOptimizer.TotalSteps(unplanned) - ages; // the most purchase steps any search can take
+
+            // The plan without purchases, the search keeping the planned purchase, and one check without it
+            Assert.Equal(ages + bound + (ages + bound), SpendingOptimizer.TotalSteps(inputs));
+            Assert.Equal(SpendingOptimizer.TotalSteps(inputs), Heard(inputs));
+
+            // Choosing the mix too: 2T + A + 2, all heard (smaller, so it runs quickly)
+            var small = WithPlanned(612, [PoorTaxDeferred(new DateOnly(2029, 1, 1))], paths: 30);
+            var ticked = Ticked(small);
+            int t = SpendingOptimizer.TotalSteps(small);
+            Assert.Equal(2 * t + ages + 2, SpendingOptimizer.TotalSteps(ticked));
+            Assert.Equal(SpendingOptimizer.TotalSteps(ticked), Heard(ticked));
+
+            static int Heard(OptimizationInputs inputs)
+            {
+                int calls = 0, last = 0, total = 0;
+                var listener = new OptimizationListener
+                {
+                    StepDone = (done, of) => { Interlocked.Increment(ref calls); InterlockedMax(ref last, done); total = of; }
+                };
+                SpendingOptimizer.Optimize(inputs, listener, CancellationToken.None);
+                Assert.Equal(calls, last);
+                Assert.Equal(total, calls);
+                return calls;
+            }
+        }
+
+        private static void InterlockedMax(ref int target, int value)
+        {
+            int seen;
+            while ((seen = System.Threading.Volatile.Read(ref target)) < value && Interlocked.CompareExchange(ref target, value, seen) != seen) { }
+        }
+
+        [Fact]
+        public void WithoutPlannedPurchases_TotalStepsAreUnchanged()
+        {
+            // An owned annuity: 9 ages, a screen and 9 for each of 4 kinds on the Retire On date, and a screen and 9 for each of 2
+            // kinds after the money arrives - the count before #151
+            var owned = WithPlanned(612, [new Annuity { MonthlyPayment = 1_000, FirstPayment = new DateOnly(2026, 1, 1), Basis = 50_000 }],
+                cola: true, afterTax: true, arrivals: [new MoneyArrival(500_000, 5)], arrivalRates: [700]);
+
+            Assert.Equal(9 * 5 + 1 + (1 + 9 * 2), SpendingOptimizer.TotalSteps(owned));
+            Assert.Equal(9 * 5 + 1 + (1 + 9 * 2), SpendingOptimizer.TotalSteps(Ticked(owned)) - SpendingOptimizer.TotalSteps(owned) - 9 - 2);
+        }
+
+        [Fact]
+        public void RegressionScenario_ThePlanBuysEachKeptPurchaseInSomeMarkets()
+        {
+            // The scenario of #151: the runner's defaults (born 1969-07-07, retiring 2027-01-01 for 40 years, $1,000,000 Tax
+            // Deferred, $1,000,000 after-tax arriving in year 10) and a planned $400,000 Tax Deferred SPIA on 2030-01-01
+            var template = Mixed();
+            template.Years = 40;
+            template.Birthdate = new DateOnly(1969, 7, 7);
+            template.RetirementDate = new DateOnly(2027, 1, 1);
+            template.InitialTaxableBalance = 1_000_000;
+            template.InitialRothBasis = 15_000;
+            template.InitialRothUnrealizedGain = 5_000;
+            template.InitialBrokerageBasis = 100_000;
+            template.InitialBrokerageUnrealizedGain = 300_000;
+            template.MoneyArrivals = [new MoneyArrival(1_000_000, 10)];
+            var date = new DateOnly(2030, 1, 1);
+            template.Annuities = [new Annuity { MonthlyPayment = 2_600, FirstPayment = date, Purchase = new PlannedPurchase(date, PurchaseSource.TaxDeferred, 400_000) }];
+            var options = new AnnuityPurchaseOptions(560, "2026-10-01", ConsiderCola: true, ConsiderAfterTax: true, ArrivalRates: [700]);
+            var inputs = new OptimizationInputs
+            {
+                Template = template,
+                SocialSecurity = SocialSecurityCurve.FromClaim(template.Birthdate, new DateOnly(2031, 7, 7), 2_750),
+                Paths = 60,
+                Purchase = options
+            };
+
+            var optimum = SpendingOptimizer.Optimize(inputs).Optimum;
+
+            // The plan it recommends: the kept planned purchases, then what it bought
+            var replaced = ReplacedIndexes(optimum);
+            var plan = ParametersCopy.Of(template);
+            plan.Annuities = template.Annuities.Where((_, i) => !replaced.Contains(i)).ToList();
+            var opportunities = AnnuityPurchase.ArrivalOpportunities(plan, options);
+            int kept = plan.Annuities.Count;
+            if (optimum.Purchase is { Amount: > 0 } now)
+                plan = AnnuityPurchase.Apply(plan, options, now.Amount, now.AnnualIncrease > 0, now.Source!.Funding);
+            foreach (var later in optimum.ArrivalPurchases)
+                plan = AnnuityPurchase.ApplyArrival(plan, opportunities.First(o => o.ArrivalIndex == later.ArrivalIndex), later.Amount, later.AnnualIncrease > 0);
+
+            // Each kept planned purchase is bought in full in at least one of 300 fixed markets at the recommended spend
+            var r = optimum.Recommended;
+            var simulator = new PathSimulator(plan, r.StartDate, r.MonthlyBenefit, r.WithdrawalStrategy, r.RothConversionTarget);
+            var inFull = new int[kept];
+            for (int path = 0; path < 300; path++)
+            {
+                var years = simulator.RunViaEngine(r.SpendAtMidpoint, path).Result.Runs[0].Years;
+                for (int i = 0; i < kept; i++)
+                    if (years.Any(y => y.AnnuityPurchaseShareEach.Count > i && y.AnnuityPurchasedEach[i] > 0 && y.AnnuityPurchaseShareEach[i] >= 1 - 1e-9))
+                        inFull[i]++;
+            }
+            Assert.All(inFull, count => Assert.True(count > 0, $"bought in full in {count} of 300 markets"));
+        }
+
+        // --- Keep a planned purchase only when it's bought (#151, QE / FR-009) ---
+
+        // The owner's scenario of #151 as the runner's Optimize sends it: the runner's defaults and a planned 400,000 Tax
+        // Deferred SPIA paying 2,600 a month on 2030-01-01, which the plan's withdrawals and conversions leave unpaid in most
+        // markets. Exactly what POST /api/run/optimize builds for it in the Web tests (RunRequest.ToOptimizerInputs): 167
+        // paths, the app's Automatic order and conversion line, and the seed SPIA figures' rates (TestSpiaRates)
+        private static OptimizationInputs OwnersScenario(int paths = 167)
+        {
+            var template = Mixed();
+            template.WithdrawalStrategy = WithdrawalStrategy.Automatic;
+            template.Withdrawal = 96_000;
+            template.Years = 40;
+            template.Birthdate = new DateOnly(1969, 7, 7);
+            template.RetirementDate = new DateOnly(2027, 1, 1);
+            template.InitialTaxableBalance = 1_000_000;
+            template.InitialRothBasis = 15_000;
+            template.InitialRothUnrealizedGain = 5_000;
+            template.InitialBrokerageBasis = 100_000;
+            template.InitialBrokerageUnrealizedGain = 300_000;
+            template.MoneyArrivals = [new MoneyArrival(1_000_000, 10)];
+            var date = new DateOnly(2030, 1, 1);
+            template.Annuities = [new Annuity { MonthlyPayment = 2_600, FirstPayment = date, Purchase = new PlannedPurchase(date, PurchaseSource.TaxDeferred, 400_000) }];
+            return new OptimizationInputs
+            {
+                Template = template,
+                SocialSecurity = SocialSecurityCurve.FromClaim(template.Birthdate, new DateOnly(2031, 7, 7), 2_750),
+                Paths = paths,
+                Purchase = new AnnuityPurchaseOptions(611.9153628570073, "2026-10-01", ConsiderCola: true, ConsiderAfterTax: true, ArrivalRates: [735.3504707521176])
+            };
+        }
+
+        // Each kept planned purchase (by its index in the template's annuities) and the share of the search's own seeded
+        // paths on which the plan Optimize returns buys it in full on its date, run through the engine at the recommended
+        // claiming age, order, conversion line and midpoint spend. Measured here independently of the Optimizer's own count.
+        private static Dictionary<int, double> KeptBoughtInFull(OptimizationInputs inputs, SpendOptimum optimum)
+        {
+            var template = inputs.Template;
+            var replaced = ReplacedIndexes(optimum);
+            var keptIndexes = Enumerable.Range(0, template.Annuities.Count).Where(i => !replaced.Contains(i)).ToList();
+            var plan = ParametersCopy.Of(template);
+            plan.Annuities = keptIndexes.Select(i => template.Annuities[i]).ToList();
+            var opportunities = AnnuityPurchase.ArrivalOpportunities(plan, inputs.Purchase!);
+            if (optimum.Purchase is { Amount: > 0 } now)
+                plan = AnnuityPurchase.Apply(plan, inputs.Purchase!, now.Amount, now.AnnualIncrease > 0, now.Source!.Funding);
+            foreach (var later in optimum.ArrivalPurchases)
+                plan = AnnuityPurchase.ApplyArrival(plan, opportunities.First(o => o.ArrivalIndex == later.ArrivalIndex), later.Amount, later.AnnualIncrease > 0);
+
+            var r = optimum.Recommended;
+            var simulator = new PathSimulator(plan, r.StartDate, r.MonthlyBenefit, r.WithdrawalStrategy, r.RothConversionTarget);
+            var inFull = new int[keptIndexes.Count];
+            for (int path = 0; path < inputs.Paths; path++)
+            {
+                var years = simulator.RunViaEngine(r.SpendAtMidpoint, path).Result.Runs[0].Years;
+                for (int k = 0; k < keptIndexes.Count; k++)
+                    if (years.Any(y => y.AnnuityPurchasedEach.Count > k && y.AnnuityPurchasedEach[k] > 0 && y.AnnuityPurchaseShareEach[k] >= 1 - 1e-9))
+                        inFull[k]++;
+            }
+            return keptIndexes
+                .Select((original, k) => (original, k))
+                .Where(x => template.Annuities[x.original].Purchase is not null)
+                .ToDictionary(x => x.original, x => (double)inFull[x.k] / inputs.Paths);
+        }
+
+        [Fact]
+        public void OwnersScenario_TheUnboughtPlannedPurchaseIsNotKept()
+        {
+            var inputs = OwnersScenario();
+
+            var optimum = SpendingOptimizer.Optimize(inputs).Optimum;
+
+            Assert.True(ReplacedIndexes(optimum).Contains(0),
+                $"the 2030 Tax Deferred purchase came back kept, bought in full on {KeptBoughtInFull(inputs, optimum).GetValueOrDefault(0):P1} of the search's paths");
+            var replaced = optimum.ReplacedPurchases!.Single(r => r.AnnuityIndex == 0);
+            Assert.True(replaced.Unbought);
+            Assert.True(replaced.BoughtInFullShare < SpendingOptimizer.KeepBoughtInFullShare);
+        }
+
+        [Fact]
+        public void KeptPlannedPurchases_AreBoughtInFullInAtLeast825PercentOfTheSearchsPaths()
+        {
+            OptimizationInputs[] scenarios =
+            [
+                OwnersScenario(),
+                WithPlanned(612, [GoodTaxDeferred(new DateOnly(2029, 1, 1))]),
+                WithPlanned(612, [GoodTaxDeferred(new DateOnly(2026, 1, 1))]),
+            ];
+            foreach (var inputs in scenarios)
+            {
+                var optimum = SpendingOptimizer.Optimize(inputs).Optimum;
+                foreach (var (index, share) in KeptBoughtInFull(inputs, optimum))
+                    Assert.True(share >= 0.825,
+                        $"planned purchase {index} on {inputs.Template.Annuities[index].Purchase!.Date} kept, bought in full on only {share:P1} of the search's {inputs.Paths} paths");
+            }
+        }
+
+        [Fact]
+        public void APlannedPurchaseBoughtInEveryMarket_IsStillKept()
+        {
+            // A generous rate on the plan start date: its price is there in every market
+            var inputs = WithPlanned(612, [GoodTaxDeferred(new DateOnly(2026, 1, 1))]);
+
+            var optimum = SpendingOptimizer.Optimize(inputs).Optimum;
+
+            Assert.Null(optimum.ReplacedPurchases);
+            Assert.Equal(1.0, KeptBoughtInFull(inputs, optimum)[0]);
+        }
+
+        [Fact]
+        public void Keepable_AtTheLine()
+        {
+            Assert.Equal(0.825, SpendingOptimizer.KeepBoughtInFullShare);
+            Assert.True(SpendingOptimizer.Keepable(825, 1000));
+            Assert.False(SpendingOptimizer.Keepable(824, 1000));
+            // The runner's 167 paths: 137.775 of them, so 138
+            Assert.True(SpendingOptimizer.Keepable(138, 167));
+            Assert.False(SpendingOptimizer.Keepable(137, 167));
+            Assert.True(SpendingOptimizer.Keepable(33, 40)); // exactly 82.5%
+            Assert.False(SpendingOptimizer.Keepable(32, 40));
         }
 
         [Fact]
@@ -1140,7 +1637,9 @@ namespace MonteCarloSimulation.Optimizer.Tests
             var opportunity = Assert.Single(AnnuityPurchase.ArrivalOpportunities(inputs.Template, inputs.Purchase!));
             var bought = AnnuityPurchase.ApplyArrival(inputs.Template, opportunity, decision.Amount, cola: false);
             Assert.Equal(new PlannedPurchase(new DateOnly(2032, 1, 1), PurchaseSource.Brokerage, decision.Amount), bought.Annuities[^1].Purchase);
-            var alone = SpendingOptimizer.Optimize(new OptimizationInputs { Template = bought, SocialSecurity = Defaults, Paths = 60 }).Optimum;
+            // (the plan search alone: Optimize on that template would also weigh keeping or replacing the purchase, now a
+            // planned one, which #151 replaces when it isn't bought in full in 82.5% of the markets)
+            var alone = SpendingOptimizer.PlanOnly(new OptimizationInputs { Template = bought, SocialSecurity = Defaults, Paths = 60 });
             Assert.Equal(alone.Recommended, optimum.Recommended);
             Assert.Equal(alone.ClaimingAges, optimum.ClaimingAges);
             Assert.Equal(alone.VerifiedSurvivalRate, optimum.VerifiedSurvivalRate);

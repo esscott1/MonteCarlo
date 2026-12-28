@@ -1888,10 +1888,11 @@ function arrivalHandoffAnnuities(optimum) {
     }));
 }
 
-// The hand-off note's sentences for annuities bought after money arrives, and once that their rate is today's
-function arrivalAnnuitiesText(annuities) {
+// The hand-off note's sentences for annuities bought after money arrives, then `afterPurchases` (the sentences about the
+// planned purchases they replace, after every purchase is named), and once that their rate is today's
+function arrivalAnnuitiesText(annuities, afterPurchases = '') {
     const planned = (annuities ?? []).filter((a) => a.arrival);
-    if (!planned.length) return '';
+    if (!planned.length) return afterPurchases;
     return planned.map((a) => ` ${t('runner.handoff.arrivalAnnuity', {
         amount: formatCurrency(a.investment),
         account: t(a.paidWith === 'taxDeferred' ? 'runner.purchase.source.taxDeferred' : 'runner.purchase.source.brokerage'),
@@ -1899,7 +1900,34 @@ function arrivalAnnuitiesText(annuities) {
         n: a.arrival,
         payment: formatCurrency(a.monthlyPayment),
         cola: a.cola ? t('runner.optimized.cola') : '',
-    })}`).join('') + ` ${t('runner.handoff.futureRate')}`;
+    })}`).join('') + afterPurchases + ` ${t('runner.handoff.futureRate')}`;
+}
+
+// Optimize's sentences about the planned purchases it replaced (#151), one each, after the sentences naming what it
+// bought, so those purchases are described once: they replace it (with the reason when the plan keeping it rarely bought
+// it in full, QE), or, when it bought nothing, it was removed because the plan spends more without it or because it was
+// rarely bought
+const PURCHASE_SOURCE_KEYS = { taxDeferred: 'runner.purchase.source.taxDeferred', brokerage: 'runner.purchase.source.brokerage', roth: 'runner.purchase.source.roth' };
+
+function replacedText(replaced, annuities) {
+    if (!replaced?.length) return '';
+    const bought = (annuities ?? []).length;
+    return replaced.map((r) => {
+        const values = {
+            price: formatCurrency(r.price),
+            account: t(PURCHASE_SOURCE_KEYS[r.account] ?? PURCHASE_SOURCE_KEYS.taxDeferred),
+            date: Inputs.formatAsOf(r.date),
+        };
+        const percent = percent1(r.boughtInFull ?? 0);
+        // "in none of its markets" rather than "in only 0.0%" when no market bought it in full
+        const none = percent === percent1(0);
+        if (!bought) {
+            if (!r.unbought) return ` ${t('runner.handoff.removed', values)}`;
+            return ` ${none ? t('runner.handoff.removedUnboughtNone', values) : t('runner.handoff.removedUnbought', { ...values, percent })}`;
+        }
+        const why = !r.unbought ? '' : none ? t('runner.handoff.unboughtWhyNone') : t('runner.handoff.unboughtWhy', { percent });
+        return ` ${t(bought > 1 ? 'runner.handoff.replaced' : 'runner.handoff.replacedOne', { ...values, why })}`;
+    }).join('');
 }
 
 // Optimize's sentence about the withdrawal changes it scaled with the starting amount, or kept when that was 0
@@ -1936,7 +1964,7 @@ function handoffText() {
                 cola: a.cola ? t('runner.optimized.cola') : '',
             })}` : '')
             + saleTax(a)
-            + arrivalAnnuitiesText(handoff.annuities)
+            + arrivalAnnuitiesText(handoff.annuities, replacedText(handoff.replaced, handoff.annuities))
             + scaledText(handoff.scaled);
     }
     // The Optimal page's hand-off: the spend survived the midpoint of the range it was found with (82.5% without one)
@@ -2042,7 +2070,9 @@ function initOptimize() {
     });
 }
 
-// A full result into the form. `request`: what it was optimized from, the balances before any purchase.
+// A full result into the form. `request`: what it was optimized from, the balances before any purchase. The planned
+// purchases Optimize replaced (optimum.replacedPurchases, #151) leave the Annuity tab first, before its own purchases are
+// added; the rest of the rows stay as entered.
 function applyOptimized(optimum, request) {
     const el = form.elements;
     const r = optimum.recommended;
@@ -2071,6 +2101,10 @@ function applyOptimized(optimum, request) {
         updateBalanceTotals();
         Inputs.refreshAccountTotals(form);
     }
+    const { replaced } = HandoffAnnuities.kept(request.annuities, optimum);
+    const rows = annuityRows();
+    replaced.map((r) => r.n - 1).sort((a, b) => b - a).forEach((i) => rows[i]?.remove());
+    if (replaced.length) renumberAnnuities();
     // Every purchase, added after the rows already there (the Optimizer counted them toward its cap of 3); those bought
     // after money arrives lower no balance entered here: they're paid from it in each market on their date
     const annuities = [...(annuity ? [annuity] : []), ...arrivalHandoffAnnuities(optimum)];
@@ -2087,7 +2121,7 @@ function applyOptimized(optimum, request) {
     } else if (changes.length > 0) {
         scaled = { startOnly: true };
     }
-    handoff = { kind: 'optimized', withdrawalMonthly: monthly, recommendedAge: r.age, annuity, annuities, scaled };
+    handoff = { kind: 'optimized', withdrawalMonthly: monthly, recommendedAge: r.age, annuity, annuities, scaled, replaced };
 }
 
 // Optimize Social Security (Other Income, Plus: the full Optimizer's choice of claiming age). Its flyout holds the
