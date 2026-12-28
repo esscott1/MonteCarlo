@@ -43,8 +43,9 @@ for (const path of PAGES) {
 
         await setLanguage(page, 'es');
         const spanish = (await shown(page)).filter((item) => !hasPlaceholder('es', item.key));
-        const missing = spanish.filter((item) => { try { raw('es', item.key); return false; } catch { return true; } });
-        expect(missing.map((m) => m.key), `keys on ${path} with no Spanish`).toEqual([]);
+        // A key with no Spanish, or a blank one (the page would show nothing there, and match es.json doing it)
+        const missing = spanish.filter((item) => { try { return raw('es', item.key).trim() === ''; } catch { return true; } });
+        expect(missing.map((m) => m.key), `keys on ${path} with no or blank Spanish`).toEqual([]);
         const expected = await rendered(page, spanish.map((item) => raw('es', item.key)));
         const wrongSpanish = spanish
             .map((item, i) => ({ ...item, expected: normalise(expected[i]) }))

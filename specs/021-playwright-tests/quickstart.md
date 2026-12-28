@@ -38,8 +38,8 @@ Before and after step 1, compare `MonteCarloSimulation.Web/App_Data/` (hashes of
 One at a time, then revert each:
 
 - In `index.html`, add `hidden` to the Run button. **Expected**: the runner flow fails.
-- In `styles.css`, add `margin-top: 12px` to the Demographics tab's grid. **Expected**: the layout check fails, naming the moved elements, the page and the window size.
-- Delete one Spanish key's text in `es.json`. **Expected**: the language flow fails, naming the element.
+- In `styles.css`, add `padding-top: 12px` to one tab's grid (for example `#panel-money { padding-top: 12px; }`; a 12 px `margin-top` collapses into the tab list's larger margin and moves nothing). **Expected**: the layout check fails for that tab at every window size, naming the moved elements, the page and the window size.
+- Delete one Spanish key's text in `es.json` (or the key). **Expected**: the language flow fails, naming the key.
 - Add an `<input name="probe">` to a Scenario runner tab. **Expected**: the coverage guard fails, naming `probe`.
 - Add `await page.waitForTimeout(100)` to a test. **Expected**: the timing guard fails.
 

@@ -208,7 +208,7 @@
 
 **Independent Test**: on an unchanged app the layout checks pass on Windows and in CI; a 12 px margin added to one tab's grid fails, naming the moved elements; `npm run test:update` rewrites the baseline (quickstart §4, §5).
 
-- [ ] T031 [US3] Write `tests/browser/support/layout.js` (research R8, data-model "Layout baseline"):
+- [X] T031 [US3] Write `tests/browser/support/layout.js` (research R8, data-model "Layout baseline"):
   - `measure(page, selectors)`: wait for `document.fonts.ready` and the network to be idle, then for each selector take the first match's `getBoundingClientRect()` minus its section's (the `section` selector given: the inputs tile, `.withdrawal-focus` or the chart tile), as `{ x, y, width, height }` rounded to 0.5;
   - `expectLayout(page, testInfo, name, meta, selectors)`:
     - when `testInfo.config.updateSnapshots` is `'all'` or `'changed'`, or when it is `'missing'` and the file doesn't exist, write `tests/browser/baselines/layout/<name>.json` as `{ page, size, variant, section, elements }`;
@@ -216,17 +216,17 @@
     - throw one error listing page, size, variant, element and each difference.
 
   Export `TOLERANCE_PX`. Add `expectLayout` to `support/fixtures.js`.
-- [ ] T032 [US3] Write `tests/browser/flows/layout.spec.js` (research R9). For each case, measure, each within its section: `.withdrawal-focus`'s controls; the tab list and each field's label and control on that tab (by `name` from the field inventories), within the inputs tile; and the chart tile's own box within `.inputs-layout` when shown. **Never the page header or title**: the title handler may change them and can't update baselines (research R8).
+- [X] T032 [US3] Write `tests/browser/flows/layout.spec.js` (research R9). For each case, measure, each within its section: `.withdrawal-focus`'s controls; the tab list and each field's label and control on that tab (by `name` from the field inventories), within the inputs tile; and the chart tile's own box within `.inputs-layout` when shown. **Never the page header or title**: the title handler may change them and can't update baselines (research R8).
   - **Scenario runner**: every tab at `desktop` 1280×900; every tab at `wide` 1600×1000 with the chart hidden; every tab at `narrow` 820×1000.
   - **Optimizer**: every tab at `desktop` and `narrow`.
 
   As `plusPage`, so every input is shown, with the default inputs and the light theme.
-- [ ] T033 [US3] Record the baselines on Windows (`npm run test:update`), commit `tests/browser/baselines/layout/*.json`, push, and read CI's result:
+- [X] T033 [US3] Record the baselines on Windows (`npm run test:update`), commit `tests/browser/baselines/layout/*.json`, push, and read CI's result:
   - if CI passes, lower `TOLERANCE_PX` toward 2 while both still pass;
   - if it fails, take the largest difference CI reported and set `TOLERANCE_PX` to that plus 1 (at least 2).
 
   **If CI's largest difference is over 6 px, stop and report it to the owner** before going on (research R8). Note the final tolerance and the largest difference seen in the PR.
-- [ ] T034 [US3] Check SC-005 on both platforms: add `margin-top: 12px` to one tab's grid in `MonteCarloSimulation.Web/wwwroot/styles.css` and confirm the layout check fails locally and in CI, naming the moved elements. Revert it.
+- [X] T034 [US3] Check SC-005 on both platforms: add `margin-top: 12px` (done as `padding-top: 12px`: the margin collapses) to one tab's grid in `MonteCarloSimulation.Web/wwwroot/styles.css` and confirm the layout check fails locally and in CI, naming the moved elements. Revert it.
 
 **Checkpoint**: all user stories are complete.
 
@@ -234,8 +234,8 @@
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T035 Run quickstart §3: hash `MonteCarloSimulation.Web/App_Data/*` before and after `npm test`, with your own copy running on 5091. Expect identical files, and your copy still running (SC-006).
-- [ ] T036 Run quickstart §4's five deliberate breaks one at a time, then revert each, and confirm the named test fails each time (SC-002, SC-005).
+- [X] T035 Run quickstart §3: hash `MonteCarloSimulation.Web/App_Data/*` before and after `npm test`, with your own copy running on 5091. Expect identical files, and your copy still running (SC-006).
+- [X] T036 Run quickstart §4's five deliberate breaks one at a time, then revert each, and confirm the named test fails each time (SC-002, SC-005).
 - [ ] T037 Rerun the PR's CI workflow until it has passed 10 times in a row, with no failure (SC-003), and run `npm test` 10 times locally (Git Bash: `for i in $(seq 10); do npm test || break; done`). Any failure is a flaky test to fix, never a retry to add.
 - [ ] T038 Run the full checks from Git Bash: `dotnet test MonteCarlo.sln`, `node --test ".github/scripts/*.test.mjs" "tools/*/*.test.mjs"` (unchanged: FR-012) and `npm test` in `tests/browser/`.
 - [ ] T039 Measure the CI browser steps' time again with the whole suite (fields and layout included), from install to test. If it's over 5 minutes (SC-004), split them into a parallel job as T018 describes.
