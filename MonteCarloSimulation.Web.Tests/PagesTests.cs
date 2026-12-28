@@ -151,15 +151,43 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.DoesNotContain(@"data-i18n=""optimal.pathsHint""", html);
         }
 
+        // The Optimal page's Graduated Withdrawals tab (#156, Plus): signed monthly changes, by year or date, each row with its
+        // age, running change and result lines; the arithmetic is graduated-plan.js, loaded before optimal.js; the hand-off
+        // gives the runner the plan's monthly totals, which app.js puts in its rows
+        [Fact]
+        public async Task OptimalPage_GraduatedWithdrawals_AreSignedChanges_HandedToTheRunnerAsTotals()
+        {
+            string html = await GetAsync("/optimal.html");
+
+            Assert.Matches(@"id=""tab-graduated""[^>]*><span data-i18n=""runner.tab.graduated"">[^<]*</span> <span class=""paid-badge tab-badge"" data-feature=""graduated-withdrawals"" data-display-only hidden></span></button>", html);
+            string panel = Regex.Match(html, @"id=""panel-graduated""(.*?)(?=<div class=""tab-panel)", RegexOptions.Singleline).Groups[1].Value;
+            Assert.Contains(@"id=""graduated-add"" data-requires=""graduated-withdrawals""", panel);
+            Assert.Contains(@"name=""graduatedChange"" pattern=""-?[0-9,]*[0-9][0-9,]*\.?[0-9]*""", panel);
+            Assert.Matches(@"name=""graduatedChange""[^>]* data-signed [^>]*required data-requires=""graduated-withdrawals""", panel);
+            Assert.Contains(@"name=""graduatedDate""", panel);
+            Assert.Contains(@"name=""graduatedYear""", panel);
+            Assert.All(new[] { "graduated-when", "graduated-running", "graduated-result" }, line => Assert.Contains($@"class=""subgroup-hint {line}""", panel));
+
+            int plan = html.IndexOf("<script src=\"graduated-plan.js\"></script>");
+            Assert.True(plan >= 0 && plan < html.IndexOf("<script src=\"optimal.js\"></script>"));
+
+            string optimal = await GetAsync("/optimal.js");
+            Assert.Contains("withdrawalChanges: Paywall.can('graduated-withdrawals') ? readChanges() : []", optimal);
+            Assert.Contains("withdrawalChanges: GraduatedPlan.totals(startMonthly(r), changesOf(q))", optimal);
+            Assert.Contains("setWithdrawalChanges(h.withdrawalChanges ?? [])", await GetAsync("/app.js"));
+            // A signed money field keeps its minus while typing; others drop it as before
+            Assert.Contains("input.dataset.signed !== undefined", await GetAsync("/inputs.js"));
+        }
+
         [Fact]
         public async Task OptimalPage_InputsAreTabbedLikeTheScenarioRunner_BesideTheRecommendation()
         {
             string html = await GetAsync("/optimal.html");
 
-            // The runner's tabs but Graduated Withdrawals, in order; the first is selected
+            // The runner's tabs, in order (Graduated Withdrawals since #156, its rows changes rather than totals); the first is selected
             var tabs = Regex.Matches(html, @"role=""tab"" id=""(tab-\w+)"" aria-controls=""(panel-\w+)"" aria-selected=""(\w+)""");
-            Assert.Equal(new[] { "tab-demographics", "tab-assets", "tab-money", "tab-income", "tab-employment", "tab-annuity" }, tabs.Select(m => m.Groups[1].Value));
-            Assert.Equal(new[] { "true", "false", "false", "false", "false", "false" }, tabs.Select(m => m.Groups[3].Value));
+            Assert.Equal(new[] { "tab-demographics", "tab-assets", "tab-money", "tab-income", "tab-employment", "tab-graduated", "tab-annuity" }, tabs.Select(m => m.Groups[1].Value));
+            Assert.Equal(new[] { "true", "false", "false", "false", "false", "false", "false" }, tabs.Select(m => m.Groups[3].Value));
             // The Annuity tab is Plus: a pill in its label, only to look at (the tab is already a button); its text in a
             // span, so switching language doesn't replace the pill
             Assert.Matches(@"id=""tab-annuity""[^>]*><span data-i18n=""runner.tab.annuity"">[^<]*</span> <span class=""paid-badge tab-badge"" data-feature=""annuity"" data-display-only hidden></span></button>", html);
@@ -1037,7 +1065,8 @@ namespace MonteCarloSimulation.Web.Tests
                 Assert.Contains("Inputs.initDateFields(", await GetAsync(script));
             }
             Assert.Equal(8, Regex.Matches(await GetAsync("/index.html"), @"<input type=""date""").Count);
-            Assert.Equal(4, Regex.Matches(await GetAsync("/optimal.html"), @"<input type=""date""").Count);
+            // Plan start, Birthdate, Job start and end, and the Graduated Withdrawals row template's date (#156)
+            Assert.Equal(5, Regex.Matches(await GetAsync("/optimal.html"), @"<input type=""date""").Count);
         }
 
         // The first year the plan may start: the page's ranges and the server's rule agree

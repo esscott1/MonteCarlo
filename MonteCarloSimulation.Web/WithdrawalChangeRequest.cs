@@ -16,9 +16,11 @@ namespace MonteCarloSimulation.Web
 
         // Each row's checks, keyed withdrawalChanges[i].<field>, and at most WithdrawalChange.MaxChanges rows. A row starts
         // in year 1 or later (year 0 is the Monthly Withdrawal's) and inside the horizon (MoneyArrival.LastYear), checked
-        // once the plan start date and the horizon are valid themselves; each year can have only one row.
+        // once the plan start date and the horizon are valid themselves; each year can have only one row. Its amount is
+        // non-negative unless `allowNegative`: the Optimal page's rows are changes, plus or minus (OptimalRequest).
         public static void Validate(
-            IReadOnlyList<WithdrawalChangeRequest>? rows, DateOnly retirementDate, int years, bool horizonValid, Dictionary<string, string> errors)
+            IReadOnlyList<WithdrawalChangeRequest>? rows, DateOnly retirementDate, int years, bool horizonValid, Dictionary<string, string> errors,
+            bool allowNegative = false)
         {
             if (rows is null) return;
             if (rows.Count > WithdrawalChange.MaxChanges)
@@ -31,7 +33,7 @@ namespace MonteCarloSimulation.Web
             {
                 var row = rows[i];
                 if (row is null) { errors[$"withdrawalChanges[{i}]"] = "Must be non-negative."; continue; }
-                if (row.Amount < 0) errors[$"withdrawalChanges[{i}].amount"] = "Must be non-negative.";
+                if (!allowNegative && row.Amount < 0) errors[$"withdrawalChanges[{i}].amount"] = "Must be non-negative.";
                 if (row.Year < 1 || (last is int max && row.Year > max))
                     errors[$"withdrawalChanges[{i}].year"] = $"Must be between 1 and {last ?? 1} years after the plan starts.";
                 else

@@ -124,6 +124,14 @@ namespace MonteCarloSimulation.Core.Tests
             return parameters;
         }
 
+        // The Optimizer page's changes (#156): cumulative offsets from Withdrawal, one taking a year's spending to 0
+        private static SimulationParameters WithWithdrawalOffsets(SimulationParameters parameters)
+        {
+            parameters.WithdrawalChanges = [new WithdrawalChange(4, 25_000), new WithdrawalChange(12, -60_000), new WithdrawalChange(25, -200_000)];
+            parameters.WithdrawalChangesAreOffsets = true;
+            return parameters;
+        }
+
         private static SimulationParameters Married(SimulationParameters parameters)
         {
             parameters.FilingStatus = FilingStatus.MarriedJoint;
@@ -171,7 +179,9 @@ namespace MonteCarloSimulation.Core.Tests
                 // A married couple paid more than they spend: the contributions come out of the pay's surplus
                 Married(WithJob(Parameters(new DateOnly(1966, 9, 30), new DateOnly(2027, 1, 1), 70_000))),
                 // Graduated withdrawals: more spending behind the 59.5 gate (BridgeAware counts it), less later
-                WithWithdrawalChanges(Parameters(new DateOnly(1975, 9, 30), new DateOnly(2027, 1, 1), 95_000))
+                WithWithdrawalChanges(Parameters(new DateOnly(1975, 9, 30), new DateOnly(2027, 1, 1), 95_000)),
+                // Withdrawal changes as offsets (the Optimizer page's): more behind the gate, less later, then nothing
+                WithWithdrawalOffsets(Parameters(new DateOnly(1975, 9, 30), new DateOnly(2027, 1, 1), 95_000))
             };
             var strategy = WithdrawalStrategies.For(order);
             var ceiling = ConversionTargets.CeilingFor(target);

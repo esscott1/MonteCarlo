@@ -417,9 +417,12 @@ namespace MonteCarloSimulation.Core
         }
 
         // The year's planned spending in today's dollars, before inflation and proration: the graduated withdrawal in force
-        // (scaled while the Optimizer searches), else Withdrawal - exactly today's operand without graduated withdrawals.
+        // (scaled while the Optimizer searches), or with changes as offsets (the Optimizer page's) Withdrawal plus the
+        // offset in force, never below 0; else Withdrawal - exactly today's operand without graduated withdrawals.
         private static double PlannedWithdrawal(SimulationParameters parameters, RetirementYear year) =>
-            year.WithdrawalChange is double amount ? amount * parameters.WithdrawalChangeScale : parameters.Withdrawal;
+            year.WithdrawalChange is double amount
+                ? (parameters.WithdrawalChangesAreOffsets ? Math.Max(0, parameters.Withdrawal + amount) : amount * parameters.WithdrawalChangeScale)
+                : parameters.Withdrawal;
 
         // One simulated year's return: the asset mix's blended return when the parameters have one, else a single
         // normal draw from Mean/StdDev (the Optimal page's and the Strategy Lab's presets).

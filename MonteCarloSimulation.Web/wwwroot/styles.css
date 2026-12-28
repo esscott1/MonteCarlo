@@ -487,8 +487,9 @@ body.wide {
     display: none;
 }
 
-/* The Graduated Withdrawals tab (Scenario runner): up to five changes (app.js addWithdrawalChangeRow), each a box headed
-   "Change 1" with its monthly amount and year side by side, and the calendar year it starts in under them */
+/* The Graduated Withdrawals tab (Scenario runner and Optimizer): up to five changes (app.js addWithdrawalChangeRow,
+   optimal.js addChangeRow), each a box headed "Change 1" with its monthly amount and year side by side, and lines under
+   them: the age it starts at and, on the Optimizer, the running change and the amount the last result gives */
 .graduated-head {
     margin: 0;
 }
@@ -514,11 +515,15 @@ body.wide {
     padding: 0.5rem 0.75rem 0.75rem;
 }
 
-.graduated-when {
+.graduated-when,
+.graduated-running,
+.graduated-result {
     flex-basis: 100%;
 }
 
-.graduated-when:empty {
+.graduated-when:empty,
+.graduated-running:empty,
+.graduated-result:empty {
     display: none;
 }
 
