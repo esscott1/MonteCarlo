@@ -47,6 +47,8 @@ export default defineConfig({
         timezoneId: 'America/Denver',
         trace: 'retain-on-failure',
         screenshot: 'on',
+        // A step that can't happen fails in 10 s, not at the test's 60 s timeout
+        actionTimeout: 10_000,
     },
     projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
     webServer: {

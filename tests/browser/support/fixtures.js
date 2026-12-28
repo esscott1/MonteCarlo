@@ -23,7 +23,22 @@ async function guard(context, use, testInfo) {
 // The browser-context options of the project (playwright.config.js use), for contexts the fixtures make themselves
 const contextOptions = ({ baseURL, viewport, colorScheme, locale, timezoneId }) => ({ baseURL, viewport, colorScheme, locale, timezoneId });
 
+// On the owner's Windows machine, the first page loads in a newly started browser can stall for 10-70 s: the page and its
+// stylesheet arrive, its scripts not until later (measured 2026-12-28 with and without the request guard; Norton 360 runs
+// there, and CI on Linux never stalls). So each worker loads both pages once before its first test, waiting for them as
+// long as 2 minutes, and no test pays for the stall. Not a retry: nothing is checked here, and a failed load fails setup.
+async function warmUp({ browser }, use, workerInfo) {
+    const context = await browser.newContext({ baseURL: workerInfo.project.use.baseURL });
+    await context.route('**/*', (route) => (route.request().url().startsWith(`${BASE_URL}/`) ? route.continue() : route.abort('blockedbyclient')));
+    const page = await context.newPage();
+    for (const url of ['/index.html', '/optimal.html']) await page.goto(url, { waitUntil: 'load', timeout: 120_000 });
+    await context.close();
+    await use();
+}
+
 export const test = base.extend({
+    warmUp: [warmUp, { scope: 'worker', auto: true, timeout: 150_000 }],
+
     context: async ({ context }, use, testInfo) => guard(context, use, testInfo),
 
     freePage: async ({ browser }, use, testInfo) => {
