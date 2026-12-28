@@ -489,7 +489,8 @@ namespace MonteCarloSimulation.Web.Tests
 
         // --- The Annuity tab: Plus, its COLA Pro ---
 
-        // A DIA paying $2,600 a month from a little over two years out, with the default $400,000 basis
+        // A DIA bought with $350,000 of after-tax money on 2027-06-01, paying $2,600 a month from 2029-02-01 (after 59½,
+        // 2029-01-07, so a Tax Deferred one may have the COLA too)
         private static RunRequest WithAnnuity(RunRequest request, bool cola = false)
         {
             request.Annuities =
@@ -497,10 +498,13 @@ namespace MonteCarloSimulation.Web.Tests
                 new AnnuityRequest
                 {
                     MonthlyAmount = 2_600,
-                    Investment = 400_000,
+                    // Well within what Brokerage can pay in June of the first year, so every market buys it in full
+                    Investment = 200_000,
                     Type = "dia",
-                    StartDate = DateOnly.FromDateTime(DateTime.Today).AddYears(2).AddMonths(1),
-                    Cola = cola
+                    StartDate = new DateOnly(2029, 2, 1),
+                    Cola = cola,
+                    PaidWith = "afterTax",
+                    PurchaseDate = new DateOnly(2027, 6, 1)
                 }
             ];
             return request;
@@ -518,7 +522,10 @@ namespace MonteCarloSimulation.Web.Tests
 
             // Two annuities, only the second with a COLA: the COLA is named on its own row
             var two = WithAnnuity(FreeRunRequest());
-            two.Annuities = [.. two.Annuities, new AnnuityRequest { MonthlyAmount = 900, Investment = 150_000, Type = "spia", Cola = true }];
+            two.Annuities = [.. two.Annuities, new AnnuityRequest
+            {
+                MonthlyAmount = 900, Investment = 150_000, Type = "spia", Cola = true, PaidWith = "taxDeferred", PurchaseDate = new DateOnly(2030, 1, 1)
+            }];
             var twoErrors = await ErrorsAsync(await PostAsync(app, "/api/run", two), HttpStatusCode.Forbidden);
             Assert.True(twoErrors.TryGetProperty("annuities", out _));
             Assert.True(twoErrors.TryGetProperty("annuities[1].cola", out _));
@@ -597,7 +604,7 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             var annuity = body.RootElement.GetProperty("parameters").GetProperty("annuities")[0];
-            Assert.Equal(400_000, annuity.GetProperty("basis").GetDouble());
+            Assert.Equal(200_000, annuity.GetProperty("basis").GetDouble());
             Assert.Equal(0, annuity.GetProperty("annualIncrease").GetDouble());
             var years = body.RootElement.GetProperty("output").GetProperty("result").GetProperty("runs")[0].GetProperty("years").EnumerateArray().ToList();
             Assert.Equal(0, years[0].GetProperty("annuityIncome").GetDouble());
@@ -619,34 +626,35 @@ namespace MonteCarloSimulation.Web.Tests
             using var app = App();
             string cookie = await UnlockAsync(Client(app), "pro", ProCode);
             var request = WithAnnuity(FreeRunRequest(), cola: true);
-            request.Annuities[0].TaxDeferred = true;
+            request.Annuities[0].PaidWith = "taxDeferred";
 
             using var response = await PostAsync(app, "/api/run", request, cookie);
 
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             var annuity = body.RootElement.GetProperty("parameters").GetProperty("annuities")[0];
-            Assert.Equal(0, annuity.GetProperty("basis").GetDouble()); // in a tax-deferred account: every payment taxed
+            Assert.Equal(0, annuity.GetProperty("basis").GetDouble()); // bought with Tax Deferred money: every payment taxed
             Assert.Equal(0.02, annuity.GetProperty("annualIncrease").GetDouble());
         }
 
         [Fact]
-        public async Task ADiaStartingWithinTwoYears_IsA400_ButASpiaIgnoresTheDate()
+        public async Task ADiaStartingMoreThanTwoYearsAfterItsPurchase_IsA400_ButASpiaIgnoresTheDate()
         {
             using var app = App();
             string cookie = await UnlockAsync(Client(app), "plus", PlusCode);
-            var tooSoon = WithAnnuity(FreeRunRequest());
-            tooSoon.Annuities[0].StartDate = DateOnly.FromDateTime(DateTime.Today).AddYears(1);
+            var tooLate = WithAnnuity(FreeRunRequest());
+            tooLate.Annuities[0].StartDate = new DateOnly(2029, 6, 2);
 
-            var errors = await ErrorsAsync(await PostAsync(app, "/api/run", tooSoon, cookie), HttpStatusCode.BadRequest);
-            Assert.Equal("A DIA's payments must start at least 2 years from today.", errors.GetProperty("annuities[0].startDate")[0].GetString());
+            var errors = await ErrorsAsync(await PostAsync(app, "/api/run", tooLate, cookie), HttpStatusCode.BadRequest);
+            Assert.Equal("A planned DIA's payments must start after its purchase date, no more than 2 years after it, and before the plan ends.",
+                errors.GetProperty("annuities[0].startDate")[0].GetString());
 
-            tooSoon.Annuities[0].Type = "spia";
-            using var spia = await PostAsync(app, "/api/run", tooSoon, cookie);
+            tooLate.Annuities[0].Type = "spia";
+            using var spia = await PostAsync(app, "/api/run", tooLate, cookie);
             Assert.Equal(HttpStatusCode.OK, spia.StatusCode);
             using var body = JsonDocument.Parse(await spia.Content.ReadAsStringAsync());
-            // A SPIA pays from the Retire On date
-            Assert.Equal("2027-01-01", body.RootElement.GetProperty("parameters").GetProperty("annuities")[0].GetProperty("firstPayment").GetString());
+            // A SPIA pays from its purchase date
+            Assert.Equal("2027-06-01", body.RootElement.GetProperty("parameters").GetProperty("annuities")[0].GetProperty("firstPayment").GetString());
         }
 
         [Theory]
