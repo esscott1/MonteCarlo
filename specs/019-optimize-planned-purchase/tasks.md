@@ -163,10 +163,13 @@ The owner's decision: "only keep the planned purchase if it actually gets bought
 - The note: the replacement sentence no longer lists the purchases; it follows the sentences that already describe them (`replacedOne`/`replaced`, `removed`/`removedUnbought`, `unboughtWhy`), so each purchase is described once and nothing else said changed.
 - One earlier test changed: `AGoodRate_BuysAfterTheMoneyArrives_FromBrokerage_AndThePlanIsThatPurchasesOwnSearch` compared Optimize's plan with Optimize run again on the template holding its arrival purchase. That purchase is a planned one in the template, bought in full in fewer than 82.5% of the markets, so the second Optimize now replaces it and the two differ (age 69 against 68). The test means the plan search on that template, so it now calls `SpendingOptimizer.PlanOnly` (the plan search alone, internal, for tests). Optimize's own arrival purchases aren't planned purchases and aren't affected.
 - Suites (Release, Git Bash): Core 394, StrategyLab 27, Optimizer 119, Web 378, all passed; Node 155 passed.
-- [ ] T033 Hash probe again (copied in, then deleted): identical to T005's.
-- [ ] T034 Timing as T023 (fastest of 8 alternated, Release, Plus). At most 2.26×; above about 2.5×, report.
-- [ ] T035 Browser check of the owner's scenario (English and Spanish): the Annuity tab, the note, and how many runs pay each row.
-- [ ] T036 CLAUDE.md. Commit, push, CI green, PR body updated (`Closes #151` kept). Stop before gate 4.
+- [X] T033 Hash probe again (copied in, then deleted): identical to T005's.
+  **Record**: on 7a1b3d6, all five hashes identical to T005's (runner defaults, Tax Deferred arrival, owned annuity, Optimal defaults, Optimal with the mix chosen).
+- [X] T034 Timing as T023 (fastest of 8 alternated, Release, Plus). At most 2.26×; above about 2.5×, report.
+  **Record** (over 2.26×, under 2.5×; reported to the owner, the rule unchanged): the owner's scenario, the T006 build (cc98304, 56 steps) 0.61 s against 7a1b3d6 (112 steps) 1.51 s: **2.47×**. Measured the same way at the same time, 2073afb (Phase 5, 112 steps) took 1.37 s against 7a1b3d6's 1.48 s (1.09×), so Phase 5 alone is about 2.23× today, matching T023's 2.26×, and the bought-in-full count adds about 0.1 s. Both results spend the same; 7a1b3d6 replaces the 2030 row (bought in full on 0% of the paths).
+- [X] T035 Browser check of the owner's scenario (English and Spanish): the Annuity tab, the note, and how many runs pay each row.
+  **Record**: the 2030 row is gone. The Annuity tab holds Optimize's two purchases: an annuity bought at the plan start with Tax Deferred money (shown as owned, Tax Deferred lowered to 0), paid in 20 of 20 runs, and one planned from Brokerage on 2038-01-01, bought in full in 16 of 20 runs, in part in 1, and 3 runs fell short before buying it. The note describes each purchase once, then "They replace your … annuity planned with Tax Deferred money on Jan 1, 2030, which the plan could pay for in full in only 0.0% of its simulated markets.", in Spanish too; no console errors.
+- [X] T036 CLAUDE.md. Commit, push, CI green, PR body updated (`Closes #151` kept). Stop before gate 4.
 
 ---
 
