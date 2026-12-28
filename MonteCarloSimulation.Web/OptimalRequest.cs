@@ -41,6 +41,10 @@ namespace MonteCarloSimulation.Web
         // The Asset Classes tab's "Let the Optimizer choose the mix" (Plus: optimizer-full): the Optimizer also chooses the
         // stocks/bonds/cash allocation, starting from (and compared with) the one sent. Omitted means false.
         public bool OptimizeMix { get; set; }
+        // The Graduated Withdrawals tab (Plus): 0-5 changes, each an annual signed change to the spending from its year
+        // (WithdrawalChangeRequest's shape, its amount a change, not a total), building on each other in year order
+        // (WithdrawalOffsets). The spend found is the starting amount.
+        public List<WithdrawalChangeRequest> WithdrawalChanges { get; set; } = [];
 
         public bool AnnuitantIsFemale => string.Equals(AnnuitySex?.Trim(), "female", StringComparison.OrdinalIgnoreCase);
 
@@ -62,6 +66,7 @@ namespace MonteCarloSimulation.Web
             if (InitialBrokerageUnrealizedGain < 0) errors["initialBrokerageUnrealizedGain"] = "Must be non-negative.";
             MoneyArrivalRequest.Validate(MoneyArrivals, RetirementDate, Years, retirementValid && Years is > 0 and <= 100, errors);
             EmploymentRequest.Validate(Employment, RetirementDate, Years, retirementValid && Years is > 0 and <= 100, errors);
+            WithdrawalChangeRequest.Validate(WithdrawalChanges, RetirementDate, Years, retirementValid && Years is > 0 and <= 100, errors, allowNegative: true);
             if (SocialSecurityAt62 < 0 || SocialSecurityAt67 < 0 || SocialSecurityAt70 < 0)
                 errors["socialSecurity"] = "Social Security amounts must be non-negative.";
             else if (SocialSecurityAt62 > SocialSecurityAt67 || SocialSecurityAt67 > SocialSecurityAt70)
@@ -131,29 +136,32 @@ namespace MonteCarloSimulation.Web
         public OptimizationInputs ToInputs(AnnuityPurchaseOptions? purchase = null)
         {
             var mix = ToAssetMix();
+            var template = new SimulationParameters
+            {
+                Years = Years,
+                Iterations = 1,
+                Birthdate = Birthdate,
+                RetirementDate = RetirementDate,
+                InitialTaxableBalance = InitialTaxableBalance,
+                InitialRothBasis = InitialRothBasis,
+                InitialRothUnrealizedGain = InitialRothUnrealizedGain,
+                InitialBrokerageBasis = InitialBrokerageBasis,
+                InitialBrokerageUnrealizedGain = InitialBrokerageUnrealizedGain,
+                MoneyArrivals = MoneyArrivalRequest.ToArrivals(MoneyArrivals),
+                Employment = EmploymentRequest.ToEmployment(Employment),
+                FilingStatus = FilingStatusInput.Of(this),
+                AnnualStandardDeduction = AnnualStandardDeduction,
+                EnableRothConversions = EnableRothConversions,
+                Mean = mix.ExpectedReturn,
+                StdDev = mix.StdDev,
+                AssetMix = mix,
+                ScenarioDescription = MixDescription()
+            };
+            // The Graduated Withdrawals tab's changes, kept at their exact dollars by every spend tried
+            if (WithdrawalChanges.Count > 0) WithdrawalOffsets.Apply(template, WithdrawalChangeRequest.ToChanges(WithdrawalChanges));
             return new OptimizationInputs
             {
-                Template = new SimulationParameters
-                {
-                    Years = Years,
-                    Iterations = 1,
-                    Birthdate = Birthdate,
-                    RetirementDate = RetirementDate,
-                    InitialTaxableBalance = InitialTaxableBalance,
-                    InitialRothBasis = InitialRothBasis,
-                    InitialRothUnrealizedGain = InitialRothUnrealizedGain,
-                    InitialBrokerageBasis = InitialBrokerageBasis,
-                    InitialBrokerageUnrealizedGain = InitialBrokerageUnrealizedGain,
-                    MoneyArrivals = MoneyArrivalRequest.ToArrivals(MoneyArrivals),
-                    Employment = EmploymentRequest.ToEmployment(Employment),
-                    FilingStatus = FilingStatusInput.Of(this),
-                    AnnualStandardDeduction = AnnualStandardDeduction,
-                    EnableRothConversions = EnableRothConversions,
-                    Mean = mix.ExpectedReturn,
-                    StdDev = mix.StdDev,
-                    AssetMix = mix,
-                    ScenarioDescription = MixDescription()
-                },
+                Template = template,
                 SocialSecurity = new SocialSecurityCurve(SocialSecurityAt62, SocialSecurityAt67, SocialSecurityAt70),
                 Paths = Paths ?? SpendingOptimizer.DefaultPaths,
                 Purchase = purchase,

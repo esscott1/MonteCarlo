@@ -545,6 +545,19 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Equal(HttpStatusCode.OK, plain.StatusCode);
         }
 
+        // The Optimal page's withdrawal changes (#156) are Plus too
+        [Fact]
+        public async Task AFreeVisitor_SendingOptimalWithdrawalChanges_GetsA403OnEachRow()
+        {
+            using var app = App();
+            var request = FreeOptimalRequest();
+            request.WithdrawalChanges = [new WithdrawalChangeRequest { Year = 8, Amount = -12_000 }];
+
+            var errors = await ErrorsAsync(await PostAsync(app, "/api/optimal", request), HttpStatusCode.Forbidden);
+
+            Assert.Equal("Graduated withdrawals are a Plus feature.", errors.GetProperty("withdrawalChanges[0]")[0].GetString());
+        }
+
         [Fact]
         public async Task APlusVisitor_MaySendGraduatedWithdrawals()
         {

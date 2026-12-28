@@ -72,12 +72,15 @@ namespace MonteCarloSimulation.Web
             return errors;
         }
 
-        // The Scenario runner's Graduated Withdrawals tab is Plus: every row is refused without it
-        public static Dictionary<string, string> LockedWithdrawalChanges(RunRequest request, Access access)
+        // The Graduated Withdrawals tab is Plus, on the Scenario runner and the Optimal page: every row is refused without it
+        public static Dictionary<string, string> LockedWithdrawalChanges(RunRequest request, Access access) =>
+            LockedWithdrawalChanges(request.WithdrawalChanges, access);
+
+        public static Dictionary<string, string> LockedWithdrawalChanges(IReadOnlyList<WithdrawalChangeRequest> rows, Access access)
         {
             var errors = new Dictionary<string, string>();
             if (access.Can(Features.GraduatedWithdrawals)) return errors;
-            for (int i = 0; i < request.WithdrawalChanges.Count; i++)
+            for (int i = 0; i < rows.Count; i++)
                 errors[$"withdrawalChanges[{i}]"] = "Graduated withdrawals are a Plus feature.";
             return errors;
         }
