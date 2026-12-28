@@ -80,29 +80,17 @@ namespace MonteCarloSimulation.Optimizer
     // One purchase to weigh: a size, level or with the COLA, and how it's paid for
     public sealed record AnnuityCandidate(double Amount, bool Cola, AnnuityFunding Funding = AnnuityFunding.TaxDeferred);
 
-    // What a purchase takes from each of the household's balances (as SimulationParameters holds them): BrokerageSaleTax
-    // is the estimated tax on the gains the Brokerage sale realizes, part of what it takes from Brokerage
-    public sealed record AnnuitySource(
-        AnnuityFunding Funding,
-        double FromTaxDeferred,
-        double FromBrokerageBasis,
-        double FromBrokerageGain,
-        double BrokerageSaleTax,
-        double FromRothBasis,
-        double FromRothGain);
-
     // What the search decided. Amount 0 means no purchase raised the spend (and MonthlyPayment is 0). SpendWithout and
     // SpendWith are the recommended midpoint (the survival range's, 82.5% by default) annual spends without and with the purchase (equal with none);
     // MoneyLeftWithout and MoneyLeftWith the median after-tax money left at the end of the window, over every path,
     // each at its own recommended spend (a failed path counts as 0). AmountsConsidered is how many purchases were tried
     // (each size once, or twice when COLAs were weighed too, for each way of paying). MonthlyPayment is the first payment;
-    // AnnualIncrease the bought annuity's COLA (Annuity.ColaIncrease), 0 for a level one. Source says what the purchase
-    // took from each balance (null with none), so a page can show it and add it back. PurchaseDate is the day it's bought
-    // (the Retire On date for a purchase with today's balances); ArrivalIndex the money-arriving row it's bought after,
-    // null for the Retire On purchase. A purchase after money arrives is paid from the account that money landed in, in
-    // each market, so it takes nothing from the balances entered for the Retire On date: its Source amounts are 0, its
-    // Funding saying which account pays (Tax Deferred, or Brokerage for after-tax money). Its spends and money left are
-    // the plan's before and after it.
+    // AnnualIncrease the bought annuity's COLA (Annuity.ColaIncrease), 0 for a level one. Funding is the money that
+    // pays (Tax Deferred, or after-tax money: Brokerage first, then Roth; null with none). PurchaseDate is the day it's
+    // bought (the Retire On date for the purchase with today's balances); ArrivalIndex the money-arriving row it's bought
+    // after, null for the Retire On purchase. Every purchase is a planned one that the plan's engine runs make in each
+    // market on its date, so nothing is taken from the balances entered in advance (#159). A purchase after money
+    // arrives is paid from the account that money landed in. Its spends and money left are the plan's before and after it.
     public sealed record AnnuityPurchaseDecision(
         double Amount,
         double MonthlyPayment,
@@ -114,7 +102,7 @@ namespace MonteCarloSimulation.Optimizer
         double MoneyLeftWith,
         int AmountsConsidered,
         double AnnualIncrease = 0,
-        AnnuitySource? Source = null,
+        AnnuityFunding? Funding = null,
         DateOnly? PurchaseDate = null,
         int? ArrivalIndex = null);
 

@@ -51,8 +51,9 @@ namespace MonteCarloSimulation.Optimizer
 
             double assets = _parameters.InitialTaxableBalance + _parameters.InitialRothBasis + _parameters.InitialRothUnrealizedGain
                 + _parameters.InitialBrokerageBasis + _parameters.InitialBrokerageUnrealizedGain + MoneyArrival.Total(_parameters.MoneyArrivals);
-            // An annuity's payments and a job's pay over the window too (0 without them)
-            double annuity = _timeline.Sum(year => year.AnnuityIncome);
+            // Every annuity's payments (at their full price: each is bought, #159) and a job's pay over the window too
+            // (0 without them)
+            double annuity = _timeline.Sum(year => year.Planned is { } planned ? planned.Income.Sum(each => each.Income) : 0);
             double wages = _timeline.Sum(year => year.WageIncome);
             _initialUpperBound = Math.Max(1_000, assets + 12 * monthlyBenefit * _parameters.Years + annuity + wages);
         }
