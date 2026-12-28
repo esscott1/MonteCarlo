@@ -35,10 +35,17 @@ test('the replaced rows are dropped, the others kept in order', () => {
 });
 
 test('each replaced row gives its number as entered, price, date and account, in the order decided', () => {
-    const optimum = { replacedPurchases: [{ annuityIndex: 2 }, { annuityIndex: 1 }] };
+    const optimum = { replacedPurchases: [{ annuityIndex: 2, unbought: false, boughtInFullShare: 1 }, { annuityIndex: 1, unbought: false, boughtInFullShare: 0.9 }] };
     assert.deepEqual(plain(kept(entered, optimum).replaced), [
-        { n: 3, price: 150_000, date: '2032-01-01', account: 'brokerage' },
-        { n: 2, price: 400_000, date: '2030-01-01', account: 'taxDeferred' },
+        { n: 3, price: 150_000, date: '2032-01-01', account: 'brokerage', unbought: false, boughtInFull: 1 },
+        { n: 2, price: 400_000, date: '2030-01-01', account: 'taxDeferred', unbought: false, boughtInFull: 0.9 },
+    ]);
+});
+
+test('a row replaced because it was rarely bought says so, with the share of markets that bought it in full', () => {
+    const optimum = { replacedPurchases: [{ annuityIndex: 1, spendIfKept: 3, spendIfReplaced: 2, boughtInFullShare: 0.05, unbought: true }] };
+    assert.deepEqual(plain(kept(entered, optimum).replaced), [
+        { n: 2, price: 400_000, date: '2030-01-01', account: 'taxDeferred', unbought: true, boughtInFull: 0.05 },
     ]);
 });
 

@@ -237,6 +237,36 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Equal(JsonSerializer.Serialize(SpendingOptimizer.Optimize(inputs).Optimum, AppJsonOptions), optimum.GetRawText());
         }
 
+        // #151, QE: the owner's scenario - a planned 400,000 Tax Deferred SPIA on 2030-01-01, which the plan's withdrawals
+        // and conversions leave unpaid in most markets - must never come back with that row kept. It's replaced or removed,
+        // marked as not bought often enough (bought in full on under 82.5% of Optimize's own paths, which the Optimizer's
+        // tests measure path by path).
+        [Fact]
+        public async Task OwnersScenario_ThePlannedRowIsReplaced_NotKeptUnbought()
+        {
+            var request = DefaultRequest();
+            request.Annuities =
+            [
+                new AnnuityRequest
+                {
+                    MonthlyAmount = 2_600, Investment = 400_000, Type = "spia", PaidWith = "taxDeferred", PurchaseDate = new DateOnly(2030, 1, 1)
+                }
+            ];
+
+            using var response = await PostAsync("/api/run/optimize", request);
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var events = Events(await response.Content.ReadAsStringAsync());
+            Assert.Equal("result", TypeOf(events[^2]));
+            var optimum = events[^2].GetProperty("optimum");
+            JsonElement? row = optimum.TryGetProperty("replacedPurchases", out var list)
+                ? list.EnumerateArray().Where(r => r.GetProperty("annuityIndex").GetInt32() == 0).Cast<JsonElement?>().FirstOrDefault()
+                : null;
+            Assert.True(row is not null, "the planned 2030 Tax Deferred row came back kept");
+            Assert.True(row!.Value.TryGetProperty("unbought", out var unbought) && unbought.GetBoolean(), "replaced, but not marked unbought");
+            Assert.True(row.Value.GetProperty("boughtInFullShare").GetDouble() < 0.825);
+        }
+
         [Fact]
         public async Task AScenarioThatOwnsAnAnnuity_StillWeighsBuyingMore_AddedBesideIt()
         {

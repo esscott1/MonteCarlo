@@ -1417,6 +1417,123 @@ namespace MonteCarloSimulation.Optimizer.Tests
             Assert.All(inFull, count => Assert.True(count > 0, $"bought in full in {count} of 300 markets"));
         }
 
+        // --- Keep a planned purchase only when it's bought (#151, QE / FR-009) ---
+
+        // The owner's scenario of #151 as the runner's Optimize sends it: the runner's defaults and a planned 400,000 Tax
+        // Deferred SPIA paying 2,600 a month on 2030-01-01, which the plan's withdrawals and conversions leave unpaid in most
+        // markets
+        private static OptimizationInputs OwnersScenario(int paths = 60)
+        {
+            var template = Mixed();
+            template.Years = 40;
+            template.Birthdate = new DateOnly(1969, 7, 7);
+            template.RetirementDate = new DateOnly(2027, 1, 1);
+            template.InitialTaxableBalance = 1_000_000;
+            template.InitialRothBasis = 15_000;
+            template.InitialRothUnrealizedGain = 5_000;
+            template.InitialBrokerageBasis = 100_000;
+            template.InitialBrokerageUnrealizedGain = 300_000;
+            template.MoneyArrivals = [new MoneyArrival(1_000_000, 10)];
+            var date = new DateOnly(2030, 1, 1);
+            template.Annuities = [new Annuity { MonthlyPayment = 2_600, FirstPayment = date, Purchase = new PlannedPurchase(date, PurchaseSource.TaxDeferred, 400_000) }];
+            return new OptimizationInputs
+            {
+                Template = template,
+                SocialSecurity = SocialSecurityCurve.FromClaim(template.Birthdate, new DateOnly(2031, 7, 7), 2_750),
+                Paths = paths,
+                Purchase = new AnnuityPurchaseOptions(560, "2026-10-01", ConsiderCola: true, ConsiderAfterTax: true, ArrivalRates: [700])
+            };
+        }
+
+        // Each kept planned purchase (by its index in the template's annuities) and the share of the search's own seeded
+        // paths on which the plan Optimize returns buys it in full on its date, run through the engine at the recommended
+        // claiming age, order, conversion line and midpoint spend. Measured here independently of the Optimizer's own count.
+        private static Dictionary<int, double> KeptBoughtInFull(OptimizationInputs inputs, SpendOptimum optimum)
+        {
+            var template = inputs.Template;
+            var replaced = ReplacedIndexes(optimum);
+            var keptIndexes = Enumerable.Range(0, template.Annuities.Count).Where(i => !replaced.Contains(i)).ToList();
+            var plan = ParametersCopy.Of(template);
+            plan.Annuities = keptIndexes.Select(i => template.Annuities[i]).ToList();
+            var opportunities = AnnuityPurchase.ArrivalOpportunities(plan, inputs.Purchase!);
+            if (optimum.Purchase is { Amount: > 0 } now)
+                plan = AnnuityPurchase.Apply(plan, inputs.Purchase!, now.Amount, now.AnnualIncrease > 0, now.Source!.Funding);
+            foreach (var later in optimum.ArrivalPurchases)
+                plan = AnnuityPurchase.ApplyArrival(plan, opportunities.First(o => o.ArrivalIndex == later.ArrivalIndex), later.Amount, later.AnnualIncrease > 0);
+
+            var r = optimum.Recommended;
+            var simulator = new PathSimulator(plan, r.StartDate, r.MonthlyBenefit, r.WithdrawalStrategy, r.RothConversionTarget);
+            var inFull = new int[keptIndexes.Count];
+            for (int path = 0; path < inputs.Paths; path++)
+            {
+                var years = simulator.RunViaEngine(r.SpendAtMidpoint, path).Result.Runs[0].Years;
+                for (int k = 0; k < keptIndexes.Count; k++)
+                    if (years.Any(y => y.AnnuityPurchasedEach.Count > k && y.AnnuityPurchasedEach[k] > 0 && y.AnnuityPurchaseShareEach[k] >= 1 - 1e-9))
+                        inFull[k]++;
+            }
+            return keptIndexes
+                .Select((original, k) => (original, k))
+                .Where(x => template.Annuities[x.original].Purchase is not null)
+                .ToDictionary(x => x.original, x => (double)inFull[x.k] / inputs.Paths);
+        }
+
+        [Fact]
+        public void OwnersScenario_TheUnboughtPlannedPurchaseIsNotKept()
+        {
+            var inputs = OwnersScenario();
+
+            var optimum = SpendingOptimizer.Optimize(inputs).Optimum;
+
+            Assert.True(ReplacedIndexes(optimum).Contains(0),
+                $"the 2030 Tax Deferred purchase came back kept, bought in full on {KeptBoughtInFull(inputs, optimum).GetValueOrDefault(0):P1} of the search's paths");
+            var replaced = optimum.ReplacedPurchases!.Single(r => r.AnnuityIndex == 0);
+            Assert.True(replaced.Unbought);
+            Assert.True(replaced.BoughtInFullShare < SpendingOptimizer.KeepBoughtInFullShare);
+        }
+
+        [Fact]
+        public void KeptPlannedPurchases_AreBoughtInFullInAtLeast825PercentOfTheSearchsPaths()
+        {
+            OptimizationInputs[] scenarios =
+            [
+                OwnersScenario(),
+                WithPlanned(612, [GoodTaxDeferred(new DateOnly(2029, 1, 1))]),
+                WithPlanned(612, [GoodTaxDeferred(new DateOnly(2026, 1, 1))]),
+            ];
+            foreach (var inputs in scenarios)
+            {
+                var optimum = SpendingOptimizer.Optimize(inputs).Optimum;
+                foreach (var (index, share) in KeptBoughtInFull(inputs, optimum))
+                    Assert.True(share >= 0.825,
+                        $"planned purchase {index} on {inputs.Template.Annuities[index].Purchase!.Date} kept, bought in full on only {share:P1} of the search's {inputs.Paths} paths");
+            }
+        }
+
+        [Fact]
+        public void APlannedPurchaseBoughtInEveryMarket_IsStillKept()
+        {
+            // A generous rate on the plan start date: its price is there in every market
+            var inputs = WithPlanned(612, [GoodTaxDeferred(new DateOnly(2026, 1, 1))]);
+
+            var optimum = SpendingOptimizer.Optimize(inputs).Optimum;
+
+            Assert.Null(optimum.ReplacedPurchases);
+            Assert.Equal(1.0, KeptBoughtInFull(inputs, optimum)[0]);
+        }
+
+        [Fact]
+        public void Keepable_AtTheLine()
+        {
+            Assert.Equal(0.825, SpendingOptimizer.KeepBoughtInFullShare);
+            Assert.True(SpendingOptimizer.Keepable(825, 1000));
+            Assert.False(SpendingOptimizer.Keepable(824, 1000));
+            // The runner's 167 paths: 137.775 of them, so 138
+            Assert.True(SpendingOptimizer.Keepable(138, 167));
+            Assert.False(SpendingOptimizer.Keepable(137, 167));
+            Assert.True(SpendingOptimizer.Keepable(33, 40)); // exactly 82.5%
+            Assert.False(SpendingOptimizer.Keepable(32, 40));
+        }
+
         [Fact]
         public void ApplyArrival_AddsAPurchaseFromTheAccountTheMoneyLandedIn_AndKeepsTheAnnuitiesAlreadyThere()
         {

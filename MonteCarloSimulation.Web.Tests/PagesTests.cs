@@ -939,6 +939,9 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Contains("HandoffAnnuities.kept(", app);
             Assert.Contains("runner.handoff.replaced", app);
             Assert.Contains("runner.handoff.removed", app);
+            // A row replaced because it was rarely bought (QE) gives that reason
+            Assert.Contains("runner.handoff.removedUnbought", app);
+            Assert.Contains("runner.handoff.unboughtWhy", app);
         }
 
         // The Scenario runner's per-run table sorts by a column heading (#132): run-sort.js orders the runs by the figure each
