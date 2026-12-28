@@ -70,6 +70,7 @@ Each decision below settles something the spec left to the plan. Facts about the
 - **Rationale**: Playwright's own snapshot matchers compare images or exact text. Neither gives a per-element tolerance in px, so a small helper (about 100 lines) does what #139 did by hand. Using Playwright's own update flag means there's one update command for everything.
 - **Fonts**: the pages use Arial/Helvetica. Linux CI has no Arial, but Playwright's system packages install Liberation Sans, which has Arial's metrics. That's why one baseline with a small tolerance is realistic.
 - **Tolerance**: start at 3 px. The build records the baseline on Windows, runs it in CI, and sets the tolerance to the largest difference seen plus 1 px, with a floor of 2 px. If CI differs by more than 6 px, stop and report it to the owner before going on: it would mean the platforms don't draw alike and the clarified approach needs another look.
+  - **Outcome (2026-12-28)**: with the tolerance at 0, Windows repeated every measurement exactly and CI differed by 0.5 px on 37 elements and 1 px on 14 (money fields 1 px narrower), so the tolerance is 2 px.
 - **Alternatives**: a baseline per platform, or only Linux (both declined in clarify); image comparison (declined in clarify).
 
 ## R9. Window sizes for layouts

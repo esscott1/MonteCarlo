@@ -22,6 +22,8 @@ Arguments after `--` go to Playwright, for example `npm test -- flows/theme.spec
 - **No secrets**: the Plus access code exists only in the run's memory and the started app's environment.
 - **No waiting by time**: no test file contains `waitForTimeout` or `setTimeout`, and a guard test enforces it. Failed tests are not retried.
 - **No wording pinned**: expected text comes from `wwwroot/i18n/*.json`, and elements are found by role, id, `name` or `data-*`.
+- **Layout tolerance**: one, `TOLERANCE_PX` in `support/layout.js`, 2 px. Measured 2026-12-28: Windows repeats every measurement exactly, and Linux CI differs from the Windows baselines by at most 1 px.
+- **How it runs**: two workers at once. Each worker loads both pages once before its first test (a worker fixture in `support/fixtures.js`), because on the owner's Windows machine a new browser's first script loads can stall for up to a minute; that load checks nothing and isn't a retry. An action that can't happen fails in 10 s.
 - **Unchanged neighbours**: `dotnet test MonteCarlo.sln` and `node --test ".github/scripts/*.test.mjs" "tools/*/*.test.mjs"` neither run nor need the suite.
 
 ## Adding a browser test
@@ -35,4 +37,5 @@ Arguments after `--` go to Playwright, for example `npm test -- flows/theme.spec
 
 - **Where**: the `test` job of `.github/workflows/ci.yml`, on every pull request and on the agent pipeline's dispatched runs, after the Node tests.
 - **Fails when**: any browser test fails.
+- **Time**: about 1.5 minutes for the browser steps (packages, Chromium, the suite of 223 tests), measured 2026-12-28; under 5 minutes, so they stay in the `test` job.
 - **Artifact**: `browser-test-results` (the HTML report, screenshots, and traces of failures), uploaded pass or fail and kept 14 days.
