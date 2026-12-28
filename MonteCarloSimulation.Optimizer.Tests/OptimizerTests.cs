@@ -1018,26 +1018,153 @@ namespace MonteCarloSimulation.Optimizer.Tests
             late.MoneyArrivals = [new MoneyArrival(500_000, 29), new MoneyArrival(500_000, 28)];
             Assert.Equal([1], AnnuityPurchase.ArrivalOpportunities(late, options with { ArrivalRates = [700, 700] }).Select(o => o.ArrivalIndex));
 
-            // A purchase the scenario already plans from Brokerage that day isn't subtracted: the engine buys in order, so
-            // the later purchase buys the share Brokerage has left, which the search measures
-            var planned = Mixed();
-            planned.MoneyArrivals = [new MoneyArrival(500_000, 12)];
-            planned.Annuities =
-            [
-                new Annuity
-                {
-                    MonthlyPayment = 1_000, FirstPayment = new DateOnly(2039, 1, 1), Basis = 250_000,
-                    Purchase = new PlannedPurchase(new DateOnly(2039, 1, 1), PurchaseSource.Brokerage, 250_000)
-                }
-            ];
-            Assert.Equal(500_000, Assert.Single(AnnuityPurchase.ArrivalOpportunities(planned, options)).Available);
-
             // Every $100,000 step of the row, level and then with the COLA, paid the opportunity's way
             var candidates = AnnuityPurchase.ArrivalCandidates(opportunities[1], options);
             Assert.Equal(Enumerable.Range(1, 5).Select(k => k * 100_000.0).Concat(Enumerable.Range(1, 5).Select(k => k * 100_000.0)), candidates.Select(c => c.Amount));
             Assert.Equal(5, candidates.Count(c => c.Cola));
             Assert.All(candidates, c => Assert.Equal(AnnuityFunding.AfterTax, c.Funding));
             Assert.All(AnnuityPurchase.ArrivalCandidates(opportunities[1], options with { ConsiderCola = false }), c => Assert.False(c.Cola));
+        }
+
+        // --- A scenario's own planned purchases (#151): Optimize sizes its purchases from the money they leave ---
+
+        // A planned SPIA from `source` at `price` on `date`, paying $1,000 a month from then
+        private static Annuity Planned(PurchaseSource source, double price, DateOnly date) => new()
+        {
+            MonthlyPayment = 1_000, FirstPayment = date, Basis = source == PurchaseSource.TaxDeferred ? 0 : price,
+            Purchase = new PlannedPurchase(date, source, price)
+        };
+
+        [Fact]
+        public void Sizes_BesideAPlannedTaxDeferredPurchase_LeaveItsPrice()
+        {
+            var options = new AnnuityPurchaseOptions(612, "2026-10-01");
+            var template = Mixed(); // $900,000 Tax Deferred
+            var planned = Planned(PurchaseSource.TaxDeferred, 400_000, new DateOnly(2029, 1, 1));
+            template.Annuities = [planned];
+
+            // Only the $500,000 the planned purchase doesn't need
+            Assert.Equal(Enumerable.Range(1, 5).Select(k => k * 100_000.0), AnnuityPurchase.Amounts(template, options));
+            Assert.Equal(5, AnnuityPurchase.Candidates(template, options).Count(c => c.Funding == AnnuityFunding.TaxDeferred));
+
+            // A purchase still comes out of the real balance, and the planned purchase stays as it was
+            var bought = AnnuityPurchase.Apply(template, options, 500_000);
+            Assert.Equal(400_000, bought.InitialTaxableBalance);
+            Assert.Same(planned, bought.Annuities[0]);
+            Assert.Equal(2, bought.Annuities.Count);
+        }
+
+        [Fact]
+        public void AnAfterTaxPurchase_LeavesPlannedBrokerageAndRothMoney()
+        {
+            var options = new AnnuityPurchaseOptions(612, "2026-10-01", ConsiderAfterTax: true);
+            // Brokerage $200,000 basis + $200,000 gain, Roth $50,000 + $50,000, 60 on the Retire On date. A planned $200,000
+            // from Brokerage takes half of each; a planned $60,000 from Roth at 63 takes its gains first, then $10,000 of basis.
+            var template = Mixed();
+            template.Annuities =
+            [
+                Planned(PurchaseSource.Brokerage, 200_000, new DateOnly(2029, 1, 1)),
+                Planned(PurchaseSource.Roth, 60_000, new DateOnly(2029, 1, 1))
+            ];
+
+            var source = AnnuityPurchase.Source(template, 300_000, AnnuityFunding.AfterTax);
+            Assert.True(source.FromBrokerageBasis + source.FromBrokerageGain <= 200_000 + 1e-6);
+            Assert.Equal(source.FromBrokerageBasis, source.FromBrokerageGain, 6); // the half left is still half gain
+            Assert.Equal(40_000, source.FromRothBasis, 6);
+            Assert.Equal(0, source.FromRothGain);
+            // Brokerage nets a little under $200,000 and Roth adds its $40,000: two sizes (four without the planned purchases)
+            Assert.Equal(new[] { 100_000.0, 200_000 }, AnnuityPurchase.AfterTaxAmounts(template, options));
+
+            // Before 59½ on its date, a planned Roth purchase takes basis first: born 1970, 59 on 2029-01-01
+            var young = Mixed();
+            young.Birthdate = new DateOnly(1970, 1, 1);
+            young.Annuities = [Planned(PurchaseSource.Roth, 30_000, new DateOnly(2029, 1, 1))];
+            var youngSource = AnnuityPurchase.Source(young, 450_000, AnnuityFunding.AfterTax);
+            Assert.Equal(20_000, youngSource.FromRothBasis, 6);
+            Assert.Equal(0, youngSource.FromRothGain);
+
+            // The purchase still comes out of the real balances
+            var bought = AnnuityPurchase.Apply(template, options, 100_000, funding: AnnuityFunding.AfterTax);
+            Assert.Equal(150_000, bought.InitialBrokerageBasis, 6);
+            Assert.Equal(150_000, bought.InitialBrokerageUnrealizedGain, 6);
+            Assert.Equal(template.InitialRothBasis, bought.InitialRothBasis);
+        }
+
+        [Fact]
+        public void SetAside_CountsMoneyArrivingBeforeThePlannedDate()
+        {
+            // Tax Deferred $300,000, $500,000 more rolled over at the end of year 3 (2029), and a planned $600,000 from Tax
+            // Deferred in year 5: the rollover pays $500,000 of it first, so $100,000 of today's balance is set aside
+            var options = new AnnuityPurchaseOptions(612, "2026-10-01", ArrivalRates: [700]);
+            var template = Mixed();
+            template.InitialTaxableBalance = 300_000;
+            template.MoneyArrivals = [new MoneyArrival(500_000, 3, MoneyKind.TaxDeferred)];
+            template.Annuities = [Planned(PurchaseSource.TaxDeferred, 600_000, new DateOnly(2031, 6, 1))];
+
+            Assert.Equal(new[] { 100_000.0, 200_000 }, AnnuityPurchase.Amounts(template, options));
+            // The rollover is all spoken for, so there's nothing left to buy with after it arrives
+            Assert.Empty(AnnuityPurchase.ArrivalOpportunities(template, options));
+
+            // Money arriving after the planned date doesn't help it: today's balance pays it all
+            var late = Mixed();
+            late.InitialTaxableBalance = 300_000;
+            late.MoneyArrivals = [new MoneyArrival(500_000, 6, MoneyKind.TaxDeferred)];
+            late.Annuities = [Planned(PurchaseSource.TaxDeferred, 200_000, new DateOnly(2031, 6, 1))];
+            Assert.Equal(new[] { 100_000.0 }, AnnuityPurchase.Amounts(late, options));
+            Assert.Equal(500_000, Assert.Single(AnnuityPurchase.ArrivalOpportunities(late, options)).Available);
+        }
+
+        [Fact]
+        public void ArrivalOpportunities_LeaveAPlannedPurchasesShare()
+        {
+            // $500,000 after-tax arriving in year 12, bought with from 2039-01-01, and a planned $250,000 from Brokerage that
+            // day: the arrival pays for the planned purchase first, so $250,000 of it is left to buy with
+            var options = new AnnuityPurchaseOptions(612, "2026-10-01", ConsiderCola: true, ArrivalRates: [700]);
+            var template = Mixed();
+            template.MoneyArrivals = [new MoneyArrival(500_000, 12)];
+            template.Annuities = [Planned(PurchaseSource.Brokerage, 250_000, new DateOnly(2039, 1, 1))];
+
+            var opportunity = Assert.Single(AnnuityPurchase.ArrivalOpportunities(template, options));
+            Assert.Equal(250_000, opportunity.Available);
+            Assert.Equal(new[] { 100_000.0, 200_000 }, AnnuityPurchase.ArrivalCandidates(opportunity, options).Where(c => !c.Cola).Select(c => c.Amount));
+            // Today's Brokerage isn't touched by it
+            Assert.Equal(4, AnnuityPurchase.AfterTaxAmounts(template, options with { ConsiderAfterTax = true }).Count);
+        }
+
+        [Fact]
+        public void PlannedPurchasesNeedingTheWholeAccount_LeaveNoSizesFromIt()
+        {
+            // $900,000 Tax Deferred and $1,200,000 of planned purchases from it: nothing is free, and nothing is negative
+            var options = new AnnuityPurchaseOptions(612, "2026-10-01", ConsiderCola: true, ConsiderAfterTax: true);
+            var template = Mixed();
+            template.Annuities =
+            [
+                Planned(PurchaseSource.TaxDeferred, 900_000, new DateOnly(2028, 1, 1)),
+                Planned(PurchaseSource.TaxDeferred, 300_000, new DateOnly(2030, 1, 1))
+            ];
+
+            Assert.Empty(AnnuityPurchase.Amounts(template, options));
+            Assert.DoesNotContain(AnnuityPurchase.Candidates(template, options), c => c.Funding == AnnuityFunding.TaxDeferred);
+            // After-tax money is still there to buy with
+            Assert.Equal(4, AnnuityPurchase.AfterTaxAmounts(template, options).Count);
+        }
+
+        [Fact]
+        public void WithoutPlannedPurchases_SizesAreUnchanged()
+        {
+            // An owned annuity sets nothing aside: every size, source and opportunity is the plain template's
+            var options = new AnnuityPurchaseOptions(612, "2026-10-01", ConsiderCola: true, ConsiderAfterTax: true, ArrivalRates: [700]);
+            var plain = Mixed();
+            plain.MoneyArrivals = [new MoneyArrival(500_000, 4, MoneyKind.TaxDeferred)];
+            var owned = Mixed();
+            owned.MoneyArrivals = plain.MoneyArrivals;
+            owned.Annuities = [new Annuity { MonthlyPayment = 1_000, FirstPayment = owned.RetirementDate, Basis = 50_000 }];
+
+            Assert.Equal(AnnuityPurchase.Amounts(plain, options), AnnuityPurchase.Amounts(owned, options));
+            Assert.Equal(AnnuityPurchase.AfterTaxAmounts(plain, options), AnnuityPurchase.AfterTaxAmounts(owned, options));
+            Assert.Equal(AnnuityPurchase.Source(plain, 450_000, AnnuityFunding.AfterTax), AnnuityPurchase.Source(owned, 450_000, AnnuityFunding.AfterTax));
+            Assert.Equal(AnnuityPurchase.ArrivalOpportunities(plain, options), AnnuityPurchase.ArrivalOpportunities(owned, options));
+            Assert.Equal(500_000, Assert.Single(AnnuityPurchase.ArrivalOpportunities(owned, options)).Available);
         }
 
         [Fact]

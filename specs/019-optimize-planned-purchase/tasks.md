@@ -27,7 +27,7 @@
   - Read the result JSON with `TryGetProperty` only.
   - Assert, per account, that Optimize's purchases plus the planned rows not in `replacedPurchases` fit the balance plus money arriving before their dates, with a message naming both figures.
 - [X] T003 [US1] Run it alone on today's code and confirm it fails on the assertion. Record its name and actual message under "FR-001 record".
-- [ ] T004 [US1] Commit only that test file and this record: `#151 Failing test: Optimize starves a planned Tax Deferred purchase`. Push with `timeout 90 git push`. **No product code may change before this push.**
+- [X] T004 [US1] Commit only that test file and this record: `#151 Failing test: Optimize starves a planned Tax Deferred purchase`. Push with `timeout 90 git push`. **No product code may change before this push.**
 
 **FR-001 record**: on HEAD 5f22b18 (no product code changed), `dotnet test MonteCarloSimulation.Web.Tests --filter "FullyQualifiedName~OptimizeWithAPlannedTaxDeferredPurchase_NeverStarvesIt"` fails on its assertion (Failed: 1, Passed: 0) with:
 
@@ -39,27 +39,31 @@ Tax Deferred spoken for: 1,400,000 (Optimize's own 1,000,000 + planned 400,000),
 
 ## Phase 3: Before-hashes (FR-006)
 
-- [ ] T005 Write a throwaway probe test in the scratchpad (never committed; copy it into `MonteCarloSimulation.Web.Tests/` only to run it, then delete it). It writes SHA-256 hashes of the NDJSON to `scratchpad/hashes-before.txt` for scenarios with no planned purchases, as a Plus visitor:
+- [X] T005 Write a throwaway probe test in the scratchpad (never committed; copy it into `MonteCarloSimulation.Web.Tests/` only to run it, then delete it). It writes SHA-256 hashes of the NDJSON to `scratchpad/hashes-before.txt` for scenarios with no planned purchases, as a Plus visitor:
   - `POST /api/run/optimize` with the runner's defaults;
   - the same with a Tax Deferred money-arriving row;
   - the same with an already owned annuity;
   - `POST /api/optimal` with its defaults.
-- [ ] T006 Build the T004 commit in Release from `git archive` in `scratchpad/before/`, for T023's timing.
+- [X] T006 Build the T004 commit in Release from `git archive` in `scratchpad/before/`, for T023's timing.
+
+**Before-hashes** (T005, on the T004 commit, Release): five scenarios (the four above plus `/api/optimal` with Let the Optimizer choose the mix), identical over three runs. Progress events are written from worker threads and can arrive out of order, so the probe hashes the stream with its `progress` lines sorted and every other line as sent.
 
 ---
 
 ## Phase 4: User Story 2 - Keep, with money set aside (P1)
 
-- [ ] T007 [P] [US2] In `MonteCarloSimulation.Optimizer.Tests/OptimizerTests.cs`, add:
+- [X] T007 [P] [US2] In `MonteCarloSimulation.Optimizer.Tests/OptimizerTests.cs`, add:
   - `Sizes_BesideAPlannedTaxDeferredPurchase_LeaveItsPrice`;
   - `AnAfterTaxPurchase_LeavesPlannedBrokerageAndRothMoney`;
   - `SetAside_CountsMoneyArrivingBeforeThePlannedDate` (Tax Deferred 300,000, a Tax Deferred arrival of 500,000 at the end of year 3, a planned 600,000 in year 5 → sizes up to 200,000);
   - `ArrivalOpportunities_LeaveAPlannedPurchasesShare` (an after-tax 500,000 arrival and a planned 250,000 Brokerage purchase → `Available` 250,000), replacing the spec 008 case at lines 1021-1033;
   - `PlannedPurchasesNeedingTheWholeAccount_LeaveNoSizesFromIt` (the set-aside floors at 0);
   - `WithoutPlannedPurchases_SizesAreUnchanged`.
-- [ ] T008 [US2] Run T007's tests and confirm they fail before any code. Note which.
-- [ ] T009 [US2] In `MonteCarloSimulation.Optimizer/AnnuityPurchase.cs`, add `SetAside` (plan, Design "Keep"). `Amounts`, `AfterTaxAmounts` and `Source` read its `Free` copy, and `ArrivalOpportunities` uses each row's amount less its set-aside. Update the comments.
-- [ ] T010 [US2] Run `MonteCarloSimulation.Optimizer.Tests` and `MonteCarloSimulation.Web.Tests`. T007's tests pass, and the rest match the baseline and T002 now passes (with no replace yet, every planned purchase is kept and its money fits). Commit: `#151 Optimize leaves a planned purchase's money`.
+- [X] T008 [US2] Run T007's tests and confirm they fail before any code. Note which.
+- [X] T009 [US2] In `MonteCarloSimulation.Optimizer/AnnuityPurchase.cs`, add `SetAside` (plan, Design "Keep"). `Amounts`, `AfterTaxAmounts` and `Source` read its `Free` copy, and `ArrivalOpportunities` uses each row's amount less its set-aside. Update the comments.
+- [X] T010 [US2] Run `MonteCarloSimulation.Optimizer.Tests` and `MonteCarloSimulation.Web.Tests`. T007's tests pass, and the rest match the baseline and T002 now passes (with no replace yet, every planned purchase is kept and its money fits). Commit: `#151 Optimize leaves a planned purchase's money`.
+
+**T008 record**: before T009, `Sizes_BesideAPlannedTaxDeferredPurchase_LeaveItsPrice`, `AnAfterTaxPurchase_LeavesPlannedBrokerageAndRothMoney`, `SetAside_CountsMoneyArrivingBeforeThePlannedDate`, `ArrivalOpportunities_LeaveAPlannedPurchasesShare` and `PlannedPurchasesNeedingTheWholeAccount_LeaveNoSizesFromIt` failed on their assertions. `WithoutPlannedPurchases_SizesAreUnchanged` passed: it pins behaviour that must not change, so it can't fail before the code. **T010 record**: Optimizer.Tests 104 (98 + 6), Web.Tests 375 (374 + T002, which passes now), all passing.
 
 ---
 
