@@ -237,8 +237,8 @@
   - the engine's annuity paragraph (no owned path);
   - `RunYearDetail.AnnuityPurchaseFromRoth`.
   Replace the Optimal default figures and run times with T041's.
-- [ ] T047 Run `dotnet test MonteCarlo.sln` and, from Git Bash, `node --test .github/scripts/*.test.mjs tools/*/*.test.mjs`. All must pass.
-- [ ] T048 Do the browser check in `specs/023-annuities-always-purchased/quickstart.md` (steps 1-7, English and Spanish), using the `run` skill or `dotnet run --project MonteCarloSimulation.Web`. Check SC-002 there: after Run in Scenario runner, every runner balance field equals the Optimal page's to the cent.
+- [X] T047 Run `dotnet test MonteCarlo.sln` and, from Git Bash, `node --test .github/scripts/*.test.mjs tools/*/*.test.mjs`. All must pass.
+- [X] T048 Do the browser check in `specs/023-annuities-always-purchased/quickstart.md` (steps 1-7, English and Spanish), using the `run` skill or `dotnet run --project MonteCarloSimulation.Web`. Check SC-002 there: after Run in Scenario runner, every runner balance field equals the Optimal page's to the cent.
 
 ---
 

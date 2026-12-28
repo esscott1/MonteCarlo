@@ -1916,14 +1916,8 @@ function handoffText() {
     if (handoff.kind === 'optimizedTeaser')
         return `${t('runner.optimized.teaser', { low: formatCurrency(handoff.low), high: formatCurrency(handoff.high) })} <span class="paid-badge" data-feature="optimizer-full" hidden></span>`;
     if (handoff.kind === 'optimized') {
-        const a = handoff.annuity;
         return t('runner.optimized', { amount: formatCurrency(handoff.withdrawalMonthly), age: handoff.recommendedAge })
-            + (a ? ` ${t('runner.optimized.annuity', {
-                amount: formatCurrency(a.investment),
-                account: t(PURCHASE_SOURCE_KEYS[a.paidWith] ?? PURCHASE_SOURCE_KEYS.taxDeferred),
-                payment: formatCurrency(a.monthlyPayment),
-                cola: a.cola ? t('runner.optimized.cola') : '',
-            })}` : '')
+            + planStartAnnuityText(handoff.annuity)
             + arrivalAnnuitiesText(handoff.annuities, replacedText(handoff.replaced, handoff.annuities))
             + scaledText(handoff.scaled);
     }
@@ -1933,7 +1927,19 @@ function handoffText() {
         amount: formatCurrency(handoff.withdrawalMonthly),
         iterations: handoff.iterations,
         target: Inputs.survivalTarget(Inputs.survivalRange(handoff)),
-    }) + chosenMixText(handoff) + arrivalAnnuitiesText(handoff.annuities);
+    }) + chosenMixText(handoff) + planStartAnnuityText(handoff.annuity) + arrivalAnnuitiesText(handoff.annuities);
+}
+
+// The sentence naming the annuity Optimize or the Optimal page bought on the plan start date, a planned purchase like any
+// other (none: empty)
+function planStartAnnuityText(a) {
+    if (!a) return '';
+    return ` ${t('runner.optimized.annuity', {
+        amount: formatCurrency(a.investment),
+        account: t(PURCHASE_SOURCE_KEYS[a.paidWith] ?? PURCHASE_SOURCE_KEYS.taxDeferred),
+        payment: formatCurrency(a.monthlyPayment),
+        cola: a.cola ? t('runner.optimized.cola') : '',
+    })}`;
 }
 
 // The Optimal page's hand-off of a mix the Optimizer chose (userMix: the visitor's own, missing when it kept theirs and in
