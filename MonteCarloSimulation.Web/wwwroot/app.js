@@ -1888,10 +1888,11 @@ function arrivalHandoffAnnuities(optimum) {
     }));
 }
 
-// The hand-off note's sentences for annuities bought after money arrives, and once that their rate is today's
-function arrivalAnnuitiesText(annuities) {
+// The hand-off note's sentences for annuities bought after money arrives, then `afterPurchases` (the sentences about the
+// planned purchases they replace, after every purchase is named), and once that their rate is today's
+function arrivalAnnuitiesText(annuities, afterPurchases = '') {
     const planned = (annuities ?? []).filter((a) => a.arrival);
-    if (!planned.length) return '';
+    if (!planned.length) return afterPurchases;
     return planned.map((a) => ` ${t('runner.handoff.arrivalAnnuity', {
         amount: formatCurrency(a.investment),
         account: t(a.paidWith === 'taxDeferred' ? 'runner.purchase.source.taxDeferred' : 'runner.purchase.source.brokerage'),
@@ -1899,26 +1900,28 @@ function arrivalAnnuitiesText(annuities) {
         n: a.arrival,
         payment: formatCurrency(a.monthlyPayment),
         cola: a.cola ? t('runner.optimized.cola') : '',
-    })}`).join('') + ` ${t('runner.handoff.futureRate')}`;
+    })}`).join('') + afterPurchases + ` ${t('runner.handoff.futureRate')}`;
 }
 
-// Optimize's sentences about the planned purchases it replaced (#151), one each: what it bought in their place (its
-// purchase now, then those after money arrives), or that the plan spends more without it when it bought nothing
+// Optimize's sentences about the planned purchases it replaced (#151), one each, after the sentences naming what it
+// bought, so those purchases are described once: they replace it (with the reason when the plan keeping it rarely bought
+// it in full, QE), or, when it bought nothing, it was removed because the plan spends more without it or because it was
+// rarely bought
 const PURCHASE_SOURCE_KEYS = { taxDeferred: 'runner.purchase.source.taxDeferred', brokerage: 'runner.purchase.source.brokerage', roth: 'runner.purchase.source.roth' };
 
 function replacedText(replaced, annuities) {
     if (!replaced?.length) return '';
-    const bought = (annuities ?? []).map((a) => (a.arrival
-        ? t('runner.handoff.replacedOn', { amount: formatCurrency(a.investment), date: Inputs.formatAsOf(a.purchaseDate) })
-        : t('runner.handoff.replacedNow', { amount: formatCurrency(a.investment) })));
-    const list = bought.length > 1 ? `${bought.slice(0, -1).join(', ')} ${t('runner.handoff.replacedAnd')} ${bought.at(-1)}` : bought[0];
+    const bought = (annuities ?? []).length;
     return replaced.map((r) => {
         const values = {
             price: formatCurrency(r.price),
             account: t(PURCHASE_SOURCE_KEYS[r.account] ?? PURCHASE_SOURCE_KEYS.taxDeferred),
             date: Inputs.formatAsOf(r.date),
         };
-        return ` ${list ? t('runner.handoff.replaced', { ...values, bought: list }) : t('runner.handoff.removed', values)}`;
+        const percent = percent1(r.boughtInFull ?? 0);
+        if (!bought) return ` ${r.unbought ? t('runner.handoff.removedUnbought', { ...values, percent }) : t('runner.handoff.removed', values)}`;
+        const why = r.unbought ? t('runner.handoff.unboughtWhy', { percent }) : '';
+        return ` ${t(bought > 1 ? 'runner.handoff.replaced' : 'runner.handoff.replacedOne', { ...values, why })}`;
     }).join('');
 }
 
@@ -1950,14 +1953,13 @@ function handoffText() {
     if (handoff.kind === 'optimized') {
         const a = handoff.annuity;
         return t('runner.optimized', { amount: formatCurrency(handoff.withdrawalMonthly), age: handoff.recommendedAge })
-            + replacedText(handoff.replaced, handoff.annuities)
             + (a ? ` ${t(a.taxDeferred ? 'runner.optimized.annuity' : 'runner.optimized.annuityAfterTax', {
                 amount: formatCurrency(a.investment),
                 payment: formatCurrency(a.monthlyPayment),
                 cola: a.cola ? t('runner.optimized.cola') : '',
             })}` : '')
             + saleTax(a)
-            + arrivalAnnuitiesText(handoff.annuities)
+            + arrivalAnnuitiesText(handoff.annuities, replacedText(handoff.replaced, handoff.annuities))
             + scaledText(handoff.scaled);
     }
     // The Optimal page's hand-off: the spend survived the midpoint of the range it was found with (82.5% without one)

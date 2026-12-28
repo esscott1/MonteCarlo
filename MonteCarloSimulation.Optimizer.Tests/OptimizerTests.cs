@@ -1421,10 +1421,13 @@ namespace MonteCarloSimulation.Optimizer.Tests
 
         // The owner's scenario of #151 as the runner's Optimize sends it: the runner's defaults and a planned 400,000 Tax
         // Deferred SPIA paying 2,600 a month on 2030-01-01, which the plan's withdrawals and conversions leave unpaid in most
-        // markets
-        private static OptimizationInputs OwnersScenario(int paths = 60)
+        // markets. Exactly what POST /api/run/optimize builds for it in the Web tests (RunRequest.ToOptimizerInputs): 167
+        // paths, the app's Automatic order and conversion line, and the seed SPIA figures' rates (TestSpiaRates)
+        private static OptimizationInputs OwnersScenario(int paths = 167)
         {
             var template = Mixed();
+            template.WithdrawalStrategy = WithdrawalStrategy.Automatic;
+            template.Withdrawal = 96_000;
             template.Years = 40;
             template.Birthdate = new DateOnly(1969, 7, 7);
             template.RetirementDate = new DateOnly(2027, 1, 1);
@@ -1441,7 +1444,7 @@ namespace MonteCarloSimulation.Optimizer.Tests
                 Template = template,
                 SocialSecurity = SocialSecurityCurve.FromClaim(template.Birthdate, new DateOnly(2031, 7, 7), 2_750),
                 Paths = paths,
-                Purchase = new AnnuityPurchaseOptions(560, "2026-10-01", ConsiderCola: true, ConsiderAfterTax: true, ArrivalRates: [700])
+                Purchase = new AnnuityPurchaseOptions(611.9153628570073, "2026-10-01", ConsiderCola: true, ConsiderAfterTax: true, ArrivalRates: [735.3504707521176])
             };
         }
 
@@ -1634,7 +1637,9 @@ namespace MonteCarloSimulation.Optimizer.Tests
             var opportunity = Assert.Single(AnnuityPurchase.ArrivalOpportunities(inputs.Template, inputs.Purchase!));
             var bought = AnnuityPurchase.ApplyArrival(inputs.Template, opportunity, decision.Amount, cola: false);
             Assert.Equal(new PlannedPurchase(new DateOnly(2032, 1, 1), PurchaseSource.Brokerage, decision.Amount), bought.Annuities[^1].Purchase);
-            var alone = SpendingOptimizer.Optimize(new OptimizationInputs { Template = bought, SocialSecurity = Defaults, Paths = 60 }).Optimum;
+            // (the plan search alone: Optimize on that template would also weigh keeping or replacing the purchase, now a
+            // planned one, which #151 replaces when it isn't bought in full in 82.5% of the markets)
+            var alone = SpendingOptimizer.PlanOnly(new OptimizationInputs { Template = bought, SocialSecurity = Defaults, Paths = 60 });
             Assert.Equal(alone.Recommended, optimum.Recommended);
             Assert.Equal(alone.ClaimingAges, optimum.ClaimingAges);
             Assert.Equal(alone.VerifiedSurvivalRate, optimum.VerifiedSurvivalRate);

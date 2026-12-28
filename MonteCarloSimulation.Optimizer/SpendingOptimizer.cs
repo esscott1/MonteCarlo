@@ -184,9 +184,10 @@ namespace MonteCarloSimulation.Optimizer
         // Keep or replace each planned purchase (#151), on top of `without` (the plan without a purchase, searched on
         // `template` and `paths`). Without planned purchases, exactly BuyAll. With them: BuyAll keeping every one (their
         // money set aside), then for each, by purchase date (QC), the plan as decided so far without it - its plan without a
-        // purchase, then BuyAll, which may buy nothing (QD) - replacing the plan only on a strictly higher midpoint spend
-        // (ReplaceWins; a tie keeps it, QB). Each search's purchase stages report the steps they don't use at once, so the
-        // steps heard are PlanSteps less the first plan's ages.
+        // purchase, then BuyAll, which may buy nothing (QD). It's replaced when the plan keeping it doesn't buy it in full on
+        // at least KeepBoughtInFullShare of the search's paths (QE: keeping isn't available then), and otherwise only on a
+        // strictly higher midpoint spend (ReplaceWins; a tie keeps it, QB). Each search's purchase stages report the steps
+        // they don't use at once, so the steps heard are PlanSteps less the first plan's ages.
         private static WholePlan Purchases(
             OptimizationInputs inputs, SimulationParameters template, PlanResult without, double[][] paths, Progress progress,
             CancellationToken cancellationToken)
@@ -210,14 +211,42 @@ namespace MonteCarloSimulation.Optimizer
                 var trialWithout = Plan(inputs, trial, paths, progress, cancellationToken);
                 var trialWhole = BuyAll(inputs, trial, trialWithout, paths, progress, cancellationToken);
                 progress.Done(bound - PurchaseSteps(inputs, trial));
-                if (!ReplaceWins(whole.Optimum, trialWhole.Optimum)) continue;
+                int inFull = BoughtInFull(inputs, whole, at, cancellationToken);
+                bool keepable = Keepable(inFull, inputs.Paths);
+                if (keepable && !ReplaceWins(whole.Optimum, trialWhole.Optimum)) continue;
 
                 replaced.Add(new ReplacedPurchase(original,
-                    whole.Optimum.Recommended.SpendAtMidpoint, trialWhole.Optimum.Recommended.SpendAtMidpoint));
+                    whole.Optimum.Recommended.SpendAtMidpoint, trialWhole.Optimum.Recommended.SpendAtMidpoint,
+                    (double)inFull / inputs.Paths, Unbought: !keepable));
                 (current, whole) = (trial, trialWhole);
                 indexes.RemoveAt(at);
             }
             return replaced.Count == 0 ? whole : whole with { Optimum = whole.Optimum with { ReplacedPurchases = replaced } };
+        }
+
+        // On how many of the search's paths the whole plan buys its annuity `annuity` (a planned purchase) in full on its
+        // date: each path run once through the engine (MonteCarloEngine.Run with that path's seed, so the search's own
+        // markets) at the plan's recommended claiming age, order, conversion line and midpoint spend, reading the year's
+        // AnnuityPurchaseShareEach. A path that fails before the purchase date didn't buy it.
+        private static int BoughtInFull(OptimizationInputs inputs, WholePlan plan, int annuity, CancellationToken cancellationToken)
+        {
+            var r = plan.Optimum.Recommended;
+            int count = 0;
+            Parallel.For(0, inputs.Paths,
+                new ParallelOptions { CancellationToken = cancellationToken, MaxDegreeOfParallelism = Environment.ProcessorCount },
+                () => new PathSimulator(plan.Template, r.StartDate, r.MonthlyBenefit, r.WithdrawalStrategy, r.RothConversionTarget),
+                (path, _, simulator) =>
+                {
+                    foreach (var year in simulator.RunViaEngine(r.SpendAtMidpoint, path).Result.Runs[0].Years)
+                    {
+                        if (year.AnnuityPurchasedEach.Count <= annuity || !(year.AnnuityPurchasedEach[annuity] > 0)) continue;
+                        if (year.AnnuityPurchaseShareEach[annuity] >= 1 - 1e-9) Interlocked.Increment(ref count);
+                        break;
+                    }
+                    return simulator;
+                },
+                _ => { });
+            return count;
         }
 
         // The purchase stages on top of `without` (the plan without a purchase, searched on `template` and `paths`): the
@@ -331,6 +360,14 @@ namespace MonteCarloSimulation.Optimizer
         // spend (a tie keeps the visitor's planned purchase, QB)
         internal static bool ReplaceWins(SpendOptimum kept, SpendOptimum replaced) =>
             replaced.Recommended.SpendAtMidpoint > kept.Recommended.SpendAtMidpoint;
+
+        // A planned purchase can be kept only when the plan keeping it buys it in full on at least this share of the
+        // search's paths (QE, the owner: "only keep the planned purchase if it actually gets bought"): the survival range's
+        // default midpoint, 82.5%
+        internal const double KeepBoughtInFullShare = 0.825;
+
+        // Whether `boughtInFull` of `paths` reaches the line (float dust aside, so 33 of 40 is exactly 82.5%)
+        internal static bool Keepable(int boughtInFull, int paths) => boughtInFull >= KeepBoughtInFullShare * paths - 1e-9;
 
         // Each mix, every path run once at the probe's claiming age, order, conversion line and midpoint spend, on that mix's
         // own paths: the paths surviving and the after-tax money they left
@@ -476,6 +513,11 @@ namespace MonteCarloSimulation.Optimizer
 
         // One plan searched: its recommendation and the median money left at its recommended spend
         private sealed record PlanResult(SpendOptimum Optimum, double MoneyLeft);
+
+        // For tests: the plan search alone on the inputs' template (every claiming age, then its recommendation), with no
+        // purchase stages and no keep-or-replace of its planned purchases
+        internal static SpendOptimum PlanOnly(OptimizationInputs inputs) =>
+            Plan(inputs, inputs.Template, PathSimulator.SeededPaths(inputs.Template, inputs.Paths), new Progress(null, 0), CancellationToken.None).Optimum;
 
         // Every claiming age's best spend for this template (one step each), then its recommendation
         private static PlanResult Plan(

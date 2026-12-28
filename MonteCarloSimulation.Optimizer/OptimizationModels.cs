@@ -165,9 +165,11 @@ namespace MonteCarloSimulation.Optimizer
         public IReadOnlyList<ReplacedPurchase>? ReplacedPurchases { get; init; }
     }
 
-    // A planned purchase Optimize replaced: its place in the template's (the request's) annuities, counted from 0, and the
-    // midpoint annual spend of the plan keeping it and of the plan without it, with Optimize's own purchases
-    public sealed record ReplacedPurchase(int AnnuityIndex, double SpendIfKept, double SpendIfReplaced);
+    // A planned purchase Optimize replaced: its place in the template's (the request's) annuities, counted from 0, the
+    // midpoint annual spend of the plan keeping it and of the plan without it (with Optimize's own purchases), the share of
+    // the search's paths on which the plan keeping it bought it in full, and Unbought when that share was below the line
+    // (SpendingOptimizer.KeepBoughtInFullShare), so keeping it wasn't available whatever the spends (QE)
+    public sealed record ReplacedPurchase(int AnnuityIndex, double SpendIfKept, double SpendIfReplaced, double BoughtInFullShare, bool Unbought);
 
     public sealed record BenefitAtAge(int Age, double MonthlyBenefit);
 

@@ -139,7 +139,8 @@ namespace MonteCarloSimulation.Optimizer
         internal bool SurvivesViaEngine(double annualWithdrawal, int path) =>
             RunViaEngine(annualWithdrawal, path).Result.OutOfMoneyCount == 0;
 
-        // For tests: that path's whole run as the engine reports it, year by year
+        // That path's whole run as the engine reports it, year by year: for tests, and for SpendingOptimizer's count of the
+        // paths on which a kept planned purchase is bought in full (#151, QE)
         internal SimulationRunOutput RunViaEngine(double annualWithdrawal, int path)
         {
             SetWithdrawal(annualWithdrawal);
