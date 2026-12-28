@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { expect } from '@playwright/test';
 
 // One tolerance for the whole suite, in CSS px, set by measuring Windows against CI (tasks T033)
-export const TOLERANCE_PX = 3;
+export const TOLERANCE_PX = 0;
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'baselines', 'layout');
 const round = (n) => Math.round(n * 2) / 2;
