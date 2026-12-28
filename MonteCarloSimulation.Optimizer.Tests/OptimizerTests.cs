@@ -421,6 +421,58 @@ namespace MonteCarloSimulation.Optimizer.Tests
             }
         }
 
+        // --- The Optimizer and the engine agree (#159, SC-003) ---
+
+        // The Optimal page's default household (optimal.html; the money arriving left out, so only the purchase on the plan
+        // start date is weighed), with balances to choose between
+        private static SimulationParameters PageDefaults(double taxDeferred = 1_000_000, double brokerageBasis = 100_000, double brokerageGain = 300_000) => new()
+        {
+            Years = 40,
+            Birthdate = new DateOnly(1969, 7, 7),
+            RetirementDate = new DateOnly(2027, 1, 1),
+            InitialTaxableBalance = taxDeferred,
+            InitialRothBasis = 15_000,
+            InitialRothUnrealizedGain = 5_000,
+            InitialBrokerageBasis = brokerageBasis,
+            InitialBrokerageUnrealizedGain = brokerageGain,
+            AnnualStandardDeduction = 16_000,
+            EnableRothConversions = true,
+            Mean = DefaultMix.ExpectedReturn,
+            StdDev = DefaultMix.StdDev,
+            AssetMix = DefaultMix,
+            ScenarioDescription = "optimizer test"
+        };
+
+        // The annuity bought on the plan start date is a planned purchase the engine makes in each market (#159), so the
+        // chosen plan, run through the engine (MonteCarloEngine.Run with each path's seed), survives on exactly the paths
+        // the Optimizer counted: with Tax Deferred money for the page's defaults, and with after-tax money for a household
+        // whose money is mostly in Brokerage.
+        [Theory]
+        [InlineData(1_000_000, 100_000, 300_000, AnnuityFunding.TaxDeferred)]
+        [InlineData(200_000, 500_000, 500_000, AnnuityFunding.AfterTax)]
+        public void PlanStartPurchase_EngineRunOfChosenPlan_MatchesOptimizerSurvivors(
+            double taxDeferred, double brokerageBasis, double brokerageGain, AnnuityFunding funding)
+        {
+            var template = PageDefaults(taxDeferred, brokerageBasis, brokerageGain);
+            var options = new AnnuityPurchaseOptions(612, "2026-10-01", ConsiderCola: true, ConsiderAfterTax: true);
+            var inputs = new OptimizationInputs { Template = template, SocialSecurity = Defaults, Paths = 167, Purchase = options };
+
+            var optimum = SpendingOptimizer.Optimize(inputs).Optimum;
+
+            var purchase = Assert.IsType<AnnuityPurchaseDecision>(optimum.Purchase);
+            Assert.True(purchase.Amount > 0, "it buys an annuity on the plan start date");
+            Assert.Equal(funding, purchase.Funding);
+            var plan = AnnuityPurchase.Apply(template, options, purchase.Amount, purchase.AnnualIncrease > 0, funding);
+            var r = optimum.Recommended;
+            var simulator = new PathSimulator(plan, r.StartDate, r.MonthlyBenefit, r.WithdrawalStrategy, r.RothConversionTarget);
+            int survivors = Enumerable.Range(0, inputs.Paths).Count(path => simulator.SurvivesViaEngine(r.SpendAtMidpoint, path));
+
+            Assert.Equal((int)Math.Round(optimum.VerifiedSurvivalRate * inputs.Paths), survivors);
+            // And every market buys it in full on the plan start date, so the plan runs as the Optimizer priced it
+            for (int path = 0; path < inputs.Paths; path++)
+                Assert.Equal(1, simulator.RunViaEngine(r.SpendAtMidpoint, path).Result.Runs[0].Years[0].AnnuityPurchaseShareEach[0], 9);
+        }
+
         // --- Annuity purchases ---
 
         // A household the purchase search has room to work with: $900,000 in Tax Deferred, retiring at 60
