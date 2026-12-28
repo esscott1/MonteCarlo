@@ -147,7 +147,7 @@ A Free visitor sees the tab with the Plus badge, its controls locked, as other P
 - **SC-001**: For a plan with changes, the spending the Optimizer judges in each year equals the starting spend plus the changes in force, to the dollar, at every starting spend it tries.
 - **SC-002**: On the Optimizer page's default inputs, a plan of savings only (negative changes) gives a starting spend no lower than the same inputs without them, and a plan of costs only (positive changes) no higher, to within the search's $100 precision. (With conversions on, lower spending can change the conversions and the app's choice of order, so this is checked on those inputs rather than promised for every household.)
 - **SC-003**: Handing a result with changes to the Scenario runner and running it gives survival near the target range's midpoint, as a hand-off without changes does today (the runner's 99 random runs land near, not exactly on, it).
-- **SC-004**: Finding the optimum with changes takes no more than 5% longer than the same inputs without them.
+- **SC-004**: Finding the optimum with changes takes no more than 5% longer than the same inputs without them. *(Measured: changes of $0 cost nothing (ratio 0.99); the example changes take 9-12% longer because they make a different plan with a harder search. The owner accepted this on 2026-12-28.)*
 - **SC-005**: With no changes, every Optimizer result is identical to today's, byte for byte.
 
 ## Assumptions
