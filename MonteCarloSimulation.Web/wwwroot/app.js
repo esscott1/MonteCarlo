@@ -1834,8 +1834,10 @@ function applySimulatorHandoff() {
     form.elements['enableRothConversions'].checked = h.enableRothConversions;
     clearAnnuities();
     addHandoffAnnuities(h.annuities);
-    // The Optimal page has no withdrawal changes, so its plan runs without any
-    clearWithdrawalChanges();
+    // The Optimal page's withdrawal changes, as the runner's monthly totals (missing in older hand-offs and without changes:
+    // none); a tier without the feature keeps none
+    if (!document.getElementById('graduated-add').classList.contains('locked')) setWithdrawalChanges(h.withdrawalChanges ?? []);
+    else clearWithdrawalChanges();
     Inputs.setAssetMix(form, h.assetMix);
     updateBalanceTotals();
     Inputs.refreshAccountTotals(form);

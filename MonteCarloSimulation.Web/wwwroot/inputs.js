@@ -26,10 +26,12 @@ window.Inputs = (() => {
     // the cursor sitting after the same digit it followed before reformatting.
     // Tracks which side of the decimal point the cursor is on, since a plain
     // digit-count-before-cursor can't tell "just before the dot" apart from
-    // "just after it" and would otherwise misplace the next typed character.
+    // "just after it" and would otherwise misplace the next typed character. A field marked data-signed (the Optimizer's
+    // withdrawal changes) keeps a leading minus; every other money field drops it, as before.
     function formatMoneyInputLive(input) {
         const value = input.value;
         const cursorPos = input.selectionStart ?? value.length;
+        const sign = input.dataset.signed !== undefined && /^\s*-/.test(value) ? '-' : '';
 
         const dotIndexOriginal = value.indexOf('.');
         const cursorInDecimal = dotIndexOriginal !== -1 && cursorPos > dotIndexOriginal;
@@ -48,7 +50,7 @@ window.Inputs = (() => {
         const formattedInt = intPart ? Number(intPart).toLocaleString('en-US') : '';
         const formatted = hasDot ? `${formattedInt}.${decPart ?? ''}` : formattedInt;
 
-        input.value = formatted;
+        input.value = sign + formatted;
 
         let newPos;
         if (cursorInDecimal) {
@@ -69,6 +71,7 @@ window.Inputs = (() => {
             }
             if (digitsBeforeCursor === 0) newPos = 0;
         }
+        newPos += sign.length;
         input.setSelectionRange(newPos, newPos);
     }
 

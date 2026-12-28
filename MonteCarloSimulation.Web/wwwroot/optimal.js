@@ -98,6 +98,8 @@ function readRequest() {
         ...(mixShown ? mixShown.user : {}),
         // Plus: let the Optimizer choose the allocation too (a Free visitor's box is locked unticked)
         optimizeMix: Paywall.can('optimizer-full') && optimalForm.elements['optimizeMix'].checked,
+        // Plus: the Graduated Withdrawals tab's changes, annual and signed (none for a visitor without the feature)
+        withdrawalChanges: Paywall.can('graduated-withdrawals') ? readChanges() : [],
     };
 }
 
@@ -370,6 +372,7 @@ function renderCard(optimum) {
     return `
         <div class="summary-box ${inBand ? 'ok' : 'warn'}">
             <p>${t('optimal.spendAbout', { amount: perMonth(r.spendAtMidpoint), atMax: perMonth(r.spendAt85), atMin: perMonth(r.spendAt80), max: range.max, min: range.min })}</p>
+            ${changeLines(r)}
             ${mixLines(view?.mix)}
             ${purchaseLine(optimum.purchase, optimum.arrivalPurchases?.length > 0)}
             ${(optimum.arrivalPurchases ?? []).map((a) => `<p>${arrivalPurchaseText(a)}</p>`).join('')}
@@ -469,6 +472,7 @@ function render() {
     optimalResults.innerHTML = detail;
     Paywall.decorate(optimalCard);
     Paywall.decorate(optimalResults);
+    renderChangeResults();
 }
 
 function renderProgress(progress) {
@@ -609,6 +613,9 @@ function simulatorHandoff(optimum, mix) {
         moneyArrivals: q.moneyArrivals,
         // The job, when there's one (missing means none)
         ...(q.employment ? { employment: q.employment } : {}),
+        // The plan's withdrawal changes as the runner's rows: each year's monthly total in whole dollars, times 12
+        // (GraduatedPlan.totals); missing means none
+        ...(changesOf(q).length > 0 ? { withdrawalChanges: GraduatedPlan.totals(startMonthly(r), changesOf(q)) } : {}),
         annualStandardDeduction: q.annualStandardDeduction,
         filingStatus: q.filingStatus,
         enableRothConversions: q.enableRothConversions,
@@ -670,6 +677,232 @@ function initRunInSimulator() {
     });
 }
 
+// --- Graduated Withdrawals (Plus, #156): up to five changes to the monthly spending, each plus or minus from January 1 of
+// its year, building on the ones before (GraduatedPlan; the engine's WithdrawalOffsets). The Optimizer finds the starting
+// spend. Each row gives its start as a year count or a date, kept in step and checked as the server does (as on the
+// Scenario runner's tab, whose rows are totals), and shows the age then, its running change from the start and, after a
+// result for the same changes, the monthly amount it gives. ---
+
+const MAX_WITHDRAWAL_CHANGES = 5;
+const changeRows = () => [...document.querySelectorAll('#graduated-rows > .graduated-row')];
+const changeInput = (row, field) => row.querySelector(`[name^="graduated${field}"]`);
+const { isPlausible } = DateFields;
+
+function planStartYear(retirementDate = optimalForm.elements['retirementDate'].value) {
+    return isPlausible(retirementDate) ? Number(retirementDate.slice(0, 4)) : null;
+}
+
+// The date a year count names (January 1 of the plan start's year + it), or '' when there's none to show
+function changeDate(years) {
+    const first = planStartYear();
+    const value = String(years).trim();
+    if (first === null || !/^-?\d+$/.test(value)) return '';
+    const date = `${first + Number(value)}-01-01`;
+    return isPlausible(date) ? date : '';
+}
+
+// The whole years someone born on this date has lived on January 1 of the year, or null without a birthdate
+function ageOnJanuaryFirst(birthdate, year) {
+    if (!isPlausible(birthdate)) return null;
+    const age = year - Number(birthdate.slice(0, 4)) - (birthdate.endsWith('-01-01') ? 0 : 1);
+    return age >= 0 ? age : null;
+}
+
+// The changes as sent: annual, signed, in the page's order
+function readChanges() {
+    return changeRows().map((row) => ({
+        year: Number(changeInput(row, 'Year').value),
+        amount: parseNumber(changeInput(row, 'Change').value) * 12,
+    }));
+}
+
+// A request's changes as GraduatedPlan takes them (monthly)
+function changesOf(request) {
+    return (request?.withdrawalChanges ?? []).map((change) => ({ year: change.year, monthly: change.amount / 12 }));
+}
+
+// The result's starting spend a month, in whole dollars (as the hand-off's Monthly Withdrawal)
+const startMonthly = (recommended) => Math.round(recommended.spendAtMidpoint / 12);
+
+const sameChanges = (a, b) => {
+    const key = (list) => JSON.stringify([...list].sort((x, y) => x.year - y.year));
+    return key(a) === key(b);
+};
+
+function signedMonthly(change) {
+    if (change === 0) return t('optimal.graduated.runningZero');
+    return t(change < 0 ? 'optimal.graduated.runningDown' : 'optimal.graduated.runningUp', { amount: formatCurrency(Math.abs(change)) });
+}
+
+// Each row's year checks, age, running change and (for the result's own changes) amount
+function updateChanges() {
+    const last = Inputs.lastArrivalYear(optimalForm);
+    const first = planStartYear();
+    const rows = changeRows();
+    const years = rows.map((row) => changeInput(row, 'Year').value);
+    const valid = [];
+    rows.forEach((row, i) => {
+        const input = changeInput(row, 'Year');
+        const year = Number(input.value);
+        let message = '';
+        if (input.value !== '' && Number.isInteger(year)) {
+            if (year < 1 || (last !== null && year > last)) message = t('inputs.graduated.yearRange', { n: i + 1, last: last ?? 1 });
+            else if (years.filter((y) => y !== '' && Number(y) === year).length > 1) message = t('inputs.graduated.duplicate', { n: i + 1, year });
+        }
+        input.setCustomValidity(message);
+        const ok = input.value !== '' && Number.isInteger(year) && !message;
+        const age = ok && first !== null ? ageOnJanuaryFirst(optimalForm.elements['birthdate'].value, first + year) : null;
+        row.querySelector('.graduated-when').textContent = age !== null ? t('runner.graduated.age', { age }) : '';
+        const monthly = parseNumber(changeInput(row, 'Change').value);
+        if (ok && Number.isFinite(monthly)) valid.push({ row, year, monthly });
+    });
+    // The running change counts every valid row before it in year order; a row that isn't valid shows none
+    const running = new Map(GraduatedPlan.running(valid).map((r) => [r.year, r.running]));
+    rows.forEach((row) => { row.querySelector('.graduated-running').textContent = ''; });
+    valid.forEach(({ row, year }) => { row.querySelector('.graduated-running').textContent = signedMonthly(running.get(year)); });
+    renderChangeResults();
+}
+
+// After a result, each row's monthly amount with the start found - only while the rows are the ones that result had
+function renderChangeResults() {
+    const optimum = view?.kind === 'stream' ? view.optimum : null;
+    const current = optimum && lastRequest && sameChanges(readChanges(), lastRequest.withdrawalChanges ?? []);
+    const amounts = current ? new Map(GraduatedPlan.amounts(startMonthly(optimum.recommended), changesOf(lastRequest)).rows.map((r) => [r.year, r.monthly])) : null;
+    for (const row of changeRows()) {
+        const year = Number(changeInput(row, 'Year').value);
+        row.querySelector('.graduated-result').textContent = amounts?.has(year)
+            ? t('optimal.graduated.result', { amount: formatCurrency(amounts.get(year)) })
+            : '';
+    }
+}
+
+// The card's lines: each change's monthly amount, its calendar year and the age then, and a note when the changes add up
+// to more than the starting spend. None without changes.
+function changeLines(recommended) {
+    const changes = changesOf(lastRequest);
+    if (changes.length === 0) return '';
+    const { rows, firstZeroYear } = GraduatedPlan.amounts(startMonthly(recommended), changes);
+    const first = planStartYear(lastRequest.retirementDate);
+    const lines = rows.map(({ year, monthly }) => {
+        const calendarYear = first + year;
+        const age = ageOnJanuaryFirst(lastRequest.birthdate, calendarYear);
+        const values = { amount: formatCurrency(monthly), calendarYear, year, age };
+        return `<p>${t(age !== null ? 'optimal.graduated.cardLine' : 'optimal.graduated.cardLineNoAge', values)}</p>`;
+    });
+    if (firstZeroYear !== null) lines.push(`<p><em>${t('optimal.graduated.belowZero', { calendarYear: first + firstZeroYear })}</em></p>`);
+    return lines.join('');
+}
+
+// Each row's names and heading follow its place; Add hides at five, and the "none" line shows at none
+function renumberChanges() {
+    const rows = changeRows();
+    rows.forEach((row, i) => {
+        row.querySelectorAll('[name^="graduated"]').forEach((input) => { input.name = input.name.replace(/\d*$/, String(i)); });
+        row.querySelector('.graduated-row-title').textContent = t('runner.graduated.rowTitle', { n: i + 1 });
+    });
+    document.getElementById('graduated-add').hidden = rows.length >= MAX_WITHDRAWAL_CHANGES;
+    document.getElementById('graduated-none').hidden = rows.length > 0;
+    updateChanges();
+}
+
+// A typed date sets its row's year count, unless the visitor is typing in the years field; a typed whole year count sets
+// the date (Inputs.setDate leaves a focused date alone)
+function followChange(row, input) {
+    const years = changeInput(row, 'Year');
+    const date = changeInput(row, 'Date');
+    if (input === years) {
+        const named = changeDate(years.value);
+        if (named) Inputs.setDate(date, named);
+    } else if (input === date) {
+        const first = planStartYear();
+        if (first !== null && isPlausible(input.value) && document.activeElement !== years) {
+            years.value = String(Number(input.value.slice(0, 4)) - first);
+        }
+    }
+}
+
+// A moved plan start keeps each change's date and counts its years again from the new start year
+function followPlanStart() {
+    const first = planStartYear();
+    if (first === null) return;
+    for (const row of changeRows()) {
+        const date = changeInput(row, 'Date').value;
+        const years = changeInput(row, 'Year');
+        if (isPlausible(date) && document.activeElement !== years) years.value = String(Number(date.slice(0, 4)) - first);
+    }
+}
+
+// A new row: given values ({ monthly, year }), or a $1,000 saving five years after the latest row
+function addChangeRow(values) {
+    const row = document.getElementById('graduated-row-template').content.firstElementChild.cloneNode(true);
+    I18n.applyStatic(row);
+    const amount = changeInput(row, 'Change');
+    const year = changeInput(row, 'Year');
+    if (values) {
+        amount.value = formatWithCommas(String(values.monthly));
+        year.value = values.year;
+    } else {
+        const latest = Math.max(0, ...changeRows().map((r) => Number(changeInput(r, 'Year').value) || 0));
+        const last = Inputs.lastArrivalYear(optimalForm);
+        year.value = last !== null ? Math.max(1, Math.min(latest + 5, last)) : latest + 5;
+    }
+    changeInput(row, 'Date').value = changeDate(year.value);
+    document.getElementById('graduated-rows').append(row);
+    Inputs.initMoneyInput(amount);
+    renumberChanges();
+    // Locked or outlined like every other paid input, for the visitor's tier
+    window.Paywall?.applyLocks?.();
+    Inputs.sizeInputs(optimalForm);
+    Inputs.refreshDateFields(optimalForm, { quiet: true });
+    return row;
+}
+
+function clearChanges() {
+    changeRows().forEach((row) => row.remove());
+    renumberChanges();
+}
+
+function initGraduatedChanges() {
+    const add = document.getElementById('graduated-add');
+    add.addEventListener('click', () => {
+        if (changeRows().length >= MAX_WITHDRAWAL_CHANGES) return;
+        const amount = changeInput(addChangeRow(), 'Change');
+        amount.focus();
+        amount.select();
+    });
+    const rows = document.getElementById('graduated-rows');
+    rows.addEventListener('click', (e) => {
+        const remove = e.target.closest('.graduated-remove');
+        if (!remove) return;
+        remove.closest('.graduated-row').remove();
+        renumberChanges();
+        Inputs.refreshDateFields(optimalForm);
+        add.focus();
+    });
+    rows.addEventListener('input', (e) => {
+        const row = e.target.closest('.graduated-row');
+        if (row) followChange(row, e.target);
+        updateChanges();
+    });
+    // A date left on another day than January 1 moves to January 1 of its year
+    rows.addEventListener('focusout', (e) => {
+        const row = e.target.closest('.graduated-row');
+        if (!row || e.target !== changeInput(row, 'Date')) return;
+        const date = e.target.value;
+        if (isPlausible(date) && !date.endsWith('-01-01')) e.target.value = `${date.slice(0, 4)}-01-01`;
+    });
+    for (const type of ['input', 'change']) optimalForm.elements['retirementDate'].addEventListener(type, followPlanStart);
+    for (const name of ['retirementDate', 'years', 'birthdate']) {
+        for (const type of ['input', 'change']) optimalForm.elements[name].addEventListener(type, updateChanges);
+    }
+    // A visitor without the feature sends no changes (the server would refuse them), so losing it clears the rows
+    const dropWhenLocked = () => { if (!Paywall.can('graduated-withdrawals')) clearChanges(); };
+    document.addEventListener('paywall:change', dropWhenLocked);
+    Paywall.ready.then(dropWhenLocked);
+    document.addEventListener('i18n:change', renumberChanges);
+    renumberChanges();
+}
+
 // Access changed in another tab (paywall.js): the teaser card's note follows
 document.addEventListener('paywall:change', render);
 
@@ -701,3 +934,4 @@ document.getElementById('annuity-remove').addEventListener('click', removePurcha
 initRunInSimulator();
 initSurvivalRange();
 initOptimizeMix();
+initGraduatedChanges();
