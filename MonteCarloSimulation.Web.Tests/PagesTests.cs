@@ -278,6 +278,8 @@ namespace MonteCarloSimulation.Web.Tests
             string graduated = Panel("panel-graduated");
             Assert.All(new[] { "graduatedAmount", "graduatedYear" }, name => Assert.Contains($@"name=""{name}""", graduated));
             Assert.Contains(@"<template id=""graduated-row-template"">", graduated);
+            // #153: each row's date field, a paid input like the rest, before its years field
+            Assert.Matches(@"<input type=""date"" name=""graduatedDate""[^>]*required data-requires=""graduated-withdrawals"">[\s\S]*name=""graduatedYear""", graduated);
             Assert.Contains(@"<span class=""paid-badge"" data-feature=""graduated-withdrawals"" hidden></span>", graduated);
             Assert.Matches(@"<div class=""graduated-rows"" id=""graduated-rows""></div>", graduated);
 
@@ -995,7 +997,7 @@ namespace MonteCarloSimulation.Web.Tests
             string rules = await GetAsync("/date-fields.js");
             var kinds = Regex.Matches(Regex.Match(rules, @"const KINDS = \[(.*?)\];", RegexOptions.Singleline).Groups[1].Value, "'([a-zA-Z]+)'")
                 .Select(m => m.Groups[1].Value).ToHashSet();
-            Assert.Equal(7, kinds.Count);
+            Assert.Equal(8, kinds.Count);
 
             foreach (var (page, script) in new[] { ("/index.html", "/app.js"), ("/optimal.html", "/optimal.js") })
             {
@@ -1006,7 +1008,7 @@ namespace MonteCarloSimulation.Web.Tests
                 Assert.Matches(@"<script src=""date-fields.js""></script>\s*<script src=""inputs.js""></script>", html);
                 Assert.Contains("Inputs.initDateFields(", await GetAsync(script));
             }
-            Assert.Equal(7, Regex.Matches(await GetAsync("/index.html"), @"<input type=""date""").Count);
+            Assert.Equal(8, Regex.Matches(await GetAsync("/index.html"), @"<input type=""date""").Count);
             Assert.Equal(4, Regex.Matches(await GetAsync("/optimal.html"), @"<input type=""date""").Count);
         }
 
