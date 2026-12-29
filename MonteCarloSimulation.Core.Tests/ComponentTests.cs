@@ -502,21 +502,31 @@ namespace MonteCarloSimulation.Core.Tests
                 Years = 30, Iterations = 1, Withdrawal = 70_000,
                 Birthdate = new DateOnly(1971, 5, 1), RetirementDate = new DateOnly(2027, 3, 1),
                 InitialTaxableBalance = 1_400_000, InitialRothBasis = 20_000, InitialRothUnrealizedGain = 10_000,
-                InitialBrokerageBasis = 60_000, InitialBrokerageUnrealizedGain = 90_000,
+                InitialBrokerageBasis = annuity ? 460_000 : 60_000, InitialBrokerageUnrealizedGain = 90_000,
                 Mean = 0.07, StdDev = 0.12, SocialSecurityStartDate = new DateOnly(2035, 5, 1), SocialSecurityMonthlyAmount = 2_500,
                 AnnualStandardDeduction = 16_000, EnableRothConversions = true, ConversionTaxFunding = rule,
                 WithdrawalStrategy = WithdrawalStrategy.TaxOptimized, ScenarioDescription = "tax sources",
-                // Two annuities: a non-qualified DIA with a COLA and a qualified SPIA
+                // Three annuities: a non-qualified DIA with a COLA, a qualified SPIA and a later after-tax SPIA
                 Annuities = annuity
                     ?
                     [
-                        new Annuity { MonthlyPayment = 2_600, FirstPayment = new DateOnly(2029, 6, 10), Basis = 400_000, AnnualIncrease = 0.03 },
-                        new Annuity { MonthlyPayment = 900, FirstPayment = new DateOnly(2027, 3, 1), Basis = 0 },
-                        // Bought in 2031 with Brokerage: its gains are capital gains, never part of the ordinary sum
+                        // Bought in 2028 with after-tax money, paying from 2029
+                        new Annuity
+                        {
+                            MonthlyPayment = 2_600, FirstPayment = new DateOnly(2029, 6, 10), Basis = 400_000, AnnualIncrease = 0.03,
+                            Purchase = new PlannedPurchase(new DateOnly(2028, 1, 1), PurchaseSource.AfterTax, 400_000)
+                        },
+                        // Bought at retirement with Tax Deferred money
+                        new Annuity
+                        {
+                            MonthlyPayment = 900, FirstPayment = new DateOnly(2027, 3, 1), Basis = 0,
+                            Purchase = new PlannedPurchase(new DateOnly(2027, 3, 1), PurchaseSource.TaxDeferred, 150_000)
+                        },
+                        // Bought in 2031 with after-tax money: Brokerage's gains are capital gains, never part of the ordinary sum
                         new Annuity
                         {
                             MonthlyPayment = 700, FirstPayment = new DateOnly(2031, 5, 1), Basis = 120_000,
-                            Purchase = new PlannedPurchase(new DateOnly(2031, 5, 1), PurchaseSource.Brokerage, 120_000)
+                            Purchase = new PlannedPurchase(new DateOnly(2031, 5, 1), PurchaseSource.AfterTax, 120_000)
                         }
                     ]
                     : [],

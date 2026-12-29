@@ -63,7 +63,7 @@ window.DateFields = (() => {
     }
 
     // A field's earliest and latest date ({ min, max }, both plausible). facts: the form's birthdate, retirementDate (the
-    // plan start) and years (the horizon), and for an annuity row whether it's already owned and its purchaseDate. A bound
+    // plan start) and years (the horizon), and for an annuity row its purchaseDate (every annuity is bought, #159). A bound
     // whose fact isn't plausible is EARLIEST or LATEST. The bounds match the server's rules or sit inside them.
     function range(kind, facts, todayDate) {
         const birth = isPlausible(facts.birthdate) ? facts.birthdate : null;
@@ -97,7 +97,6 @@ window.DateFields = (() => {
                 };
             }
             case 'annuityStartDate': {
-                if (facts.owned) return { min: addYears(todayDate, 2), max: end ?? LATEST };
                 const bought = isPlausible(facts.purchaseDate) ? facts.purchaseDate : null;
                 return { min: bound(bought && addDays(bought, 1), EARLIEST), max: bound(bought && addYears(bought, 2), LATEST) };
             }

@@ -9,8 +9,8 @@ using MonteCarloSimulation.Optimizer;
 namespace MonteCarloSimulation.Web.Tests
 {
     // POST /api/run/optimize, the Scenario runner's Optimize: the Optimizer on the runner's own inputs, with 167 simulated
-    // markets, every claiming age through the runner's one Social Security claim, and an annuity purchase unless one is
-    // already owned - streamed like /api/optimal, and exactly what SpendingOptimizer.Optimize computes for those inputs.
+    // markets, every claiming age through the runner's one Social Security claim, and annuity purchases while the plan holds
+    // fewer than three - streamed like /api/optimal, and exactly what SpendingOptimizer.Optimize computes for those inputs.
     public class RunOptimizeEndpointTests(PlusAppFactory factory) : IClassFixture<PlusAppFactory>
     {
         // The Scenario runner's defaults
@@ -76,7 +76,7 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.True(errors.TryGetProperty("socialSecurityStartDate", out _));
         }
 
-        // Money arriving no longer pays for an annuity: Optimize refuses it like the run does
+        // Only Tax Deferred and after-tax money pay for an annuity: Optimize refuses anything else like the run does
         [Fact]
         public async Task AnAnnuityPaidWithMoneyArriving_IsA400()
         {
@@ -90,7 +90,7 @@ namespace MonteCarloSimulation.Web.Tests
 
             Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
             using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            Assert.Equal("Must be Already owned, Tax Deferred, Brokerage or Roth.",
+            Assert.Equal("Must be Tax Deferred or After-tax.",
                 body.RootElement.GetProperty("errors").GetProperty("annuities[0].paidWith")[0].GetString());
         }
 
@@ -151,12 +151,59 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Equal(2_750, inputs.SocialSecurity.MonthlyBenefitAtAge(62), 6); // the runner's own claim, at 62
             var expected = SpendingOptimizer.Optimize(inputs);
             Assert.Equal(JsonSerializer.Serialize(expected.Optimum, AppJsonOptions), events[^2].GetProperty("optimum").GetRawText());
+            // It buys on the plan start date, and the decision names its money: no source, nothing taken in advance (#159)
+            var bought = events[^2].GetProperty("optimum").GetProperty("purchase");
+            Assert.True(bought.GetProperty("amount").GetDouble() > 0);
+            Assert.Equal("TaxDeferred", bought.GetProperty("funding").GetString());
+            Assert.False(bought.TryGetProperty("source", out _));
+        }
+
+        // #159: every annuity is a planned purchase, so the keep-or-replace check (#151) weighs a row on the plan start date
+        // too. One its money buys in every market, priced well above today's rate, is kept; one its money can never buy in
+        // full (after-tax money: Brokerage can pay about $340,000 after its tax room, Roth $20,000 before 59 1/2) is replaced.
+        [Fact]
+        public async Task ARowOnThePlanStartDate_IsKeptWhenItsMoneyBuysIt_AndReplacedWhenItCant()
+        {
+            var keep = DefaultRequest();
+            keep.Annuities =
+            [
+                new AnnuityRequest
+                {
+                    MonthlyAmount = 2_000, Investment = 200_000, Type = "spia", PaidWith = "taxDeferred", PurchaseDate = keep.RetirementDate
+                }
+            ];
+            var replace = DefaultRequest();
+            replace.Annuities =
+            [
+                new AnnuityRequest
+                {
+                    MonthlyAmount = 5_700, Investment = 900_000, Type = "spia", PaidWith = "afterTax", PurchaseDate = replace.RetirementDate
+                }
+            ];
+
+            var kept = await OptimumAsync(keep);
+            var replaced = await OptimumAsync(replace);
+
+            Assert.False(kept.TryGetProperty("replacedPurchases", out _), "the well-priced Tax Deferred row came back replaced");
+            var row = Assert.Single(replaced.GetProperty("replacedPurchases").EnumerateArray());
+            Assert.Equal(0, row.GetProperty("annuityIndex").GetInt32());
+            Assert.True(row.GetProperty("unbought").GetBoolean());
+            Assert.Equal(0, row.GetProperty("boughtInFullShare").GetDouble());
+
+            async Task<JsonElement> OptimumAsync(RunRequest request)
+            {
+                using var response = await PostAsync("/api/run/optimize", request);
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                var events = Events(await response.Content.ReadAsStringAsync());
+                Assert.Equal("result", TypeOf(events[^2]));
+                return events[^2].GetProperty("optimum").Clone();
+            }
         }
 
         // #151: a planned purchase from Tax Deferred three years out. Whatever Optimize decides - keep it and buy only with
         // the rest, or replace it with its own purchase - the Tax Deferred money it hands back spoken for (its own
         // purchases plus the planned rows it keeps) never exceeds what Tax Deferred holds, so no row it returns is starved.
-        // Read from the result's JSON only, so this runs unchanged on the code before the fix.
+        // Read from the result's JSON only.
         [Fact]
         public async Task OptimizeWithAPlannedTaxDeferredPurchase_NeverStarvesIt()
         {
@@ -185,11 +232,11 @@ namespace MonteCarloSimulation.Web.Tests
                 .Sum(x => x.annuity.Investment);
             double own = 0;
             if (optimum.TryGetProperty("purchase", out var purchase) && purchase.ValueKind == JsonValueKind.Object
-                && purchase.TryGetProperty("source", out var source) && source.ValueKind == JsonValueKind.Object)
-                own += source.GetProperty("fromTaxDeferred").GetDouble();
+                && purchase.TryGetProperty("funding", out var funding) && funding.GetString() == "TaxDeferred")
+                own += purchase.GetProperty("amount").GetDouble();
             if (optimum.TryGetProperty("arrivalPurchases", out var arrivals))
                 foreach (var bought in arrivals.EnumerateArray())
-                    if (bought.GetProperty("source").GetProperty("funding").GetString() == "TaxDeferred")
+                    if (bought.GetProperty("funding").GetString() == "TaxDeferred")
                         own += bought.GetProperty("amount").GetDouble();
             // The runner's money arriving is after-tax, so Tax Deferred holds only its balance
             double capacity = request.InitialTaxableBalance
@@ -268,14 +315,14 @@ namespace MonteCarloSimulation.Web.Tests
         }
 
         [Fact]
-        public async Task AScenarioThatOwnsAnAnnuity_StillWeighsBuyingMore_AddedBesideIt()
+        public async Task AScenarioWithTwoAnnuities_StillWeighsBuyingMore_AddedBesideThem()
         {
-            // An owned pre-tax SPIA and a planned purchase with Brokerage: two of the three annuities a plan may hold
+            // A Tax Deferred SPIA on the plan start date and an after-tax one in 2032: two of the three annuities a plan may hold
             var request = DefaultRequest();
             request.Annuities =
             [
-                new AnnuityRequest { MonthlyAmount = 2_600, Investment = 400_000, Type = "spia", TaxDeferred = true },
-                new AnnuityRequest { MonthlyAmount = 1_500, Investment = 300_000, Type = "spia", PaidWith = "brokerage", PurchaseDate = new DateOnly(2032, 1, 1) }
+                new AnnuityRequest { MonthlyAmount = 2_600, Investment = 400_000, Type = "spia", PaidWith = "taxDeferred", PurchaseDate = new DateOnly(2027, 1, 1) },
+                new AnnuityRequest { MonthlyAmount = 1_500, Investment = 300_000, Type = "spia", PaidWith = "afterTax", PurchaseDate = new DateOnly(2032, 1, 1) }
             ];
 
             using var response = await PostAsync("/api/run/optimize", request);
@@ -284,7 +331,7 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.True(events[0].GetProperty("totalSteps").GetInt32() > SpendingOptimizer.ClaimingAges.Count);
             var optimum = events[^2].GetProperty("optimum");
             Assert.Equal(JsonValueKind.Object, optimum.GetProperty("purchase").ValueKind);
-            // Both are simulated as they are, and the result is the Optimizer's with purchases weighed on that plan
+            // Both are purchases the Optimizer keeps or replaces (#151), and the result is the Optimizer's on that plan
             var figures = await factory.Services.GetRequiredService<SpiaPayoutIndex>().CurrentAsync();
             var purchase = OptimalRequest.PurchaseOptionsAt(figures, request.AgeAtRetirement, female: false, cola: true, afterTax: true,
                 OptimalRequest.ArrivalAges(request.Birthdate, request.RetirementDate, request.MoneyArrivals));
@@ -292,7 +339,7 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Equal(2, inputs.Template.Annuities.Count);
             Assert.Equal(SpendingOptimizer.TotalSteps(inputs), events[0].GetProperty("totalSteps").GetInt32());
             Assert.Equal(JsonSerializer.Serialize(SpendingOptimizer.Optimize(inputs).Optimum, AppJsonOptions), optimum.GetRawText());
-            // The plan holds three annuities at most: one more beside the two, or two when the planned one was replaced (#151)
+            // The plan holds three annuities at most: one more beside the two, or more when one was replaced (#151)
             int replaced = optimum.TryGetProperty("replacedPurchases", out var list) ? list.GetArrayLength() : 0;
             int bought = (optimum.GetProperty("purchase").GetProperty("amount").GetDouble() > 0 ? 1 : 0)
                 + optimum.GetProperty("arrivalPurchases").GetArrayLength();
@@ -300,31 +347,35 @@ namespace MonteCarloSimulation.Web.Tests
         }
 
         [Fact]
-        public async Task AScenarioWithThreeAnnuities_WeighsNoPurchase()
+        public async Task AScenarioWithThreeAnnuities_BuysOnlyIntoASlotAReplacedOneFrees()
         {
             var request = DefaultRequest();
             request.Annuities =
             [
-                new AnnuityRequest { MonthlyAmount = 2_600, Investment = 400_000, Type = "spia", TaxDeferred = true },
+                new AnnuityRequest { MonthlyAmount = 2_600, Investment = 400_000, Type = "spia", PaidWith = "taxDeferred", PurchaseDate = new DateOnly(2027, 1, 1) },
                 new AnnuityRequest
                 {
-                    MonthlyAmount = 1_500, Investment = 250_000, Type = "dia",
-                    StartDate = DateOnly.FromDateTime(DateTime.Today).AddYears(3)
+                    MonthlyAmount = 1_500, Investment = 250_000, Type = "dia", PaidWith = "afterTax",
+                    PurchaseDate = new DateOnly(2027, 1, 1), StartDate = new DateOnly(2029, 1, 1)
                 },
-                // Owned too: with a planned purchase among the three, replacing it would free a slot (#151), so it's weighed
-                new AnnuityRequest { MonthlyAmount = 1_500, Investment = 300_000, Type = "spia", TaxDeferred = false }
+                new AnnuityRequest { MonthlyAmount = 1_500, Investment = 300_000, Type = "spia", PaidWith = "taxDeferred", PurchaseDate = new DateOnly(2030, 1, 1) }
             ];
 
             using var response = await PostAsync("/api/run/optimize", request);
 
             var events = Events(await response.Content.ReadAsStringAsync());
-            Assert.Equal(SpendingOptimizer.ClaimingAges.Count, events[0].GetProperty("totalSteps").GetInt32());
-            var optimum = events[^2].GetProperty("optimum");
-            Assert.Equal(JsonValueKind.Null, optimum.GetProperty("purchase").ValueKind);
-            Assert.Equal(0, optimum.GetProperty("arrivalPurchases").GetArrayLength());
-            var inputs = request.ToOptimizerInputs(purchase: null);
+            var figures = await factory.Services.GetRequiredService<SpiaPayoutIndex>().CurrentAsync();
+            var purchase = OptimalRequest.PurchaseOptionsAt(figures, request.AgeAtRetirement, female: false, cola: true, afterTax: true,
+                OptimalRequest.ArrivalAges(request.Birthdate, request.RetirementDate, request.MoneyArrivals));
+            var inputs = request.ToOptimizerInputs(purchase);
             Assert.Equal(3, inputs.Template.Annuities.Count);
+            Assert.Equal(SpendingOptimizer.TotalSteps(inputs), events[0].GetProperty("totalSteps").GetInt32());
+            var optimum = events[^2].GetProperty("optimum");
             Assert.Equal(JsonSerializer.Serialize(SpendingOptimizer.Optimize(inputs).Optimum, AppJsonOptions), optimum.GetRawText());
+            int replaced = optimum.TryGetProperty("replacedPurchases", out var list) ? list.GetArrayLength() : 0;
+            int bought = (optimum.GetProperty("purchase").ValueKind == JsonValueKind.Object && optimum.GetProperty("purchase").GetProperty("amount").GetDouble() > 0 ? 1 : 0)
+                + optimum.GetProperty("arrivalPurchases").GetArrayLength();
+            Assert.True(bought <= replaced, $"{bought} bought beside {3 - replaced} kept");
         }
 
         [Fact]
@@ -428,11 +479,14 @@ namespace MonteCarloSimulation.Web.Tests
         }
 
         [Fact]
-        public async Task OptimizeSocialSecurity_KeepsAnOwnedAnnuityAsIncome()
+        public async Task OptimizeSocialSecurity_KeepsAnAnnuityPurchaseAsIncome()
         {
             var run = DefaultRequest();
             var request = SocialSecurityRequestFor(run);
-            request.Annuities = [new AnnuityRequest { MonthlyAmount = 2_600, Investment = 400_000, Type = "spia" }];
+            request.Annuities = [new AnnuityRequest
+            {
+                MonthlyAmount = 2_600, Investment = 400_000, Type = "spia", PaidWith = "taxDeferred", PurchaseDate = new DateOnly(2027, 1, 1)
+            }];
 
             using var response = await PostSocialSecurityAsync(request);
 
@@ -440,7 +494,7 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Single(request.ToParameters().Annuities);
             var expected = SocialSecurityOptimizer.BestClaim(request.ToParameters(), request.Curve, request.Withdrawal, 167);
             Assert.Equal(JsonSerializer.Serialize(expected, AppJsonOptions), await response.Content.ReadAsStringAsync());
-            // The annuity's income makes more markets survive than the same plan without it
+            // The annuity's generous income (7.8% a year) makes more markets survive than the same plan without it
             var without = SocialSecurityOptimizer.BestClaim(SocialSecurityRequestFor(run).ToParameters(), request.Curve, request.Withdrawal, 167);
             Assert.True(expected.Best.Survivors >= without.Best.Survivors);
         }

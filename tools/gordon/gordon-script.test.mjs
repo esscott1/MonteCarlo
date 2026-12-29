@@ -180,7 +180,7 @@ test('"Find the most I can safely spend" leaves the spend to Optimize, which run
     assert.deepEqual(keys(optimizing), ['gordon.optimizing']);
 
     // Nothing is said about Optimize's answer until the run it starts is done
-    const found = plain(engine.optimized({ kind: 'optimized', withdrawalMonthly: 7400, recommendedAge: 68, annuity: { investment: 300000, monthlyPayment: 1900, taxDeferred: true } }));
+    const found = plain(engine.optimized({ kind: 'optimized', withdrawalMonthly: 7400, recommendedAge: 68, annuity: { investment: 300000, monthlyPayment: 1900, type: 'spia', paidWith: 'taxDeferred', purchaseDate: '2027-01-01' } }));
     assert.deepEqual(found.say, []);
 
     // Then one bulleted message: what Optimize decided and how the run went, with no run count and no tip
@@ -190,6 +190,7 @@ test('"Find the most I can safely spend" leaves the spend to Optimize, which run
     assert.equal(message.kind, 'summary');
     assert.deepEqual(message.lines.map((line) => line.key), ['gordon.optimized.found', 'gordon.optimized.annuity', 'story.survivedRate', 'story.median', 'story.lowerShort']);
     assert.equal(message.lines[0].values.amount, '$7,400');
+    assert.deepEqual(message.lines[1].values, { amount: '$300,000', account: 'runner.purchase.source.taxDeferred', payment: '$1,900', cola: '' });
     assert.deepEqual(message.lines[2].values, { years: 30, rate: 79 });
     // The weakest markets fall short of the plan, about $31,000 a year (35%), from 2068 at 88; they don't run dry
     assert.deepEqual(message.lines[4].values, { year: 2068, age: 88, amount: '$31,000', percent: 35 });
@@ -208,12 +209,12 @@ test('"Find the most I can safely spend" leaves the spend to Optimize, which run
     engine.reply({ choice: 'spending' });
     engine.reply({ choice: 'optimize' });
     engine.reply({ choice: 'run' });
-    const bought = { investment: 600000, monthlyPayment: 3900, cola: true, taxDeferred: false, type: 'spia', paidWith: 'brokerage', purchaseDate: '2038-01-01', arrival: 1 };
+    const bought = { investment: 600000, monthlyPayment: 3900, cola: true, type: 'spia', paidWith: 'afterTax', purchaseDate: '2038-01-01', arrival: 1 };
     engine.optimized({ kind: 'optimized', withdrawalMonthly: 7800, recommendedAge: 68, annuity: null, annuities: [bought] });
     const withArrival = plain(engine.result({ ok: true, total: 99, survived: 81, rate: 81 / 99, years: 30, median: 1e6, lower: 1e5, endYear: '2075', endAge: 95, lowerShortYear: null, lowerShortAge: null, lowerShort: null, lowerShortShare: null, monthly: 7800 }));
     const lines = withArrival.say[0].lines;
     assert.deepEqual(lines.slice(0, 2).map((line) => line.key), ['gordon.optimized.found', 'gordon.optimized.arrivalAnnuity']);
-    assert.deepEqual(lines[1].values, { amount: '$600,000', account: 'runner.purchase.source.brokerage', payment: '$3,900', cola: 'gordon.optimized.cola', n: '1', date: '2038-01' });
+    assert.deepEqual(lines[1].values, { amount: '$600,000', account: 'runner.purchase.source.afterTax', payment: '$3,900', cola: 'gordon.optimized.cola', n: '1', date: '2038-01' });
 });
 
 test('a Free visitor\'s Optimize is the teaser range, and says Plus finds the exact spend', () => {
@@ -445,8 +446,8 @@ test('"Show me an example" fills every input at once and optimizes, saying nothi
     assert.equal(page.state.socialSecurityMonthly, 4800);
 
     // Nothing about Optimize's answer either; once the run is done, one message: born, retiring, the spend with about
-    // 80% confidence, and the money they have as entered (an annuity Optimize buys is paid from the balances)
-    const quiet = plain(engine.optimized({ kind: 'optimized', withdrawalMonthly: 8997, recommendedAge: 67, annuity: { investment: 900000, monthlyPayment: 5229, taxDeferred: true, cola: true } }));
+    // 80% confidence, and the money they have as answered
+    const quiet = plain(engine.optimized({ kind: 'optimized', withdrawalMonthly: 8997, recommendedAge: 67, annuity: { investment: 900000, monthlyPayment: 5229, cola: true, type: 'spia', paidWith: 'taxDeferred', purchaseDate: '2028-01-01' } }));
     assert.deepEqual(quiet.say, []);
     page.state.taxDeferred = 0;
     const result = plain(engine.result({ ok: true, total: 99, survived: 82, rate: 82 / 99, years: 34, median: 440000, lower: 0, endYear: '2062', endAge: 94, lowerShortYear: 2045, lowerShortAge: 77, lowerShort: 31400, lowerShortShare: 0.35, monthly: 8997 }));

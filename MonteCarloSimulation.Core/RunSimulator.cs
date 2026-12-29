@@ -84,7 +84,7 @@ namespace MonteCarloSimulation.Core
             // Medicare IRMAA looks back two years (MedicareIrmaa.LookbackYears); the model's first two years have no
             // lookback inside it
             double magiLastYear = 0, magiTwoYearsAgo = 0;
-            // The share of each planned annuity this run bought (0 until bought); only for plans with purchases
+            // The share of each annuity this run bought (0 until bought); only for plans with annuities
             double[]? shares = timeline.Count > 0 && timeline[0].Planned is not null ? new double[parameters.Annuities.Count] : null;
 
             foreach (var retirementYear in timeline)
@@ -159,15 +159,15 @@ namespace MonteCarloSimulation.Core
             // All three buckets grow by the same rate, then this year's withdrawal is taken
             accounts.ApplyReturn(periodRate);
 
-            // Annuities bought this year from a balance (PlannedPurchase): each takes its price, or the share its source
+            // Annuities bought this year (PlannedPurchase): each takes its price, or the share its money
             // can pay, which its payments follow from now on
             var purchase = year.Planned is { Purchases.Length: > 0 } planned && shares is not null
                 ? PurchaseYear.Buy(accounts, planned.Purchases, rate, shares, ageEligible)
                 : PurchaseYear.None;
 
-            // Annuity payments are income too, their taxable part stacked on taxable Social Security. A planned annuity pays
-            // the share of its payments this run bought.
-            double annuityIncome = year.AnnuityIncome, annuityTaxable = year.AnnuityTaxable;
+            // Annuity payments are income too, their taxable part stacked on taxable Social Security. Each annuity pays the
+            // share of its payments this run bought.
+            double annuityIncome = 0, annuityTaxable = 0;
             if (shares is not null && year.Planned!.Income.Length > 0)
             {
                 var plannedIncome = year.Planned.Income;
@@ -359,6 +359,7 @@ namespace MonteCarloSimulation.Core
                 AnnuityPurchasedEach = purchases.PurchasedEach,
                 AnnuityPurchaseShareEach = purchases.ShareEach,
                 AnnuityPurchaseTax = purchase.Tax,
+                AnnuityPurchaseFromRoth = purchase.FromRoth,
                 MoneyArrivedAfterTax = year.ArrivalAfterTax,
                 MoneyArrivedTaxDeferred = year.ArrivalTaxDeferred,
                 RequiredMinimumDistribution = rmd.Gross,
@@ -374,25 +375,24 @@ namespace MonteCarloSimulation.Core
             };
         }
 
-        // The year's annuity figures for the report: the timeline's as they are without planned purchases, else with each
-        // planned annuity's payments at the share this run bought, and the price each purchase paid this year.
+        // The year's annuity figures for the report: none without annuities, else each annuity's payments at the share this
+        // run bought, and the price each purchase paid this year.
         private readonly record struct Purchases(int Payments, AmountList IncomeEach, AmountList PurchasedEach, AmountList ShareEach)
         {
             public static Purchases For(RetirementYear year, double[]? shares)
             {
                 if (year.Planned is not { } planned || shares is null)
-                    return new Purchases(year.AnnuityPayments, year.AnnuityIncomeEach, AmountList.Empty, AmountList.Empty);
+                    return new Purchases(0, AmountList.Empty, AmountList.Empty, AmountList.Empty);
 
-                int count = year.AnnuityIncomeEach.Count, payments = year.AnnuityPayments;
+                int count = planned.Income.Length, payments = 0;
                 var income = new double[count];
                 var purchased = new double[count];
                 var share = new double[count];
                 for (int i = 0; i < count; i++)
                 {
-                    income[i] = year.AnnuityIncomeEach[i];
-                    if (planned.Income.Length > 0 && shares[i] > 0)
+                    if (shares[i] > 0)
                     {
-                        income[i] += planned.Income[i].Income * shares[i];
+                        income[i] = planned.Income[i].Income * shares[i];
                         if (planned.Income[i].Income > 0) payments = Math.Max(payments, planned.Income[i].Payments);
                     }
                 }

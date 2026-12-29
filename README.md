@@ -36,21 +36,23 @@ conversions shrink or stop until the job ends. While a job pays, the Optimizer w
 after its end date, or at 67 or later, because Social Security's earnings test isn't modeled. State tax, raises and
 401(k) contributions aren't modeled either.
 
-The Scenario runner's **Annuity** tab (Plus) adds up to three income annuities the household **already owns** (Annuity
-1, 2 and 3): their cost isn't taken from the balances. Each pays a monthly amount (default $2,600) from the Retire On date (a **SPIA**) or from a date at least
-two years out (a **DIA**), for the rest of the horizon. The amount is fixed in dollars unless a **COLA** (Plus) raises it
-2% each January; a COLA annuity's first year pays 10% less than a level one, so ticking COLA lowers the monthly amount
-by 10% (and unticking puts it back). Each annuity has its own amount, investment, type, start date, account and COLA. An annuity can also be **planned**: **Paid with** picks the money that buys it later, Tax Deferred, Brokerage or Roth
-on a purchase date you choose (money arriving lands in Brokerage or Tax Deferred, so pick that account and a date after it arrives). Tax Deferred money buys it in a
-tax-deferred account; any other money buys it with after-tax dollars (a Brokerage purchase pays tax on the gains it
-sells). A planned SPIA pays from its purchase date, a planned DIA from a date up to two years after it. One bought with
-Tax Deferred money can't have the COLA if it starts paying before you're 59½ (six months after your 59th birthday):
-before then, payments from a tax-deferred account avoid the 10% penalty only if they stay equal. When the account
-holds less than the price in some market, that run buys what it can, and the payment shrinks to match; the results say
-how many runs bought each in full. Like Social Security, the payments are income that reduces what the portfolio must supply,
-and any excess is saved to Brokerage. For taxes, an annuity in a tax-deferred account is all ordinary income. Otherwise
-the exclusion ratio applies: the investment amount (default $400,000) comes back tax-free, 1/312 of it in each of the
-first 312 payments (26 years), and after that every payment is ordinary income ([Annuity.cs](MonteCarloSimulation.Core/Annuity.cs)).
+The Scenario runner's **Annuity** tab (Plus) adds up to three income annuities the household **plans to buy** (Annuity
+1, 2 and 3). Every annuity is bought on its **purchase date** (from the plan start date until the plan ends) with money
+entered on Your Money: **Paid with** is **Tax Deferred** money, or **After-tax** money, which comes from Brokerage first,
+then Roth (only Roth contributions before 59½). Money arriving lands in Brokerage or Tax Deferred, so pick that kind of
+money and a date after it arrives. Each pays a monthly amount (default $2,600) from its purchase date (a **SPIA**) or
+from a start date up to two years after it (a **DIA**), for the rest of the horizon. The amount is fixed in dollars unless
+a **COLA** (Plus) raises it 2% each January; a COLA annuity's first year pays 10% less than a level one, so ticking COLA
+lowers the monthly amount by 10% (and unticking puts it back). Each annuity has its own amount, price, type, dates, money
+and COLA. One bought with Tax Deferred money can't have the COLA if it starts paying before you're 59½ (six months after
+your 59th birthday): before then, payments from a tax-deferred account avoid the 10% penalty only if they stay equal. Each
+simulated market pays the price from the balances on the purchase date; a Brokerage sale pays tax on the gains it sells.
+When the money falls short of the price in some market, that run buys what it can, and the payment shrinks to match; the
+results say how many runs bought each in full. Like Social Security, the payments are income that reduces what the
+portfolio must supply, and any excess is saved to Brokerage. For taxes, an annuity bought with Tax Deferred money stays in
+a tax-deferred account and every payment is ordinary income. One bought with after-tax money has the exclusion ratio: its
+price (default $400,000) comes back tax-free, 1/312 of it in each of the first 312 payments (26 years), and after that
+every payment is ordinary income ([Annuity.cs](MonteCarloSimulation.Core/Annuity.cs)).
 
 The **Optimizer** looks for the most you can spend each month that still lasts in 80–85% of simulated markets. Its
 **Survival range** (Plus), beside Simulated markets, lets you aim elsewhere: enter a minimum and a maximum, whole percents
@@ -63,7 +65,7 @@ Asset Classes tab) also tries other splits of stocks, bonds and cash, keeping yo
 recommends one only when it allows more spending than yours; the card shows both, and how the plan fares on markets the
 search never saw ([MixSearch.cs](MonteCarloSimulation.Optimizer/MixSearch.cs)).
 
-Free visitors' Optimizer results say "Consider buying an annuity", with about how much it could add a month when that's $100 or more. The Optimizer (Plus, unless "Consider buying an annuity" is unticked on its Annuity tab) weighs **buying** an annuity: a SPIA bought at retirement with Tax Deferred money, in $100,000 steps up to the whole balance, at today's rate (below), each size both level and with the 2% COLA (starting 10% lower; with Tax Deferred money, the COLA only from 59½), and paid for either with Tax Deferred money (a qualified annuity: every payment is ordinary income) or with after-tax money, Brokerage first and then Roth (a non-qualified annuity: its price comes back tax-free over 26 years). Selling Brokerage to buy it realizes gains, so the Optimizer sells extra to cover an estimate of that tax. It recommends the purchase that raises the 82.5% spend most, if any, and shows the spend and the typical money left at the end with and without it; It also weighs buying a SPIA after each **money arriving** row (an inheritance, a rollover) arrives, on the January 1 after, from the account the money landed in (Brokerage for after-tax money, Tax Deferred for a rollover), in $100,000 steps up to the row's amount: priced at today's rate for the age then (the page says the real rate may be higher or lower), qualified from Tax Deferred and non-qualified from Brokerage (whose sale pays tax on its gains, so some markets buy a little less than all of it), and kept only when it raises the 82.5% spend. A plan holds at most three annuities in all. **Run in Scenario runner** carries the purchases across (Tax Deferred lowered, the annuities on the Annuity tab, one bought after money arrives as a planned purchase from that account on its date). The simulation assumes the household lives the whole horizon, so large purchases often win; the money-left figures show what they cost heirs.
+Free visitors' Optimizer results say "Consider buying an annuity", with about how much it could add a month when that's $100 or more. The Optimizer (Plus, unless "Consider buying an annuity" is unticked on its Annuity tab) weighs **buying** an annuity: a SPIA bought on the plan start date, in $100,000 steps up to what the money can pay, at today's rate (below), each size both level and with the 2% COLA (starting 10% lower; with Tax Deferred money, the COLA only from 59½), and paid for either with Tax Deferred money (a qualified annuity: every payment is ordinary income) or with after-tax money, Brokerage first and then Roth (a non-qualified annuity: its price comes back tax-free over 26 years). Like one you enter, it's a planned purchase: each simulated market pays for it from the balances on that date, so the balances you entered stay as they are. It recommends the purchase that raises the 82.5% spend most, if any, and shows the spend and the typical money left at the end with and without it; It also weighs buying a SPIA after each **money arriving** row (an inheritance, a rollover) arrives, on the January 1 after, with the kind of money that arrived (after-tax money, or Tax Deferred money for a rollover), in $100,000 steps up to the row's amount: priced at today's rate for the age then (the page says the real rate may be higher or lower), qualified with Tax Deferred money and non-qualified with after-tax money (whose Brokerage sale pays tax on its gains, so some markets buy a little less than all of it), and kept only when it raises the 82.5% spend. A plan holds at most three annuities in all. **Run in Scenario runner** carries the purchases across as planned purchases on the Annuity tab, each with its money and date, and the balances as entered. The simulation assumes the household lives the whole horizon, so large purchases often win; the money-left figures show what they cost heirs.
 
 For a SPIA, the tab suggests a current payment (**Use this rate** fills it in): the best payout per $100,000 for the age
 at the Retire On date, with its as-of date, from the [LifeAnnuities.us SPIA Payout Index](https://lifeannuities.us/rates/spia-payout-index/)

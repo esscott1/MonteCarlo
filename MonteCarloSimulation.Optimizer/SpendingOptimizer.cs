@@ -105,21 +105,20 @@ namespace MonteCarloSimulation.Optimizer
             return steps;
         }
 
-        // The template's planned purchases (annuities with a Purchase), as indexes into its annuities, by purchase date
+        // The template's planned purchases (every annuity is one, #159), as indexes into its annuities, by purchase date
         // and then their order (QC)
         private static List<int> PlannedByDate(SimulationParameters template) =>
             template.Annuities
                 .Select((annuity, index) => (annuity.Purchase, index))
-                .Where(x => x.Purchase is not null)
-                .OrderBy(x => x.Purchase!.Date).ThenBy(x => x.index)
+                .OrderBy(x => x.Purchase.Date).ThenBy(x => x.index)
                 .Select(x => x.index)
                 .ToList();
 
-        // The template without any planned purchase (its owned annuities stay)
+        // The template without any planned purchase: every annuity is one (#159), so without any annuity
         private static SimulationParameters WithoutPlanned(SimulationParameters template)
         {
             var without = ParametersCopy.Of(template);
-            without.Annuities = template.Annuities.Where(annuity => annuity.Purchase is null).ToList();
+            without.Annuities = [];
             return without;
         }
 
@@ -450,7 +449,7 @@ namespace MonteCarloSimulation.Optimizer
                 best.MoneyLeft,
                 candidates.Count,
                 bought is { Cola: true } ? Annuity.ColaIncrease : 0,
-                bought is null ? null : AnnuityPurchase.Source(template, bought.Amount, bought.Funding),
+                bought?.Funding,
                 PurchaseDate: template.RetirementDate);
             return (best, bestTemplate, decision);
         }
@@ -491,7 +490,7 @@ namespace MonteCarloSimulation.Optimizer
                     with.MoneyLeft,
                     candidates.Count,
                     candidate.Cola ? Annuity.ColaIncrease : 0,
-                    new AnnuitySource(opportunity.Funding, 0, 0, 0, 0, 0, 0),
+                    opportunity.Funding,
                     opportunity.Date,
                     opportunity.ArrivalIndex));
             }

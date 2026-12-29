@@ -25,7 +25,7 @@ namespace MonteCarloSimulation.Web
         public double SocialSecurityMonthlyAmount { get; set; }
         public double AnnualStandardDeduction { get; set; }
         public bool EnableRothConversions { get; set; }
-        // The Annuity tab (Plus, its COLA too): the annuities already owned, 0-3 rows (AnnuityRequest). None is no annuity.
+        // The Annuity tab (Plus, its COLA too): the annuities to buy, 0-3 rows (AnnuityRequest). None is no annuity.
         public List<AnnuityRequest> Annuities { get; set; } = [];
         // The Employment tab (every tier): one W-2 job, or null/0 pay for none (EmploymentRequest)
         public EmploymentRequest? Employment { get; set; }
@@ -56,7 +56,7 @@ namespace MonteCarloSimulation.Web
                 MoneyArrivals = MoneyArrivalRequest.ToArrivals(MoneyArrivals),
                 SocialSecurityStartDate = SocialSecurityStartDate,
                 SocialSecurityMonthlyAmount = SocialSecurityMonthlyAmount,
-                Annuities = AnnuityRequest.ToAnnuities(Annuities, RetirementDate),
+                Annuities = AnnuityRequest.ToAnnuities(Annuities),
                 Employment = EmploymentRequest.ToEmployment(Employment),
                 AnnualStandardDeduction = AnnualStandardDeduction,
                 EnableRothConversions = EnableRothConversions,
@@ -70,7 +70,7 @@ namespace MonteCarloSimulation.Web
         // The Scenario runner's Optimize (/api/run/optimize): the Optimizer on these inputs, with the fewest simulated
         // markets (SpendingOptimizer.PathChoices' last, 167). Its withdrawal and run count are solved for or unused, and
         // the one Social Security claim becomes the curve through it (SocialSecurityCurve.FromClaim), so every claiming
-        // age 62-70 is tried. Owned and planned annuities are simulated as they are, and count towards the Optimizer's
+        // age 62-70 is tried. The scenario's annuities (each a purchase) are weighed as #151 says, and count towards the Optimizer's
         // limit of three annuities in all (AnnuityPurchase.MaxAnnuities): with fewer, it still weighs buying more.
         public OptimizationInputs ToOptimizerInputs(AnnuityPurchaseOptions? purchase) => new()
         {

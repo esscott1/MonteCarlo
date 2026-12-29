@@ -717,23 +717,6 @@ window.Inputs = (() => {
         if (buffered.trim()) onEvent(JSON.parse(buffered));
     }
 
-    // Each balance field and what a purchase decision's source says it took from it (the Optimizer's AnnuitySource)
-    const PURCHASE_FIELDS = {
-        initialTaxableBalance: 'fromTaxDeferred',
-        initialBrokerageBasis: 'fromBrokerageBasis',
-        initialBrokerageUnrealizedGain: 'fromBrokerageGain',
-        initialRothBasis: 'fromRothBasis',
-        initialRothUnrealizedGain: 'fromRothGain',
-    };
-
-    // What a decision's purchase took from one balance field: 0 without a purchase, and a decision without a source
-    // paid it all from Tax Deferred
-    function purchaseTaken(decision, field) {
-        if (!(decision?.amount > 0)) return 0;
-        if (!decision.source) return field === 'initialTaxableBalance' ? decision.amount : 0;
-        return decision.source[PURCHASE_FIELDS[field]] ?? 0;
-    }
-
     // "2026-10-01" as "Oct 1, 2026" (a month-only "2026-10" as "Oct 2026")
     function formatAsOf(asOf) {
         const monthOnly = /^\d{4}-\d{2}$/.test(asOf);
@@ -790,8 +773,6 @@ window.Inputs = (() => {
         formatAsOf,
         initFormFootnotes,
         readEvents,
-        PURCHASE_FIELDS,
-        purchaseTaken,
         survivalRange,
         survivalTarget,
     };

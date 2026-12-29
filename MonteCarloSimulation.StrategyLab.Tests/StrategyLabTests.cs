@@ -129,7 +129,7 @@ namespace MonteCarloSimulation.StrategyLab.Tests
                     var t when t == typeof(RothConversionTarget) => RothConversionTarget.Bracket24,
                     var t when t == typeof(FilingStatus) => FilingStatus.MarriedJoint,
                     var t when t == typeof(AssetMix) => new AssetMix { StockWeight = 0.7, StockMean = 0.07 },
-                    var t when t == typeof(IReadOnlyList<Annuity>) => new List<Annuity> { new() { MonthlyPayment = 2_600, Basis = 400_000 } },
+                    var t when t == typeof(IReadOnlyList<Annuity>) => new List<Annuity> { new() { MonthlyPayment = 2_600, Basis = 400_000, Purchase = new PlannedPurchase(new DateOnly(2031, 3, 4), PurchaseSource.AfterTax, 400_000) } },
                     var t when t == typeof(IReadOnlyList<MoneyArrival>) => new List<MoneyArrival> { new(300_000, 3, MoneyKind.TaxDeferred) },
                     var t when t == typeof(IReadOnlyList<WithdrawalChange>) => new List<WithdrawalChange> { new(5, 96_000), new(20, 78_000) },
                     var t when t == typeof(Employment) => new Employment(9_000, new DateOnly(2027, 1, 1), new DateOnly(2030, 6, 30)),

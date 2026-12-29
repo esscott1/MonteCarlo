@@ -561,18 +561,22 @@ window.GordonScript = (() => {
         function optimumLines(o) {
             if (o.kind === 'optimizedTeaser') return [say('gordon.optimized.teaser', { low: money(o.low), high: money(o.high) })];
             const lines = [say('gordon.optimized.found', { amount: money(o.withdrawalMonthly), age: o.recommendedAge })];
+            // The kind of money an annuity is bought with (paidWith taxDeferred or afterTax), in words
+            const account = (p) => t(p.paidWith === 'afterTax' ? 'runner.purchase.source.afterTax' : 'runner.purchase.source.taxDeferred');
+            // The one bought on the plan start date, a planned purchase like the rest
             const a = o.annuity;
             if (a) {
-                lines.push(say(a.taxDeferred ? 'gordon.optimized.annuity' : 'gordon.optimized.annuityAfterTax', {
-                    amount: money(a.investment), payment: money(a.monthlyPayment), cola: a.cola ? t('gordon.optimized.cola') : '',
+                lines.push(say('gordon.optimized.annuity', {
+                    amount: money(a.investment), account: account(a), payment: money(a.monthlyPayment),
+                    cola: a.cola ? t('gordon.optimized.cola') : '',
                 }));
             }
-            // Each one bought after money arrives (arrival: the row it follows), from the account the money landed in
-            // (paidWith brokerage or taxDeferred), at today's rate for the age then
+            // Each one bought after money arrives (arrival: the row it follows), with the kind of money that arrived, at
+            // today's rate for the age then
             (o.annuities ?? []).filter((p) => p.arrival).forEach((p) => {
                 lines.push(say('gordon.optimized.arrivalAnnuity', {
                     amount: money(p.investment),
-                    account: t(p.paidWith === 'taxDeferred' ? 'runner.purchase.source.taxDeferred' : 'runner.purchase.source.brokerage'),
+                    account: account(p),
                     payment: money(p.monthlyPayment),
                     cola: p.cola ? t('gordon.optimized.cola') : '',
                     n: String(p.arrival),
@@ -597,7 +601,7 @@ window.GordonScript = (() => {
                     say('gordon.summary.born', { date: page.monthYear(now.birthdate) }),
                     say('gordon.example.retire', { date: page.monthYear(now.retirementDate) }),
                     spend,
-                    // As answered: an annuity Optimize buys is paid from the balances, so the form shows less by now
+                    // As answered (an annuity Optimize buys is paid from the balances in each market on its date)
                     say('gordon.example.savings', { amount: money(answers.taxDeferred + answers.roth + answers.brokerage) }),
                 ],
             };
