@@ -100,6 +100,8 @@ export default [
     // Annuity: read-only for every tier, showing what the Optimizer decided, with two controls (Consider buying an
     // annuity, and Pro's Gender radios, which a Plus visitor finds locked)
     { name: 'considerAnnuities', tab: 'panel-annuity', kind: 'checkbox', requires: 'annuity', valid: { value: false } },
+    { name: 'annuityPaidWith', tab: 'panel-annuity', kind: 'text', readOnly: true },
+    { name: 'annuityPurchaseDate', tab: 'panel-annuity', kind: 'text', readOnly: true },
     { name: 'annuityInvestment', tab: 'panel-annuity', kind: 'money', readOnly: true },
     { name: 'annuityMonthlyAmount', tab: 'panel-annuity', kind: 'money', readOnly: true },
     { name: 'annuityType', tab: 'panel-annuity', kind: 'radio', disabled: true },

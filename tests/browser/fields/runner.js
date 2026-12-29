@@ -107,25 +107,23 @@ export default [
     { name: 'annuitySex', tab: 'panel-annuity', kind: 'radio', requires: 'annuity-gender', valid: { value: 'female' } },
     { name: 'annuityMonthlyAmount{i}', tab: 'panel-annuity', kind: 'money', requires: 'annuity', rows: rows.annuity, valid: { value: '3000', shows: '3,000' }, invalid: { value: '', validity: 'valueMissing' } },
     { name: 'annuityInvestment{i}', tab: 'panel-annuity', kind: 'money', requires: 'annuity', rows: rows.annuity, valid: { value: '500000', shows: '500,000' }, invalid: { value: '', validity: 'valueMissing' } },
-    // Paid with a balance: the purchase date shows, defaulting to the plan start date
-    { name: 'annuityPaidWith{i}', tab: 'panel-annuity', kind: 'select', requires: 'annuity', rows: rows.annuity, valid: { value: 'brokerage' }, dependent: { annuityPurchaseDate0: '2027-01-01' } },
+    // Every annuity is bought: Tax Deferred (the default) or after-tax money, on its purchase date, which defaults to the plan start date
+    { name: 'annuityPaidWith{i}', tab: 'panel-annuity', kind: 'select', requires: 'annuity', rows: rows.annuity, valid: { value: 'afterTax' }, dependent: { annuityPurchaseDate0: '2027-01-01' } },
     {
         name: 'annuityPurchaseDate{i}', tab: 'panel-annuity', kind: 'date', requires: 'annuity', rows: rows.annuity,
-        with: [['annuityPaidWith{i}', 'brokerage']],
         valid: { value: '2030-01-01' }, invalid: { value: '2026-06-01', key: 'inputs.date.range' },
     },
     { name: 'annuityType{i}', tab: 'panel-annuity', kind: 'radio', requires: 'annuity', rows: rows.annuity, valid: { value: 'dia' }, enables: ['annuityStartDate0'] },
-    // A planned DIA starts paying within 2 years after its purchase (here the plan start date)
+    // A DIA starts paying within 2 years after its purchase (here the plan start date)
     {
         name: 'annuityStartDate{i}', tab: 'panel-annuity', kind: 'date', requires: 'annuity', rows: rows.annuity,
-        with: [['annuityPaidWith{i}', 'brokerage'], ['annuityType{i}', 'dia']],
+        with: [['annuityType{i}', 'dia']],
         valid: { value: '2028-01-01' }, invalid: { value: '2030-01-01', key: 'inputs.date.range' },
     },
-    { name: 'annuityTaxDeferred{i}', tab: 'panel-annuity', kind: 'checkbox', requires: 'annuity', rows: rows.annuity, valid: { value: true } },
     // The COLA lowers the first year's payment by 10%; bought with Tax Deferred money before 59½ it isn't allowed
     {
         name: 'annuityCola{i}', tab: 'panel-annuity', kind: 'checkbox', requires: 'annuity-cola', rows: rows.annuity,
-        valid: { value: true }, dependent: { annuityMonthlyAmount0: '2,340' },
+        valid: { value: true, with: [['annuityPaidWith{i}', 'afterTax']] }, dependent: { annuityMonthlyAmount0: '2,340' },
         invalid: { value: true, with: [['annuityPaidWith{i}', 'taxDeferred']], key: 'runner.annuity.colaBefore59' },
     },
 ];
