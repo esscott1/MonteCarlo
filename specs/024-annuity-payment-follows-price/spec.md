@@ -6,7 +6,7 @@
 
 **Created**: 2026-12-29
 
-**Status**: Draft
+**Status**: Approved 2026-12-29
 
 **Input**: The owner's confirmed summary of 2026-12-29 (in the session that filed #161).
 - **The bug.** On the Scenario runner's Annuity tab, changing an annuity's Investment Amount or Purchase date leaves the old Return (monthly $) in place unless the visitor presses **Use this rate**. It's easy to forget, and the run then uses, for example, a 400,000 annuity paying what a 900,000 one would, so survival looks far too high.
@@ -115,7 +115,7 @@ An annuity that comes from the Optimizer follows the table from then on. One fro
 
 - **FR-001**: Each annuity on the Scenario runner's Annuity tab MUST have a checkbox, **I have my own quote**, unchecked when an annuity is added.
 - **FR-002**: While unchecked, Return (monthly $) MUST be read-only and equal the rate table's payment for the Investment Amount, the age on the purchase date, the COLA and, for a DIA, the wait until its payments start, in whole dollars as the suggestion is today. It MUST update whenever any of these changes.
-- **FR-003**: The rates for SPIAs at ages 55-80 and the gender used MUST stay as they are today.
+- **FR-003**: The rates for SPIAs at ages 55-80 MUST stay as they are today, and so MUST the gender: the runner's Gender choice stays hidden and rows use a man's rate, except that an annuity handed off by the Optimizer keeps the gender the Optimizer priced it with (Pro only), so its payment stays the Optimizer's (FR-009).
 - **FR-004**: While checked, the visitor MUST be able to type the payment, and nothing else MUST change it. Checking keeps the figure showing; unchecking restores the table's payment.
 - **FR-005**: The **Use this rate** button MUST be removed. The rate line (the table's figure, its as-of date, its source and license) MUST stay on every annuity, so a quote can be compared with it.
 - **FR-006**: Run, Optimize, Optimize Social Security and Share scenario MUST never use a payment left over from an earlier price, date, age, type or COLA. If the current payment is still being looked up, they MUST wait for it.
