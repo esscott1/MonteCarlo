@@ -17,7 +17,8 @@ const controls = (page) => page.evaluate(() =>
         .map((el) => ({
         id: el.id || el.name || el.className,
         feature: el.dataset.requires,
-        locked: el.disabled || el.readOnly,
+        // An annuity's payment set from the rates is read-only for everyone until "I have my own quote" is checked
+        locked: el.disabled || (el.readOnly && el.dataset.pageReadonly !== 'true'),
     })));
 
 const features = async (page) => (await (await page.request.get('/api/me')).json()).features;

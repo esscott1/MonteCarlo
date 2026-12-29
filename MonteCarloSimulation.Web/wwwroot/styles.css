@@ -540,7 +540,7 @@ body.wide {
     font-size: 0.9rem;
 }
 
-/* The suggested SPIA rate (app.js initAnnuityRate): the rate with its as-of date, Use this rate, and the source */
+/* The rate behind the monthly payment (app.js renderAnnuityRate): the rate with its as-of date, and the source */
 .annuity-rate {
     padding: 0.5rem 0.75rem;
     border: 1px solid var(--border);
@@ -557,10 +557,13 @@ body.wide {
     margin: 0 0 0.4rem;
 }
 
-.annuity-rate .secondary-button {
-    padding: 0.25rem 0.75rem;
-    font-size: 0.85rem;
-    margin-bottom: 0.4rem;
+/* An annuity's payment set from the rates, which nobody types in until "I have my own quote" is checked */
+.tabs-tile input[data-page-readonly] {
+    background: var(--soft);
+}
+
+.annuity-payment .checkbox-label {
+    margin-top: 0.35rem;
 }
 
 .annuity-rate .annuity-rate-source {

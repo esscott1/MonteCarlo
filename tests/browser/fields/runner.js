@@ -105,7 +105,9 @@ export default [
 
     // Annuity. The Gender radios are Pro's and hidden on this page, so a Plus visitor finds them locked.
     { name: 'annuitySex', tab: 'panel-annuity', kind: 'radio', requires: 'annuity-gender', valid: { value: 'female' } },
-    { name: 'annuityMonthlyAmount{i}', tab: 'panel-annuity', kind: 'money', requires: 'annuity', rows: rows.annuity, valid: { value: '3000', shows: '3,000' }, invalid: { value: '', validity: 'valueMissing' } },
+    { name: 'annuityMonthlyAmount{i}', tab: 'panel-annuity', kind: 'money', requires: 'annuity', rows: rows.annuity, with: [['annuityOwnQuote{i}', true]], valid: { value: '3000', shows: '3,000' }, invalid: { value: '', validity: 'valueMissing' } },
+    // Unchecked, the payment is set from the current rates (flows/annuity-payment.spec.js)
+    { name: 'annuityOwnQuote{i}', tab: 'panel-annuity', kind: 'checkbox', requires: 'annuity', rows: rows.annuity, valid: { value: true } },
     { name: 'annuityInvestment{i}', tab: 'panel-annuity', kind: 'money', requires: 'annuity', rows: rows.annuity, valid: { value: '500000', shows: '500,000' }, invalid: { value: '', validity: 'valueMissing' } },
     // Every annuity is bought: Tax Deferred (the default) or after-tax money, on its purchase date, which defaults to the plan start date
     { name: 'annuityPaidWith{i}', tab: 'panel-annuity', kind: 'select', requires: 'annuity', rows: rows.annuity, valid: { value: 'afterTax' }, dependent: { annuityPurchaseDate0: '2027-01-01' } },
@@ -120,10 +122,10 @@ export default [
         with: [['annuityType{i}', 'dia']],
         valid: { value: '2028-01-01' }, invalid: { value: '2030-01-01', key: 'inputs.date.range' },
     },
-    // The COLA lowers the first year's payment by 10%; bought with Tax Deferred money before 59½ it isn't allowed
+    // The COLA's payment is checked in flows/annuity-payment.spec.js; bought with Tax Deferred money before 59½ it isn't allowed
     {
         name: 'annuityCola{i}', tab: 'panel-annuity', kind: 'checkbox', requires: 'annuity-cola', rows: rows.annuity,
-        valid: { value: true, with: [['annuityPaidWith{i}', 'afterTax']] }, dependent: { annuityMonthlyAmount0: '2,340' },
+        valid: { value: true, with: [['annuityPaidWith{i}', 'afterTax']] },
         invalid: { value: true, with: [['annuityPaidWith{i}', 'taxDeferred']], key: 'runner.annuity.colaBefore59' },
     },
 ];

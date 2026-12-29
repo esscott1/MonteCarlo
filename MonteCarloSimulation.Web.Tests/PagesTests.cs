@@ -782,7 +782,10 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Matches(@"name=""annuitySex"" value=""female""(?![^>]*checked)", panel);
             // Each row has its own suggested-rate block
             Assert.Contains(@"<div class=""annuity-rate span-all"" aria-live=""polite"" hidden>", row);
-            Assert.Contains(@"class=""secondary-button annuity-rate-use""", row);
+            // The payment follows the rate unless the visitor has their own quote (#161): no button to press
+            Assert.Matches(@"<input type=""checkbox"" name=""annuityOwnQuote"" data-requires=""annuity"">", row);
+            Assert.DoesNotContain("annuity-rate-use", row);
+            Assert.True(html.IndexOf("<script src=\"annuity-payment.js\"></script>") is > 0 and var payment && payment < html.IndexOf("<script src=\"app.js\"></script>"));
         }
 
         [Fact]
@@ -838,7 +841,7 @@ namespace MonteCarloSimulation.Web.Tests
             string script = await GetAsync("/app.js");
 
             Assert.Contains($"const COLA_RATE = {MonteCarloSimulation.Core.Annuity.ColaIncrease.ToString(CultureInfo.InvariantCulture)};", script);
-            Assert.Contains($"const COLA_FACTOR = {MonteCarloSimulation.Core.Annuity.ColaFirstYearFactor.ToString(CultureInfo.InvariantCulture)};", script);
+            Assert.Contains($"const COLA_FACTOR = {MonteCarloSimulation.Core.Annuity.ColaFirstYearFactor.ToString(CultureInfo.InvariantCulture)};", await GetAsync("/annuity-payment.js"));
         }
 
         // Optimize beside the Monthly Withdrawal, before Run: a plain button (not a submit) that streams the Optimizer's
@@ -923,11 +926,11 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Contains("new CustomEvent('runner:result', { detail: view })", app);
             Assert.Contains("'runner:result'", gordon);
             // Gordon can press Optimize: app.js reports its progress and what it put into the form, and a stopped
-            // Optimize still sends runner:result, so Gordon never waits on a run that won't come
+            // Optimize, or a run stopped for want of an annuity's rate (#161), still sends runner:result, so Gordon never waits on a run that won't come
             Assert.Contains("document.getElementById('optimize-run').click()", gordon);
             Assert.Contains("new CustomEvent('runner:optimizing'", app);
             Assert.Contains("new CustomEvent('runner:optimized', { detail: { ...handoff } })", app);
-            Assert.Equal(2, Regex.Matches(app, @"new CustomEvent\('runner:result', \{ detail: view \}\)").Count);
+            Assert.Equal(3, Regex.Matches(app, @"new CustomEvent\('runner:result', \{ detail: view \}\)").Count);
             Assert.Contains("'runner:optimized'", gordon);
             // The panel can fold to its header bar and be dragged out of the way, and folds itself once results are in -
             // unless they end with a question (the Plus offer), which it stays open to have answered
