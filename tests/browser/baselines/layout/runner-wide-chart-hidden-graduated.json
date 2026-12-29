@@ -1,0 +1,27 @@
+{
+  "page": "Scenario runner",
+  "size": "1600x1000",
+  "variant": "chart-hidden",
+  "tab": "graduated",
+  "section": ".tabs-tile",
+  "elements": {
+    "section": {
+      "x": 0,
+      "y": 0,
+      "width": 1200,
+      "height": 200.5
+    },
+    "tablist": {
+      "x": 13,
+      "y": 13,
+      "width": 1174,
+      "height": 35
+    },
+    "panel": {
+      "x": 13,
+      "y": 60,
+      "width": 1174,
+      "height": 127.5
+    }
+  }
+}

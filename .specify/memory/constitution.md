@@ -25,9 +25,10 @@ calculation. A change to the math happens in Core once. Speed changes leave resu
 
 ### III. Tested before it ships
 
-`dotnet test MonteCarlo.sln` and the Node tests (`node --test ".github/scripts/*.test.mjs"
-"tools/*/*.test.mjs"`) pass before a PR is opened, and CI runs them on every PR. New behaviour comes
-with tests that pin it; user-visible changes are also checked in a browser.
+`dotnet test MonteCarlo.sln`, the Node tests (`node --test ".github/scripts/*.test.mjs"
+"tools/*/*.test.mjs"`) and the browser tests (`npm test` in `tests/browser/`) pass before a PR is
+opened, and CI runs them on every PR. New behaviour comes with tests that pin it; user-visible changes
+are checked by browser tests that stay in the repo (`tests/browser/`), not by one-off scripts.
 
 ### IV. English and Spanish
 
@@ -77,4 +78,4 @@ This constitution and `CLAUDE.md` must agree; when they differ, fix whichever is
 Amendments are made by pull request, with the version raised (MAJOR for a removed or redefined
 principle, MINOR for a new one, PATCH for wording) and the dates updated.
 
-**Version**: 2.0.0 | **Ratified**: 2026-10-30 | **Last Amended**: 2026-12-18
+**Version**: 2.1.0 | **Ratified**: 2026-10-30 | **Last Amended**: 2026-12-28

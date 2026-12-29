@@ -83,12 +83,12 @@ The owner reviews `spec.md` (on the branch at the link above, or here). On appro
 
 The owner reviews `plan.md` and `tasks.md`. Any Terraform in them follows the constitution: Claude writes code and runs `terraform init`/`plan`, the owner reads every destroy and replace and runs `apply`. On approval:
 1. Card → Building. `/speckit-implement` in the worktree. Commit in logical steps (`#<n> <what changed>`), staging by path; review any lines it added to `.gitignore`.
-2. Run `dotnet test MonteCarlo.sln` and the Node tests **from Git Bash** (`node --test .github/scripts/*.test.mjs tools/*/*.test.mjs`; from PowerShell, `bash` is Windows' WSL launcher and the `check-handler-work` tests fail falsely). Visible changes need their Spanish and the review sheet (`node tools/i18n/review-sheet.mjs`).
+2. Run `dotnet test MonteCarlo.sln` and the Node tests **from Git Bash** (`node --test .github/scripts/*.test.mjs tools/*/*.test.mjs`; from PowerShell, `bash` is Windows' WSL launcher and the `check-handler-work` tests fail falsely). Then the browser tests: `npm test` in `tests/browser/` (`npm ci` and `npx playwright install chromium` once). A visible change's browser checks are written as tests in `tests/browser/flows/`, never as a one-off script: a new input goes into the field inventory (`tests/browser/fields/`), and an intended layout change rewrites the baselines with `npm run test:update`, whose diff is reviewed with the rest. Visible changes need their Spanish and the review sheet (`node tools/i18n/review-sheet.mjs`).
 3. Push. Stop and report what was built, what the tests say, and anything left undone (run `/speckit-converge` if tasks remain).
 
 ### Gate 4 — approve the work, open the PR
 
-The owner reviews the diff (`git diff origin/master...feature/<n>-<slug>`, or GitHub's compare page `https://github.com/esscott1/MonteCarlo/compare/master...feature/<n>-<slug>`); for visible changes, check it in a browser first (the `run` skill, or `dotnet run --project MonteCarloSimulation.Web`). On approval:
+The owner reviews the diff (`git diff origin/master...feature/<n>-<slug>`, or GitHub's compare page `https://github.com/esscott1/MonteCarlo/compare/master...feature/<n>-<slug>`); for visible changes, the browser tests pass, and the new ones can be watched in `npm run test:ui` (in `tests/browser/`) or the app run by hand (the `run` skill, or `dotnet run --project MonteCarloSimulation.Web`). On approval:
 1. Write the PR description with the `pr-description` skill, ending `Closes #<n>`, then open the PR ready for review: `gh pr create --base master --head feature/<n>-<slug> --title "#<n> <title>" --body-file <file>`. A feature with an old draft PR: `gh pr edit <pr> --body-file <file>`, then `gh pr ready <pr>`.
 2. Comment the PR link on the issue. Wait for CI (`gh pr checks <pr> --watch`). Card → PR review. Report the result and whether you recommend merging.
 

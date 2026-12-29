@@ -1,0 +1,57 @@
+{
+  "page": "Optimizer",
+  "size": "1280x900",
+  "variant": null,
+  "tab": null,
+  "section": ".submit-row",
+  "elements": {
+    "section": {
+      "x": 0,
+      "y": 0,
+      "width": 1200,
+      "height": 175.5
+    },
+    "control:paths": {
+      "x": 178,
+      "y": 29,
+      "width": 13,
+      "height": 13
+    },
+    "label:paths": {
+      "x": 173,
+      "y": 24,
+      "width": 154.5,
+      "height": 20
+    },
+    "control:survivalMin": {
+      "x": 130,
+      "y": 112,
+      "width": 87,
+      "height": 33
+    },
+    "label:survivalMin": {
+      "x": 13,
+      "y": 112,
+      "width": 222,
+      "height": 33
+    },
+    "control:survivalMax": {
+      "x": 372,
+      "y": 112,
+      "width": 87,
+      "height": 33
+    },
+    "label:survivalMax": {
+      "x": 251,
+      "y": 112,
+      "width": 226,
+      "height": 33
+    },
+    "submit": {
+      "x": 0,
+      "y": 19.5,
+      "width": 135,
+      "height": 37
+    }
+  }
+}

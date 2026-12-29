@@ -413,3 +413,9 @@ MonteCarloSimulation.Web/App_Data/
 !*.tfvars.example
 crash.log
 tfplan
+
+# Browser tests (tests/browser): the published app, the Plus sign-in state and run results are made per run
+tests/browser/.app/
+tests/browser/.auth/
+tests/browser/test-results/
+tests/browser/playwright-report/

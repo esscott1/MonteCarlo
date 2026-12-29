@@ -49,9 +49,43 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: npm
+          cache-dependency-path: tests/browser/package-lock.json
 
       - name: Test the agent workflow scripts, the translations and the shared links
         run: node --test ".github/scripts/*.test.mjs" "tools/*/*.test.mjs"
+
+      # Browser tests (tests/browser, Playwright in Chromium): the suite publishes the web app, starts it on its own
+      # port with temporary data files and a Plus code made for the run, and drives the pages. CI is set, so a missing
+      # layout baseline fails instead of being written.
+      - name: Install the browser tests' packages
+        working-directory: tests/browser
+        run: npm ci
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('tests/browser/package-lock.json') }}
+
+      - name: Install Chromium for the browser tests
+        working-directory: tests/browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser tests
+        working-directory: tests/browser
+        run: npx playwright test
+
+      # The HTML report, every test's screenshots and a failed test's trace, kept whether the tests passed or not
+      - name: Keep the browser test results
+        if: always() && hashFiles('tests/browser/playwright-report/**') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-results
+          path: |
+            tests/browser/playwright-report/
+            tests/browser/test-results/
+          retention-days: 14
+          if-no-files-found: ignore
 
       # Runs even when a test step failed or the run was cancelled, so the status never stays pending
       - name: Report the result on the commit

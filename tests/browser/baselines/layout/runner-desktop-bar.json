@@ -1,0 +1,33 @@
+{
+  "page": "Scenario runner",
+  "size": "1280x900",
+  "variant": null,
+  "tab": null,
+  "section": ".withdrawal-focus",
+  "elements": {
+    "section": {
+      "x": 0,
+      "y": 0,
+      "width": 1200,
+      "height": 81
+    },
+    "control:withdrawal": {
+      "x": 173.5,
+      "y": 9,
+      "width": 115,
+      "height": 39
+    },
+    "submit": {
+      "x": 398.5,
+      "y": 10,
+      "width": 77.5,
+      "height": 37
+    },
+    "optimize": {
+      "x": 296.5,
+      "y": 11.5,
+      "width": 94,
+      "height": 33.5
+    }
+  }
+}

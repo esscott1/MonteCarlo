@@ -1,0 +1,63 @@
+{
+  "page": "Scenario runner",
+  "size": "1280x900",
+  "variant": null,
+  "tab": "employment",
+  "section": ".tabs-tile",
+  "elements": {
+    "section": {
+      "x": 0,
+      "y": 0,
+      "width": 473.5,
+      "height": 404
+    },
+    "tablist": {
+      "x": 13,
+      "y": 13,
+      "width": 447.5,
+      "height": 111
+    },
+    "panel": {
+      "x": 13,
+      "y": 136,
+      "width": 447.5,
+      "height": 255
+    },
+    "control:employmentMonthlyGross": {
+      "x": 24,
+      "y": 187,
+      "width": 75,
+      "height": 23.5
+    },
+    "label:employmentMonthlyGross": {
+      "x": 24,
+      "y": 163,
+      "width": 425.5,
+      "height": 47.5
+    },
+    "control:employmentStartDate": {
+      "x": 24,
+      "y": 246.5,
+      "width": 126.5,
+      "height": 25.5
+    },
+    "label:employmentStartDate": {
+      "x": 24,
+      "y": 222.5,
+      "width": 425.5,
+      "height": 50
+    },
+    "control:employmentEndDate": {
+      "x": 24,
+      "y": 308.5,
+      "width": 126.5,
+      "height": 25.5
+    },
+    "label:employmentEndDate": {
+      "x": 24,
+      "y": 284,
+      "width": 425.5,
+      "height": 50
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "montecarlo-browser-tests",
+  "private": true,
+  "type": "module",
+  "description": "Browser tests for the MonteCarlo web app (Playwright, Chromium). See CLAUDE.md.",
+  "scripts": {
+    "test": "playwright test",
+    "test:ui": "playwright test --ui",
+    "test:update": "playwright test --update-snapshots"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "page": "Optimizer",
+  "size": "1280x900",
+  "variant": null,
+  "tab": "graduated",
+  "section": ".tabs-tile",
+  "elements": {
+    "section": {
+      "x": 0,
+      "y": 0,
+      "width": 473.5,
+      "height": 312
+    },
+    "tablist": {
+      "x": 13,
+      "y": 13,
+      "width": 447.5,
+      "height": 111
+    },
+    "panel": {
+      "x": 13,
+      "y": 136,
+      "width": 447.5,
+      "height": 163.5
+    }
+  }
+}
