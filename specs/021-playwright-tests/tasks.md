@@ -236,10 +236,10 @@
 
 - [X] T035 Run quickstart §3: hash `MonteCarloSimulation.Web/App_Data/*` before and after `npm test`, with your own copy running on 5091. Expect identical files, and your copy still running (SC-006).
 - [X] T036 Run quickstart §4's five deliberate breaks one at a time, then revert each, and confirm the named test fails each time (SC-002, SC-005).
-- [ ] T037 Rerun the PR's CI workflow until it has passed 10 times in a row, with no failure (SC-003), and run `npm test` 10 times locally (Git Bash: `for i in $(seq 10); do npm test || break; done`). Any failure is a flaky test to fix, never a retry to add.
-- [ ] T038 Run the full checks from Git Bash: `dotnet test MonteCarlo.sln`, `node --test ".github/scripts/*.test.mjs" "tools/*/*.test.mjs"` (unchanged: FR-012) and `npm test` in `tests/browser/`.
-- [ ] T039 Measure the CI browser steps' time again with the whole suite (fields and layout included), from install to test. If it's over 5 minutes (SC-004), split them into a parallel job as T018 describes.
-- [ ] T040 Update `specs/021-playwright-tests/quickstart.md` and `contracts/suite-interface.md` if anything changed in the build (for example the start-script fallback, the final tolerance, or a separate CI job), and confirm `CLAUDE.md`, the constitution and the `/feature` skill still match them.
+- [X] T037 Rerun the PR's CI workflow until it has passed 10 times in a row, with no failure (SC-003), and run `npm test` 10 times locally (Git Bash: `for i in $(seq 10); do npm test || break; done`). Any failure is a flaky test to fix, never a retry to add. Done 2026-12-28: CI run 52375762654 passed 10 attempts in a row (223 passed each, 1.0-1.5 min); locally 10 runs in a row, 223 passed each (1.4-1.6 min).
+- [X] T038 Run the full checks from Git Bash: `dotnet test MonteCarlo.sln`, `node --test ".github/scripts/*.test.mjs" "tools/*/*.test.mjs"` (unchanged: FR-012) and `npm test` in `tests/browser/`. Done 2026-12-28: dotnet test 934 passed (27 + 397 + 124 + 386), Node tests 160 passed, `npm test` 223 passed.
+- [X] T039 Measure the CI browser steps' time again with the whole suite (fields and layout included), from install to test. If it's over 5 minutes (SC-004), split them into a parallel job as T018 describes. Done 2026-12-28: install to results kept took 1 min 37 s (packages 2 s, Chromium 22 s, tests 62 s, artifact 4 s), under 5 minutes, so no split.
+- [X] T040 Update `specs/021-playwright-tests/quickstart.md` and `contracts/suite-interface.md` if anything changed in the build (for example the start-script fallback, the final tolerance, or a separate CI job), and confirm `CLAUDE.md`, the constitution and the `/feature` skill still match them. Done 2026-12-28: contract (tolerance, workers, warm-up, action timeout, CI time), research R8, quickstart breaks and CLAUDE.md updated; the constitution (III) and the `/feature` skill (gates 3 and 4) match them.
 
 ---
 
