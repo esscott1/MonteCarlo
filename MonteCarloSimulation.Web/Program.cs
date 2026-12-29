@@ -175,7 +175,7 @@ app.MapPost("/api/run/optimize", async (
     FreeTier.SplitAccounts(request, access, freeDefaults.CurrentValue);
 
     // The runner asks for a man's rate (its gender choice is hidden), as its suggested SPIA rate does. Annuities the
-    // scenario already owns or plans don't stop a purchase: they count towards the Optimizer's limit of three.
+    // scenario plans to buy don't stop a purchase: they count towards the Optimizer's limit of three.
     var purchase = await OptimizerPurchases.ForAsync(access, considerAnnuities: true, request.AgeAtRetirement,
         OptimalRequest.ArrivalAges(request.Birthdate, request.RetirementDate, request.MoneyArrivals), female: false, spiaIndex, context.RequestAborted);
     return new OptimalStream(request.ToOptimizerInputs(purchase), jsonOptions.Value.SerializerOptions, teaser: !access.Can(Features.OptimizerFull));

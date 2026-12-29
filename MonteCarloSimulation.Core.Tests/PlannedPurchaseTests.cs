@@ -1,7 +1,8 @@
 namespace MonteCarloSimulation.Core.Tests
 {
-    // Annuities bought during the plan (PlannedPurchase): the price leaves its source on the purchase date, the annuity
-    // pays from then on, and a source that falls short buys the share it can pay. Every market here grows exactly 5% a
+    // Annuities bought during the plan (PlannedPurchase): the price leaves its money on the purchase date (Tax Deferred, or
+    // after-tax money from Brokerage first and then Roth), the annuity pays from then on, and money that falls short buys
+    // the share it can pay. Every market here grows exactly 5% a
     // year (StdDev 0), so each figure can be worked out by hand.
     public class PlannedPurchaseTests
     {
@@ -66,13 +67,13 @@ namespace MonteCarloSimulation.Core.Tests
         }
 
         [Fact]
-        public void Brokerage_RealizesItsGains_AndTheirTaxIsPaidThatYear()
+        public void AfterTax_BrokerageCoversIt_RealizesItsGains_AndTheirTaxIsPaidThatYear()
         {
             var date = new DateOnly(2030, 1, 1);
             var parameters = Household(Born1960, new Annuity
             {
                 MonthlyPayment = 1_000, FirstPayment = date, Basis = 200_000,
-                Purchase = new PlannedPurchase(date, PurchaseSource.Brokerage, 200_000)
+                Purchase = new PlannedPurchase(date, PurchaseSource.AfterTax, 200_000)
             });
             parameters.InitialBrokerageBasis = 300_000;
             parameters.InitialBrokerageUnrealizedGain = 300_000;
@@ -100,13 +101,13 @@ namespace MonteCarloSimulation.Core.Tests
         }
 
         [Fact]
-        public void Roth_Before59AndAHalf_PaysOnlyFromBasis_SoItBuysPart()
+        public void AfterTax_WithNoBrokerage_Before59AndAHalf_RothPaysOnlyFromBasis_SoItBuysPart()
         {
             var date = new DateOnly(2028, 1, 1);
             var parameters = Household(new DateOnly(1975, 1, 1), new Annuity
             {
                 MonthlyPayment = 600, FirstPayment = date, Basis = 100_000,
-                Purchase = new PlannedPurchase(date, PurchaseSource.Roth, 100_000)
+                Purchase = new PlannedPurchase(date, PurchaseSource.AfterTax, 100_000)
             });
             parameters.InitialRothBasis = 50_000;
             parameters.InitialRothUnrealizedGain = 250_000;
@@ -170,7 +171,7 @@ namespace MonteCarloSimulation.Core.Tests
             // $1,000,000 arrives at the end of 2032 (model year 5) into Brokerage (after-tax) or Tax Deferred; on January 1,
             // 2033 a $400,000 SPIA paying from that day is bought from that account, as any balance purchase is
             var date = new DateOnly(2033, 1, 1);
-            var source = kind == MoneyKind.AfterTax ? PurchaseSource.Brokerage : PurchaseSource.TaxDeferred;
+            var source = kind == MoneyKind.AfterTax ? PurchaseSource.AfterTax : PurchaseSource.TaxDeferred;
             var parameters = Household(Born1960, new Annuity
             {
                 MonthlyPayment = 2_000, FirstPayment = date, Basis = kind == MoneyKind.AfterTax ? 400_000 : 0,
@@ -200,17 +201,79 @@ namespace MonteCarloSimulation.Core.Tests
         }
 
         [Fact]
-        public void WithoutPlannedPurchases_TheYearReportsNone()
+        public void WithoutAnnuities_TheYearReportsNone()
         {
-            var parameters = Household(Born1960, new Annuity { MonthlyPayment = 1_000, FirstPayment = new DateOnly(2027, 1, 1), Basis = 0 });
+            var parameters = Household(Born1960);
             parameters.InitialTaxableBalance = 500_000;
 
             foreach (var y in Run(parameters))
             {
                 Assert.Empty(y.AnnuityPurchasedEach);
                 Assert.Empty(y.AnnuityPurchaseShareEach);
+                Assert.Empty(y.AnnuityIncomeEach);
                 Assert.Equal(0, y.AnnuityPurchaseTax);
+                Assert.Equal(0, y.AnnuityPurchaseFromRoth);
             }
+        }
+
+        [Fact]
+        public void AfterTax_BrokerageShort_RothPaysTheRest_AndOnlyBrokeragesPartRealizesGains()
+        {
+            // 70 in 2030, so all of Roth can pay. After 2030's growth Brokerage is 200,000 * 1.05^4, half of it once gains
+            // (basis 100,000); it keeps 20% of its gain for the sale's tax, and Roth pays the rest of the 315,000
+            var date = new DateOnly(2030, 1, 1);
+            var parameters = Household(Born1960, new Annuity
+            {
+                MonthlyPayment = 1_800, FirstPayment = date, Basis = 300_000,
+                Purchase = new PlannedPurchase(date, PurchaseSource.AfterTax, 300_000)
+            });
+            parameters.InitialBrokerageBasis = 100_000;
+            parameters.InitialBrokerageUnrealizedGain = 100_000;
+            parameters.InitialRothBasis = 100_000;
+            parameters.InitialRothUnrealizedGain = 200_000;
+
+            var y = In(Run(parameters), 2030);
+
+            double brokerage = 200_000 * Math.Pow(1 + Rate, 4);
+            double gain = brokerage - 100_000;
+            double room = brokerage - 0.20 * gain;
+            double needed = 300_000 * (1 + Rate);
+            Assert.Equal(1.0, y.AnnuityPurchaseShareEach[0]);
+            Assert.Equal(300_000, y.AnnuityPurchasedEach[0], 6);
+            Assert.Equal(needed - room, y.AnnuityPurchaseFromRoth, 6);
+            // The Roth part is tax-free: Brokerage's room paid the gains tax, so Roth gave only its part of the price
+            Assert.Equal(0, y.RothWithdrawal);
+            Assert.Equal(300_000 * Math.Pow(1 + Rate, 4) - (needed - room), y.RothBalance, 6);
+            // The purchase's gains are the Brokerage sale's (the sale paying their tax adds its own)
+            Assert.True(y.RealizedGains >= room * gain / brokerage - 1e-6);
+            Assert.True(y.AnnuityPurchaseTax > 0);
+        }
+
+        [Fact]
+        public void AfterTax_BothShort_Before59AndAHalf_BuysTheShareBrokerageAndRothBasisCanPay()
+        {
+            // 52 on the purchase date: Roth gives only its 50,000 of contributions. After the year's growth Brokerage is
+            // 105,000 with a 5,000 gain, keeping 1,000 of room for the tax, so together they pay 154,000 of the 315,000
+            var date = new DateOnly(2027, 1, 1);
+            var parameters = Household(new DateOnly(1975, 1, 1), new Annuity
+            {
+                MonthlyPayment = 1_800, FirstPayment = date, Basis = 300_000,
+                Purchase = new PlannedPurchase(date, PurchaseSource.AfterTax, 300_000)
+            });
+            parameters.InitialBrokerageBasis = 100_000;
+            parameters.InitialRothBasis = 50_000;
+            parameters.InitialRothUnrealizedGain = 250_000;
+
+            var years = Run(parameters);
+
+            double share = (104_000 + 50_000) / (300_000 * (1 + Rate));
+            var y = In(years, 2027);
+            Assert.Equal(share, y.AnnuityPurchaseShareEach[0], 12);
+            Assert.Equal(share * 300_000, y.AnnuityPurchasedEach[0], 6);
+            Assert.Equal(50_000, y.AnnuityPurchaseFromRoth, 6);
+            // Payments and basis are that share of the planned ones, for the rest of the run
+            Assert.Equal(12 * 1_800 * share, y.AnnuityIncomeEach[0], 6);
+            Assert.Equal(12 * 1_800 * share, In(years, 2035).AnnuityIncome, 6);
         }
     }
 }

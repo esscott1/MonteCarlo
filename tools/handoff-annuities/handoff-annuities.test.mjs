@@ -14,11 +14,11 @@ vm.runInNewContext(readFileSync(script, 'utf8'), context);
 const { kept } = context.window.HandoffAnnuities;
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
-// The request's annuities as the runner sends them: one owned, two planned
+// The request's annuities as the runner sends them: each a planned purchase
 const entered = [
-    { monthlyAmount: 1_000, investment: 200_000, type: 'spia', paidWith: 'owned', purchaseDate: null },
+    { monthlyAmount: 1_000, investment: 200_000, type: 'spia', paidWith: 'afterTax', purchaseDate: '2027-01-01' },
     { monthlyAmount: 2_600, investment: 400_000, type: 'spia', paidWith: 'taxDeferred', purchaseDate: '2030-01-01' },
-    { monthlyAmount: 900, investment: 150_000, type: 'dia', paidWith: 'brokerage', purchaseDate: '2032-01-01' },
+    { monthlyAmount: 900, investment: 150_000, type: 'dia', paidWith: 'afterTax', purchaseDate: '2032-01-01' },
 ];
 
 test('without replacedPurchases every row is kept and nothing is named', () => {
@@ -37,7 +37,7 @@ test('the replaced rows are dropped, the others kept in order', () => {
 test('each replaced row gives its number as entered, price, date and account, in the order decided', () => {
     const optimum = { replacedPurchases: [{ annuityIndex: 2, unbought: false, boughtInFullShare: 1 }, { annuityIndex: 1, unbought: false, boughtInFullShare: 0.9 }] };
     assert.deepEqual(plain(kept(entered, optimum).replaced), [
-        { n: 3, price: 150_000, date: '2032-01-01', account: 'brokerage', unbought: false, boughtInFull: 1 },
+        { n: 3, price: 150_000, date: '2032-01-01', account: 'afterTax', unbought: false, boughtInFull: 1 },
         { n: 2, price: 400_000, date: '2030-01-01', account: 'taxDeferred', unbought: false, boughtInFull: 0.9 },
     ]);
 });

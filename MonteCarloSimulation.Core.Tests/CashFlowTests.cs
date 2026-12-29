@@ -18,14 +18,15 @@ namespace MonteCarloSimulation.Core.Tests
         [MemberData(nameof(Rules))]
         public void EveryYear_WithdrawalsLessTaxes_AreTheMoneyTheYearUsed(WithdrawalStrategy order, ConversionTaxFunding funding)
         {
-            // Retires at 57 (the 59.5 gate), Social Security from 67, RMDs from 75, a tax-deferred annuity paying more
-            // than the early years need and an after-tax DIA from 2031, an inheritance and a Tax Deferred rollover, and
+            // Retires at 57 (the 59.5 gate), Social Security from 67, RMDs from 75, an annuity bought with Tax Deferred money
+            // at retirement paying more than the early years need and an after-tax DIA bought in 2030 paying from 2031, an
+            // inheritance and a Tax Deferred rollover, and
             // conversions to the top of 22% (big enough to push the year's gains up)
             var parameters = new SimulationParameters
             {
                 Years = 30, Iterations = 1, Withdrawal = 75_000,
                 Birthdate = new DateOnly(1970, 3, 1), RetirementDate = new DateOnly(2027, 1, 1),
-                InitialTaxableBalance = 900_000, InitialRothBasis = 20_000, InitialRothUnrealizedGain = 10_000,
+                InitialTaxableBalance = 1_700_000, InitialRothBasis = 20_000, InitialRothUnrealizedGain = 10_000,
                 InitialBrokerageBasis = 100_000, InitialBrokerageUnrealizedGain = 300_000,
                 Mean = 0.07, StdDev = 0.12, MoneyArrivals = [new MoneyArrival(100_000, 5), new MoneyArrival(300_000, 3, MoneyKind.TaxDeferred)],
                 SocialSecurityStartDate = new DateOnly(2037, 3, 1), SocialSecurityMonthlyAmount = 2_750,
@@ -33,8 +34,16 @@ namespace MonteCarloSimulation.Core.Tests
                 WithdrawalStrategy = order,
                 Annuities =
                 [
-                    new Annuity { MonthlyPayment = 4_900, FirstPayment = new DateOnly(2027, 1, 1), Basis = 0, AnnualIncrease = 0.02 },
-                    new Annuity { MonthlyPayment = 1_500, FirstPayment = new DateOnly(2031, 6, 10), Basis = 250_000 }
+                    new Annuity
+                    {
+                        MonthlyPayment = 4_900, FirstPayment = new DateOnly(2027, 1, 1), Basis = 0, AnnualIncrease = 0.02,
+                        Purchase = new PlannedPurchase(new DateOnly(2027, 1, 1), PurchaseSource.TaxDeferred, 800_000)
+                    },
+                    new Annuity
+                    {
+                        MonthlyPayment = 1_500, FirstPayment = new DateOnly(2031, 6, 10), Basis = 250_000,
+                        Purchase = new PlannedPurchase(new DateOnly(2030, 1, 1), PurchaseSource.AfterTax, 250_000)
+                    }
                 ],
                 ScenarioDescription = "cash flow"
             };
@@ -67,8 +76,8 @@ namespace MonteCarloSimulation.Core.Tests
             {
                 foreach (var source in Enum.GetValues<PurchaseSource>())
                     data.Add(order, source, 3);
-                // Bought from Brokerage on January 1, right after the inheritance lands there
-                data.Add(order, PurchaseSource.Brokerage, 1);
+                // Bought with after-tax money on January 1, right after the inheritance lands in Brokerage
+                data.Add(order, PurchaseSource.AfterTax, 1);
             }
             return data;
         }
@@ -155,7 +164,14 @@ namespace MonteCarloSimulation.Core.Tests
                 AnnualStandardDeduction = married ? 32_000 : 16_000, EnableRothConversions = true, ConversionTaxFunding = funding,
                 FilingStatus = married ? FilingStatus.MarriedJoint : FilingStatus.Single,
                 WithdrawalStrategy = order, RothContributions = rule,
-                Annuities = [new Annuity { MonthlyPayment = 1_500, FirstPayment = new DateOnly(2029, 6, 10), Basis = 250_000 }],
+                Annuities =
+                [
+                    new Annuity
+                    {
+                        MonthlyPayment = 1_500, FirstPayment = new DateOnly(2029, 6, 10), Basis = 250_000,
+                        Purchase = new PlannedPurchase(new DateOnly(2028, 1, 1), PurchaseSource.AfterTax, 250_000)
+                    }
+                ],
                 Employment = new Employment(monthlyPay, new DateOnly(2020, 4, 15), new DateOnly(2032, 8, 31)),
                 ScenarioDescription = "cash flow with a job"
             };

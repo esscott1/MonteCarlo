@@ -2,8 +2,8 @@ using MonteCarloSimulation.Core;
 
 namespace MonteCarloSimulation.Optimizer
 {
-    // The Scenario runner's Optimize Social Security: with everything else held - the spend, the balances, any owned
-    // annuity - which Social Security start lets the most simulated markets survive? Each birthday from 62 to 70 (while
+    // The Scenario runner's Optimize Social Security: with everything else held - the spend, the balances, any annuity
+    // purchase - which Social Security start lets the most simulated markets survive? Each birthday from 62 to 70 (while
     // working, only those SpendingOptimizer.AgesWeighed allows) is
     // tried, at the curve's benefit for that age, as the Optimal page tries them, on the same seeded paths (path i =
     // new Random(i)), each path run once at the fixed spend. At each age the order and conversion line are the best of

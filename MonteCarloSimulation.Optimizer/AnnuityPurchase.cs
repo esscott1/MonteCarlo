@@ -3,29 +3,26 @@ using MonteCarloSimulation.Core;
 namespace MonteCarloSimulation.Optimizer
 {
     // An annuity bought on the Retire On date, paying the current rate for its size - payments for life (the horizon)
-    // from the Retire On date, as the Scenario runner's SPIA pays, so a plan handed to it runs the same. Level, or with
-    // the app's COLA (Annuity.ColaIncrease each January), which starts at Annuity.ColaFirstYearFactor of the level
-    // payment. Bought one of two ways:
-    //   - Tax Deferred money: a qualified annuity. Tax Deferred falls by the amount, no tax at purchase, and every
-    //     payment is ordinary income (no basis).
+    // from the Retire On date, as the Scenario runner's SPIA pays. Level, or with the app's COLA (Annuity.ColaIncrease
+    // each January), which starts at Annuity.ColaFirstYearFactor of the level payment. It's a planned purchase
+    // (PlannedPurchase) on the Retire On date, exactly as the Scenario runner plans one, so a plan handed to it runs the
+    // same: nothing is taken from the balances in advance; the engine takes the price in each market right after the
+    // first year's return (the share it can pay when the money falls short). Bought one of two ways (#159):
+    //   - Tax Deferred money: a qualified annuity. No tax at purchase, and every payment is ordinary income (no basis).
     //   - After-tax money: a non-qualified annuity, its price the basis that comes back tax-free over its first 312
-    //     payments. Brokerage pays first: enough is sold to net its part after an estimate of the tax on the gains the
-    //     sale realizes (stacked on the first year's wages, if a job pays then, and otherwise as that year's only
-    //     income, so it can share what's left of that year's 0% band), and
-    //     the sale takes basis and gain in proportion, as Accounts.SellBrokerage does. Roth pays the rest, tax-free:
-    //     its basis (contributions) first, then its gains, which are reachable only at 59.5 or older on the Retire On
-    //     date (Accounts.EligibleRoth).
+    //     payments. Brokerage pays first (a sale whose gains tax the run pays that year; it keeps room for that tax),
+    //     Roth pays the rest, tax-free (only its basis before 59.5).
     // Before 59½ on the purchase date, a Tax Deferred purchase is weighed level only: payments from a Tax Deferred account
     // before 59½ must stay equal to avoid the early-withdrawal penalty (section 72(t)), and a COLA's payments rise each year.
     // After-tax purchases may have the COLA at any age (Annuity.ColaAllowedFromTaxDeferred).
-    // A scenario's own planned purchases (annuities with a Purchase) keep their money (#151): the sizes and the accounts a
-    // purchase draws on come from what they leave (SetAside), so Optimize never spends a planned purchase's money twice.
+    // A scenario's own annuities (each a planned purchase) keep their money (#151): the sizes and the accounts a purchase
+    // draws on come from what they leave (SetAside), so Optimize never spends a planned purchase's money twice.
     // Pure: it changes a copy of the template.
     public static class AnnuityPurchase
     {
         public const double DefaultStep = 100_000;
 
-        // The most annuities a plan holds, owned, planned and bought together: the Scenario runner's limit
+        // The most annuities a plan holds, the scenario's own and the ones bought together: the Scenario runner's limit
         public const int MaxAnnuities = 3;
 
         // What the template's planned purchases keep for themselves: Free, a copy of the template with their prices off
@@ -33,19 +30,18 @@ namespace MonteCarloSimulation.Optimizer
         public sealed record PlannedMoney(SimulationParameters Free, IReadOnlyList<double> FromArrival);
 
         // The planned purchases, by date (then their order), each take their price as entered (Q1): first from money
-        // arriving into their account on or before their date (MoneyArrival.PurchaseDate; after-tax money lands in
-        // Brokerage, Tax Deferred money in Tax Deferred), earliest first, then from today's balance, floored at 0. Brokerage
-        // gives basis and gain in proportion; Roth gives its basis first before 59½ on the purchase date (only basis is
-        // reachable then) and its gains first after, leaving basis for a purchase on the Retire On date. A planned purchase's
-        // tax isn't set aside. Without planned purchases, Free is the template itself.
+        // arriving of their kind on or before their date (MoneyArrival.PurchaseDate; after-tax money lands in Brokerage, Tax
+        // Deferred money in Tax Deferred), earliest first, then from today's balances, floored at 0: Tax Deferred, or for
+        // after-tax money Brokerage (basis and gain in proportion) and then Roth, which gives its basis first before 59½ on
+        // the purchase date (only basis is reachable then) and its gains first after, leaving basis for a purchase on the
+        // Retire On date. A planned purchase's tax isn't set aside. Without annuities, Free is the template itself.
         public static PlannedMoney SetAside(SimulationParameters template)
         {
             var fromArrival = new double[template.MoneyArrivals.Count];
             var planned = template.Annuities
                 .Select((annuity, index) => (annuity.Purchase, index))
-                .Where(x => x.Purchase is not null)
-                .OrderBy(x => x.Purchase!.Date).ThenBy(x => x.index)
-                .Select(x => x.Purchase!)
+                .OrderBy(x => x.Purchase.Date).ThenBy(x => x.index)
+                .Select(x => x.Purchase)
                 .ToList();
             if (planned.Count == 0) return new PlannedMoney(template, fromArrival);
 
@@ -58,57 +54,58 @@ namespace MonteCarloSimulation.Optimizer
             {
                 var kind = purchase.Source == PurchaseSource.TaxDeferred ? MoneyKind.TaxDeferred : MoneyKind.AfterTax;
                 double need = Math.Max(0, purchase.Price);
-                if (purchase.Source != PurchaseSource.Roth)
-                    foreach (var (arrival, index, date) in arrivals)
-                    {
-                        if (need <= 0 || date > purchase.Date || arrival.Kind != kind) continue;
-                        double take = Math.Min(need, Math.Max(0, arrival.Amount - fromArrival[index]));
-                        fromArrival[index] += take;
-                        need -= take;
-                    }
-                if (need <= 0) continue;
-                switch (purchase.Source)
+                foreach (var (arrival, index, date) in arrivals)
                 {
-                    case PurchaseSource.TaxDeferred:
-                        free.InitialTaxableBalance = Math.Max(0, free.InitialTaxableBalance - need);
-                        break;
-                    case PurchaseSource.Brokerage:
-                        double brokerage = Brokerage(free);
-                        double kept = brokerage > 0 ? Math.Max(0, brokerage - need) / brokerage : 0;
-                        free.InitialBrokerageBasis = Math.Max(0, free.InitialBrokerageBasis) * kept;
-                        free.InitialBrokerageUnrealizedGain = Math.Max(0, free.InitialBrokerageUnrealizedGain) * kept;
-                        break;
-                    case PurchaseSource.Roth:
-                        double basis = Math.Max(0, free.InitialRothBasis), gain = Math.Max(0, free.InitialRothUnrealizedGain);
-                        bool basisFirst = purchase.Date < Annuity.FiftyNineAndAHalf(template.Birthdate);
-                        double first = Math.Min(need, basisFirst ? basis : gain);
-                        double second = Math.Min(need - first, basisFirst ? gain : basis);
-                        free.InitialRothBasis = basis - (basisFirst ? first : second);
-                        free.InitialRothUnrealizedGain = gain - (basisFirst ? second : first);
-                        break;
+                    if (need <= 0 || date > purchase.Date || arrival.Kind != kind) continue;
+                    double take = Math.Min(need, Math.Max(0, arrival.Amount - fromArrival[index]));
+                    fromArrival[index] += take;
+                    need -= take;
                 }
+                if (need <= 0) continue;
+                if (purchase.Source == PurchaseSource.TaxDeferred)
+                {
+                    free.InitialTaxableBalance = Math.Max(0, free.InitialTaxableBalance - need);
+                    continue;
+                }
+                // After-tax money: Brokerage first, then Roth
+                double brokerage = Brokerage(free);
+                double fromBrokerage = Math.Min(need, brokerage);
+                double kept = brokerage > 0 ? (brokerage - fromBrokerage) / brokerage : 0;
+                free.InitialBrokerageBasis = Math.Max(0, free.InitialBrokerageBasis) * kept;
+                free.InitialBrokerageUnrealizedGain = Math.Max(0, free.InitialBrokerageUnrealizedGain) * kept;
+                need -= fromBrokerage;
+                if (need <= 0) continue;
+                double basis = Math.Max(0, free.InitialRothBasis), gain = Math.Max(0, free.InitialRothUnrealizedGain);
+                bool basisFirst = purchase.Date < Annuity.FiftyNineAndAHalf(template.Birthdate);
+                double first = Math.Min(need, basisFirst ? basis : gain);
+                double second = Math.Min(need - first, basisFirst ? gain : basis);
+                free.InitialRothBasis = basis - (basisFirst ? first : second);
+                free.InitialRothUnrealizedGain = gain - (basisFirst ? second : first);
             }
             return new PlannedMoney(free, fromArrival);
         }
 
         // The Tax Deferred sizes to try: every Step up to the Tax Deferred balance the planned purchases leave (SetAside);
-        // none when the template already holds MaxAnnuities annuities (owned or planned), the rate isn't positive or the
-        // step is
+        // none when the template already holds MaxAnnuities annuities, the rate isn't positive or the step isn't
         public static IReadOnlyList<double> Amounts(SimulationParameters template, AnnuityPurchaseOptions options) =>
             Steps(template, options, SetAside(template).Free.InitialTaxableBalance);
 
-        // The after-tax sizes: every Step up to what Brokerage nets after its sale's estimated tax, plus the Roth reachable,
-        // from what the planned purchases leave (SetAside)
+        // The after-tax sizes: every Step up to what the engine's after-tax purchase can pay on the Retire On date (PurchaseYear)
+        // - Brokerage less the room it keeps for its sale's gains tax (20% of its gain), plus the Roth reachable (only its
+        // basis before 59.5) - from what the planned purchases leave (SetAside)
         public static IReadOnlyList<double> AfterTaxAmounts(SimulationParameters template, AnnuityPurchaseOptions options)
         {
             if (template.Annuities.Count >= MaxAnnuities) return [];
             template = SetAside(template).Free;
             var year = RetirementTimeline.Build(template)[0];
-            // A working first year's wages are already in the brackets when the sale's gains are taxed
-            double capacity = year.TaxYear.BrokerageNetCapacity(Brokerage(template), GainFraction(template), year.WageIncome, 0)
+            double gain = Math.Max(0, template.InitialBrokerageUnrealizedGain);
+            double capacity = Math.Max(0, Brokerage(template) - TopGainsRate * Math.Min(gain, Brokerage(template)))
                 + Math.Max(0, template.InitialRothBasis) + (year.AgeEligible ? Math.Max(0, template.InitialRothUnrealizedGain) : 0);
             return Steps(template, options, capacity);
         }
+
+        // The room a Brokerage sale keeps for its gains tax, as the engine's purchase keeps it (PurchaseYear)
+        private const double TopGainsRate = 0.20;
 
         private static IReadOnlyList<double> Steps(SimulationParameters template, AnnuityPurchaseOptions options, double limit)
         {
@@ -180,10 +177,10 @@ namespace MonteCarloSimulation.Optimizer
             return candidates;
         }
 
-        // The template with a SPIA bought after an arrival: a planned purchase (PlannedPurchase) from the account the money
-        // landed in - Brokerage for after-tax money, Tax Deferred for Tax Deferred money - on the opportunity's date, as the
-        // Scenario runner plans one, so the plan handed to it runs the same. The engine takes its price from that balance
-        // in each market (the share it can pay when it falls short; a Brokerage sale keeps room for its gains tax and pays
+        // The template with a SPIA bought after an arrival: a planned purchase (PlannedPurchase) with the kind of money that
+        // arrived - after-tax money (Brokerage, where it landed, then Roth) or Tax Deferred money - on the opportunity's date,
+        // as the Scenario runner plans one, so the plan handed to it runs the same. The engine takes its price in each
+        // market (the share it can pay when the money falls short; a Brokerage sale keeps room for its gains tax and pays
         // it); it pays from the purchase date, at the rate for the household's age then, level or with the COLA. Tax
         // Deferred money buys a qualified annuity (no basis), after-tax money a non-qualified one (its price is its basis).
         // The annuities already there stay. Pure: it changes a copy of the template.
@@ -199,8 +196,7 @@ namespace MonteCarloSimulation.Optimizer
                     FirstPayment = opportunity.Date,
                     Basis = opportunity.Funding == AnnuityFunding.AfterTax ? amount : 0,
                     AnnualIncrease = cola ? Annuity.ColaIncrease : 0,
-                    Purchase = new PlannedPurchase(opportunity.Date,
-                        opportunity.Funding == AnnuityFunding.TaxDeferred ? PurchaseSource.TaxDeferred : PurchaseSource.Brokerage, amount)
+                    Purchase = new PlannedPurchase(opportunity.Date, SourceFor(opportunity.Funding), amount)
                 }
             ];
             return bought;
@@ -214,72 +210,28 @@ namespace MonteCarloSimulation.Optimizer
         public static double MonthlyPayment(double monthlyPer100k, double amount, bool cola) =>
             Math.Round(monthlyPer100k * (cola ? Annuity.ColaFirstYearFactor : 1) * amount / 100_000, 2);
 
-        // What a purchase of `amount` takes from each account (see the class comment), from the money the planned
-        // purchases leave (SetAside)
-        public static AnnuitySource Source(SimulationParameters template, double amount, AnnuityFunding funding)
-        {
-            if (funding == AnnuityFunding.TaxDeferred) return new AnnuitySource(funding, amount, 0, 0, 0, 0, 0);
-            template = SetAside(template).Free;
+        // The engine's money for a kind of funding
+        public static PurchaseSource SourceFor(AnnuityFunding funding) =>
+            funding == AnnuityFunding.TaxDeferred ? PurchaseSource.TaxDeferred : PurchaseSource.AfterTax;
 
-            var year = RetirementTimeline.Build(template)[0];
-            double brokerage = Brokerage(template);
-            double gainFraction = GainFraction(template);
-            // On top of a working first year's wages, if any
-            double fromBrokerage = Math.Min(amount, year.TaxYear.BrokerageNetCapacity(brokerage, gainFraction, year.WageIncome, 0));
-            double sale = fromBrokerage > 0 ? Math.Min(brokerage, year.TaxYear.GrossUpBrokerageSale(fromBrokerage, gainFraction, year.WageIncome, 0)) : 0;
-            double rest = amount - fromBrokerage;
-            double rothBasis = Math.Min(Math.Max(0, rest), Math.Max(0, template.InitialRothBasis));
-            double rothGain = year.AgeEligible ? Math.Min(Math.Max(0, rest - rothBasis), Math.Max(0, template.InitialRothUnrealizedGain)) : 0;
-            return new AnnuitySource(
-                funding,
-                FromTaxDeferred: 0,
-                FromBrokerageBasis: sale * (1 - gainFraction),
-                FromBrokerageGain: sale * gainFraction,
-                BrokerageSaleTax: sale - fromBrokerage,
-                FromRothBasis: rothBasis,
-                FromRothGain: rothGain);
-        }
-
+        // The template with a SPIA bought on the Retire On date: a planned purchase (see the class comment), added after the
+        // annuities already there, which stay. The balances are unchanged. Pure: it changes a copy of the template.
         public static SimulationParameters Apply(
             SimulationParameters template, AnnuityPurchaseOptions options, double amount, bool cola = false,
             AnnuityFunding funding = AnnuityFunding.TaxDeferred)
         {
             var bought = ParametersCopy.Of(template);
-            if (funding == AnnuityFunding.TaxDeferred)
-            {
-                bought.InitialTaxableBalance = template.InitialTaxableBalance - amount;
-            }
-            else
-            {
-                // Floored at 0: an account sold or drawn whole mustn't be left with float dust below it
-                var source = Source(template, amount, funding);
-                bought.InitialBrokerageBasis = Math.Max(0, template.InitialBrokerageBasis - source.FromBrokerageBasis);
-                bought.InitialBrokerageUnrealizedGain = source.FromBrokerageGain > 0
-                    ? Math.Max(0, template.InitialBrokerageUnrealizedGain - source.FromBrokerageGain)
-                    : template.InitialBrokerageUnrealizedGain;
-                bought.InitialRothBasis = Math.Max(0, template.InitialRothBasis - source.FromRothBasis);
-                bought.InitialRothUnrealizedGain = source.FromRothGain > 0
-                    ? Math.Max(0, template.InitialRothUnrealizedGain - source.FromRothGain)
-                    : template.InitialRothUnrealizedGain;
-            }
-            // Added after the annuities the plan already owns or plans, which stay as they are
             bought.Annuities = [.. template.Annuities, new Annuity
             {
                 MonthlyPayment = MonthlyPayment(options, amount, cola),
                 FirstPayment = template.RetirementDate,
                 Basis = funding == AnnuityFunding.AfterTax ? amount : 0,
-                AnnualIncrease = cola ? Annuity.ColaIncrease : 0
+                AnnualIncrease = cola ? Annuity.ColaIncrease : 0,
+                Purchase = new PlannedPurchase(template.RetirementDate, SourceFor(funding), amount)
             }];
             return bought;
         }
 
         private static double Brokerage(SimulationParameters p) => Math.Max(0, p.InitialBrokerageBasis + p.InitialBrokerageUnrealizedGain);
-
-        // As Accounts.BrokerageGainFraction: the embedded gain's share, clamped so a loss is never a rebate
-        private static double GainFraction(SimulationParameters p)
-        {
-            double brokerage = p.InitialBrokerageBasis + p.InitialBrokerageUnrealizedGain;
-            return brokerage > 0 ? Math.Clamp(p.InitialBrokerageUnrealizedGain / brokerage, 0.0, 1.0) : 0;
-        }
     }
 }

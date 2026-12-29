@@ -297,45 +297,50 @@ namespace MonteCarloSimulation.Web.Tests
             }
         }
 
-        // Owned annuities: at most 3, each checked on its own key, each paid in the year table
+        // Annuities: at most 3, each checked on its own key, each paid in the year table
         [Fact]
         public async Task FourAnnuities_AreA400()
         {
             var request = DefaultRequest();
-            request.Annuities = [.. Enumerable.Range(0, 4).Select(_ => new AnnuityRequest { MonthlyAmount = 1_000, Investment = 200_000 })];
+            request.Annuities = [.. Enumerable.Range(0, 4).Select(_ => new AnnuityRequest
+            {
+                MonthlyAmount = 1_000, Investment = 200_000, Type = "spia", PaidWith = "taxDeferred", PurchaseDate = new DateOnly(2027, 1, 1)
+            })];
 
             var errors = await ErrorsAsync(await PostAsync(request));
 
             Assert.Equal("At most 3 can be entered.", errors.GetProperty("annuities")[0].GetString());
         }
 
-        // Each row is checked on its own: the second's DIA starting within two years is its own error
+        // Each row is checked on its own: the second's missing purchase date is its own error
         [Fact]
-        public async Task ASecondAnnuitysEarlyDiaStart_IsA400OnThatRow()
+        public async Task ASecondAnnuitysMissingPurchaseDate_IsA400OnThatRow()
         {
             var request = DefaultRequest();
             request.Annuities =
             [
-                new AnnuityRequest { MonthlyAmount = 1_000, Investment = 200_000, Type = "spia" },
-                new AnnuityRequest { MonthlyAmount = 1_000, Investment = 200_000, Type = "dia", StartDate = DateOnly.FromDateTime(DateTime.Today).AddYears(1) }
+                new AnnuityRequest { MonthlyAmount = 1_000, Investment = 200_000, Type = "spia", PaidWith = "taxDeferred", PurchaseDate = new DateOnly(2027, 1, 1) },
+                new AnnuityRequest { MonthlyAmount = 1_000, Investment = 200_000, Type = "spia", PaidWith = "afterTax" }
             ];
 
             var errors = await ErrorsAsync(await PostAsync(request));
 
-            Assert.Equal("A DIA's payments must start at least 2 years from today.", errors.GetProperty("annuities[1].startDate")[0].GetString());
-            Assert.False(errors.TryGetProperty("annuities[0].startDate", out _));
+            Assert.Equal("The purchase date must be on or after the plan start date and before the plan ends.",
+                errors.GetProperty("annuities[1].purchaseDate")[0].GetString());
+            Assert.False(errors.TryGetProperty("annuities[0].purchaseDate", out _));
         }
 
         [Fact]
         public async Task TwoAnnuities_ArePaidEachOnItsOwnTerms()
         {
-            // A DIA starts at least two years from today: January 1 three years on
-            var diaStart = new DateOnly(DateTime.Today.Year + 3, 1, 1);
+            // A Tax Deferred SPIA and an after-tax DIA, both bought on the plan start date; the DIA pays from 2029
+            var diaStart = new DateOnly(2029, 1, 1);
+            var bought = new DateOnly(2027, 1, 1);
             var request = DefaultRequest();
             request.Annuities =
             [
-                new AnnuityRequest { MonthlyAmount = 1_000, Investment = 200_000, Type = "spia", TaxDeferred = true },
-                new AnnuityRequest { MonthlyAmount = 2_000, Investment = 300_000, Type = "dia", StartDate = diaStart, TaxDeferred = false }
+                new AnnuityRequest { MonthlyAmount = 1_000, Investment = 200_000, Type = "spia", PaidWith = "taxDeferred", PurchaseDate = bought },
+                new AnnuityRequest { MonthlyAmount = 2_000, Investment = 300_000, Type = "dia", StartDate = diaStart, PaidWith = "afterTax", PurchaseDate = bought }
             ];
 
             using var response = await PostAsync(request);
@@ -344,43 +349,37 @@ namespace MonteCarloSimulation.Web.Tests
             using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             var echoed = body.RootElement.GetProperty("parameters").GetProperty("annuities").EnumerateArray().ToList();
             Assert.Equal(2, echoed.Count);
+            Assert.Equal(0, echoed[0].GetProperty("basis").GetDouble());
             Assert.Equal(300_000, echoed[1].GetProperty("basis").GetDouble());
             var firstRun = body.RootElement.GetProperty("output").GetProperty("result").GetProperty("runs")[0].GetProperty("years")
                 .EnumerateArray().ToList();
-            // 2027: only the SPIA pays (12 payments); the DIA's first year: both, each level at its entered amount
+            // Both bought in full in 2027 (each account holds far more): only the SPIA pays (12 payments); the DIA's first
+            // year: both, each level at its entered amount
+            Assert.Equal([1, 1], firstRun[0].GetProperty("annuityPurchaseShareEach").EnumerateArray().Select(x => x.GetDouble()));
             var diaYear = firstRun.Single(year => year.GetProperty("calendarYear").GetInt32() == diaStart.Year);
             Assert.Equal([12_000, 0], firstRun[0].GetProperty("annuityIncomeEach").EnumerateArray().Select(x => x.GetDouble()));
             Assert.Equal([12_000, 24_000], diaYear.GetProperty("annuityIncomeEach").EnumerateArray().Select(x => x.GetDouble()));
             Assert.Equal(36_000, diaYear.GetProperty("annuityIncome").GetDouble());
         }
 
-        // Planned purchases: an annuity bought later with Tax Deferred, Brokerage or Roth money on its purchase date
+        // Every annuity is a purchase, bought with Tax Deferred or after-tax money on its purchase date (#159)
         private static JsonElement Echoed(JsonDocument body, int index) =>
             body.RootElement.GetProperty("parameters").GetProperty("annuities")[index];
 
         private static List<JsonElement> FirstRunYears(JsonDocument body) =>
             body.RootElement.GetProperty("output").GetProperty("result").GetProperty("runs")[0].GetProperty("years").EnumerateArray().ToList();
 
-        [Fact]
-        public async Task AnAnnuityWithoutPaidWith_IsOwned()
-        {
-            var request = DefaultRequest();
-            request.Annuities = [new AnnuityRequest { MonthlyAmount = 1_000, Investment = 200_000, Type = "spia" }];
-
-            using var response = await PostAsync(request);
-
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            Assert.Equal(JsonValueKind.Null, Echoed(body, 0).GetProperty("purchase").ValueKind);
-            Assert.Equal("2027-01-01", Echoed(body, 0).GetProperty("firstPayment").GetString());
-        }
-
-        // Money arriving no longer pays for an annuity: "arrival1"-"arrival3" are as unknown as any other value
+        // Only Tax Deferred and after-tax money buy an annuity: a missing paidWith, the retired "owned", "brokerage" and
+        // "roth", and "arrival1"-"arrival3" (money arriving no longer pays) are refused
         [Theory]
+        [InlineData(null)]
+        [InlineData("owned")]
+        [InlineData("brokerage")]
+        [InlineData("roth")]
         [InlineData("savings")]
         [InlineData("arrival1")]
         [InlineData("arrival3")]
-        public async Task AnUnknownPaidWith_IsA400(string paidWith)
+        public async Task AnythingButTaxDeferredOrAfterTax_IsA400(string? paidWith)
         {
             var request = DefaultRequest();
             request.MoneyArrivals = [new MoneyArrivalRequest { Amount = 1_000_000, Years = 10 }];
@@ -391,15 +390,14 @@ namespace MonteCarloSimulation.Web.Tests
 
             var errors = await ErrorsAsync(await PostAsync(request));
 
-            Assert.Equal("Must be Already owned, Tax Deferred, Brokerage or Roth.",
-                errors.GetProperty("annuities[0].paidWith")[0].GetString());
+            Assert.Equal("Must be Tax Deferred or After-tax.", errors.GetProperty("annuities[0].paidWith")[0].GetString());
         }
 
         [Theory]
         [InlineData("taxDeferred", "TaxDeferred", 0)]
-        [InlineData("brokerage", "Brokerage", 200_000)]
-        [InlineData("roth", "Roth", 200_000)]
-        public async Task APlannedPurchase_IsEchoedAndReportedInTheYearTable(string paidWith, string source, double basis)
+        [InlineData("afterTax", "AfterTax", 200_000)]
+        [InlineData("AFTERTAX", "AfterTax", 200_000)]
+        public async Task APurchase_IsEchoedAndReportedInTheYearTable(string paidWith, string source, double basis)
         {
             var request = DefaultRequest();
             request.Annuities =
@@ -424,6 +422,7 @@ namespace MonteCarloSimulation.Web.Tests
                 Assert.Single(year.GetProperty("annuityPurchasedEach").EnumerateArray());
                 Assert.Single(year.GetProperty("annuityPurchaseShareEach").EnumerateArray());
                 Assert.Equal(JsonValueKind.Number, year.GetProperty("annuityPurchaseTax").ValueKind);
+                Assert.Equal(JsonValueKind.Number, year.GetProperty("annuityPurchaseFromRoth").ValueKind);
             });
             // Nothing is paid before the purchase
             Assert.All(years.Where(year => year.GetProperty("calendarYear").GetInt32() < 2034),
@@ -438,7 +437,7 @@ namespace MonteCarloSimulation.Web.Tests
             var request = DefaultRequest();
             request.Annuities =
             [
-                new AnnuityRequest { MonthlyAmount = 1_000, Investment = 200_000, Type = "spia", PaidWith = "brokerage", PurchaseDate = new DateOnly(year, month, day) }
+                new AnnuityRequest { MonthlyAmount = 1_000, Investment = 200_000, Type = "spia", PaidWith = "afterTax", PurchaseDate = new DateOnly(year, month, day) }
             ];
 
             var errors = await ErrorsAsync(await PostAsync(request));
@@ -453,7 +452,7 @@ namespace MonteCarloSimulation.Web.Tests
             var request = DefaultRequest();
             request.Annuities =
             [
-                new AnnuityRequest { MonthlyAmount = 1_000, Investment = 0, Type = "spia", PaidWith = "roth", PurchaseDate = new DateOnly(2030, 1, 1) }
+                new AnnuityRequest { MonthlyAmount = 1_000, Investment = 0, Type = "spia", PaidWith = "afterTax", PurchaseDate = new DateOnly(2030, 1, 1) }
             ];
 
             var errors = await ErrorsAsync(await PostAsync(request));
@@ -461,7 +460,7 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Equal("A planned purchase's investment amount must be positive.", errors.GetProperty("annuities[0].investment")[0].GetString());
         }
 
-        // A planned DIA starts after its purchase, no more than 2 years after it; the 2-years-from-today rule is the owned one's
+        // A DIA starts after its purchase, no more than 2 years after it
         [Theory]
         [InlineData(2034, 7, 1, false)]
         [InlineData(2036, 7, 2, false)]
@@ -496,9 +495,10 @@ namespace MonteCarloSimulation.Web.Tests
             }
         }
 
-        // Money arriving lands in Brokerage in full; an annuity bought from Brokerage the next January 1 takes its price there
+        // Money arriving lands in Brokerage in full; an annuity bought with after-tax money the next January 1 takes its
+        // price there
         [Fact]
-        public async Task ABrokeragePurchaseAfterMoneyArrives_TakesItFromBrokerage_TheNextYear()
+        public async Task AnAfterTaxPurchaseAfterMoneyArrives_TakesItFromBrokerage_TheNextYear()
         {
             var request = DefaultRequest();
             // Spending low enough that every run reaches 2038
@@ -506,7 +506,7 @@ namespace MonteCarloSimulation.Web.Tests
             request.MoneyArrivals = [new MoneyArrivalRequest { Amount = 1_000_000, Years = 10, Kind = "afterTax" }];
             request.Annuities =
             [
-                new AnnuityRequest { MonthlyAmount = 2_000, Investment = 400_000, Type = "spia", PaidWith = "brokerage", PurchaseDate = new DateOnly(2038, 1, 1) }
+                new AnnuityRequest { MonthlyAmount = 2_000, Investment = 400_000, Type = "spia", PaidWith = "afterTax", PurchaseDate = new DateOnly(2038, 1, 1) }
             ];
 
             using var response = await PostAsync(request);
@@ -517,7 +517,7 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Equal("2038-01-01", annuity.GetProperty("firstPayment").GetString());
             Assert.Equal(400_000, annuity.GetProperty("basis").GetDouble());
             var purchase = annuity.GetProperty("purchase");
-            Assert.Equal("Brokerage", purchase.GetProperty("source").GetString());
+            Assert.Equal("AfterTax", purchase.GetProperty("source").GetString());
             Assert.False(purchase.TryGetProperty("arrivalIndex", out _));
             // Retiring in 2027, model year 10 is 2037: the money arrives in full then, and the purchase is the next year's
             var years = FirstRunYears(body).ToList();
@@ -540,8 +540,7 @@ namespace MonteCarloSimulation.Web.Tests
         [InlineData("taxDeferred", "2027-01-01", true, false)]
         [InlineData("taxDeferred", "2029-01-07", true, true)]  // the 59½ date itself
         [InlineData("taxDeferred", "2027-01-01", false, true)] // level
-        [InlineData("brokerage", "2027-01-01", true, true)]    // after-tax money
-        [InlineData("roth", "2027-01-01", true, true)]
+        [InlineData("afterTax", "2027-01-01", true, true)]     // after-tax money
         public async Task AColaBoughtWithTaxDeferredMoney_BeforeFiftyNineAndAHalf_IsA400(string paidWith, string purchaseDate, bool cola, bool allowed)
         {
             var request = DefaultRequest();
@@ -592,17 +591,6 @@ namespace MonteCarloSimulation.Web.Tests
             }
             var errors = await ErrorsAsync(response);
             Assert.Equal(ColaBefore59, errors.GetProperty("annuities[0].cola")[0].GetString());
-        }
-
-        [Fact]
-        public async Task AnOwnedTaxDeferredColaAnnuity_IsAllowedAtAnyAge()
-        {
-            var request = DefaultRequest();
-            request.Annuities = [new AnnuityRequest { MonthlyAmount = 1_000, Investment = 200_000, Type = "spia", TaxDeferred = true, Cola = true }];
-
-            using var response = await PostAsync(request);
-
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         }
 
         [Fact]
