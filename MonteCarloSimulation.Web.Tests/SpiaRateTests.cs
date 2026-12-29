@@ -66,6 +66,48 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.True(model.MonthlyPer100k(61, AnnuitantSex.Male)!.Value.Estimated);
         }
 
+        // RateFor, the Annuity tab's: the same rates at 55 to 80, carried on to any age by the formula
+        [Theory]
+        [InlineData(AnnuitantSex.Male)]
+        [InlineData(AnnuitantSex.Female)]
+        public void RateFor_KeepsThePublishedAges_AndEstimatesEveryOther(AnnuitantSex sex)
+        {
+            var model = SpiaPayoutModel.Fit(October);
+
+            for (int age = SpiaPayoutModel.MinAge; age <= SpiaPayoutModel.MaxAge; age++)
+                Assert.Equal(model.MonthlyPer100k(age, sex), model.RateFor(age, sex));
+            double before = 0;
+            for (int age = 0; age <= 120; age++)
+            {
+                var (monthly, estimated) = model.RateFor(age, sex);
+                Assert.True(double.IsFinite(monthly) && monthly > 0 && monthly >= before, $"{sex} {age}: {monthly} after {before}");
+                Assert.True(estimated || age is >= 55 and <= 80);
+                before = monthly;
+            }
+        }
+
+        // A DIA pays more the longer it waits, from the SPIA's own rate up, and is always an estimate
+        [Theory]
+        [InlineData(50, AnnuitantSex.Male)]
+        [InlineData(65, AnnuitantSex.Male)]
+        [InlineData(65, AnnuitantSex.Female)]
+        [InlineData(90, AnnuitantSex.Male)]
+        [InlineData(120, AnnuitantSex.Male)]
+        public void RateFor_RisesWithADiasWait(double age, AnnuitantSex sex)
+        {
+            var model = SpiaPayoutModel.Fit(October);
+
+            double before = model.RateFor(age, sex).Monthly;
+            Assert.Equal(before, model.RateFor(age, sex, 0).Monthly);
+            for (int wait = 1; wait <= SpiaRateEndpoints.MaxWaitMonths; wait++)
+            {
+                var (monthly, estimated) = model.RateFor(age, sex, wait);
+                Assert.True(monthly > before, $"{wait} months: {monthly} after {before}");
+                Assert.True(estimated);
+                before = monthly;
+            }
+        }
+
         // --- The endpoint and the weekly fetch ---
 
         // Monday, October 12, 2026 6:00 AM in Denver (MDT, UTC-6)
@@ -180,12 +222,25 @@ namespace MonteCarloSimulation.Web.Tests
             var female = await RateJsonAsync(client, pro, "age=61&sex=female");
             Assert.True(female.GetProperty("monthlyPer100k").GetDouble() < male.GetProperty("monthlyPer100k").GetDouble());
 
-            // The index's own figure at 65, and nothing outside 55 to 80 (still with the as-of date)
+            // The index's own figure at 65, and an estimate outside 55 to 80, marked as beyond the published ages
             Assert.Equal(693, (await RateJsonAsync(client, plus, "age=65.2&sex=male")).GetProperty("monthlyPer100k").GetDouble());
-            var tooYoung = await RateJsonAsync(client, plus, "age=50&sex=male");
-            Assert.Equal(JsonValueKind.Null, tooYoung.GetProperty("monthlyPer100k").ValueKind);
-            Assert.Equal("age", tooYoung.GetProperty("reason").GetString());
-            Assert.Equal("2026-10-01", tooYoung.GetProperty("asOf").GetString());
+            foreach (int age in new[] { 50, 85 })
+            {
+                var outside = await RateJsonAsync(client, plus, $"age={age}&sex=male");
+                Assert.True(outside.GetProperty("monthlyPer100k").GetDouble() > 0);
+                Assert.True(outside.GetProperty("estimated").GetBoolean());
+                Assert.Equal("age", outside.GetProperty("reason").GetString());
+                Assert.Equal("2026-10-01", outside.GetProperty("asOf").GetString());
+            }
+
+            // A DIA's wait: none is the SPIA's own answer, and a wait pays more, as an estimate
+            var spia = await RateJsonAsync(client, plus, "age=65&sex=male");
+            Assert.Equal(spia.ToString(), (await RateJsonAsync(client, plus, "age=65&sex=male&wait=0")).ToString());
+            Assert.False(spia.GetProperty("estimated").GetBoolean());
+            var dia = await RateJsonAsync(client, plus, "age=65&sex=male&wait=24");
+            Assert.True(dia.GetProperty("monthlyPer100k").GetDouble() > 693);
+            Assert.True(dia.GetProperty("estimated").GetBoolean());
+            Assert.Equal(JsonValueKind.Null, dia.GetProperty("reason").ValueKind);
         }
 
         [Theory]
@@ -201,6 +256,23 @@ namespace MonteCarloSimulation.Web.Tests
             using var response = await RateAsync(client, plus, query);
 
             Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        }
+
+        [Theory]
+        [InlineData("-1")]
+        [InlineData("25")]
+        [InlineData("1.5")]
+        public async Task AWaitThatIsntWholeMonthsWithinTwoYears_IsA400OnIt(string wait)
+        {
+            using var app = App(NewStorePath(), new TestClock(MondaySix), new StubIndex());
+            var client = Client(app);
+            string plus = await UnlockAsync(client, "plus", PlusCode);
+
+            using var response = await RateAsync(client, plus, $"age=61&sex=male&wait={wait}");
+
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            var errors = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("errors");
+            Assert.Equal("Wait must be a whole number of months from 0 to 24.", errors.GetProperty("wait")[0].GetString());
         }
 
         [Fact]
