@@ -172,7 +172,7 @@ On the Employment tab, the date that ends the job is called "Last day of work", 
 - **SC-002**: No text on either page's inputs asks a visitor for an expected or future balance.
 - **SC-003**: Every existing shared link and hand-off opens with all its inputs identical to before.
 - **SC-004**: For the same inputs, results are identical before and after the change.
-- **SC-005**: The full automated test suite passes with the clock set to at least three different dates: one in 2026, one in the middle of a month in 2027 and one in a later year.
+- **SC-005**: No automated test changes its result with the day it runs, and tests check the default with the page's clock at no fewer than three dates: one in 2026, one in the middle of a month in 2027 and one in a later year.
 - **SC-006**: Every visible string on both pages has its Spanish.
 - **SC-007**: Outside Gordon's own words, no text a visitor can see says "plan start date".
 
