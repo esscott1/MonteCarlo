@@ -9,89 +9,89 @@
       "x": 0,
       "y": 0,
       "width": 473.5,
-      "height": 502.5
+      "height": 464.5
     },
     "tablist": {
       "x": 13,
       "y": 13,
       "width": 447.5,
-      "height": 111
+      "height": 73
     },
     "panel": {
       "x": 13,
-      "y": 136,
+      "y": 98,
       "width": 447.5,
       "height": 354
     },
     "control:initialTaxableBalance": {
       "x": 24,
-      "y": 187,
+      "y": 149,
       "width": 95,
       "height": 23.5
     },
     "label:initialTaxableBalance": {
       "x": 24,
-      "y": 163,
+      "y": 125,
       "width": 190,
       "height": 47.5
     },
     "control:enableRothConversions": {
       "x": 28,
-      "y": 236,
+      "y": 198,
       "width": 13,
       "height": 13
     },
     "label:enableRothConversions": {
       "x": 24,
-      "y": 222.5,
+      "y": 184.5,
       "width": 190,
       "height": 40.5
     },
     "control:initialRothBasis": {
       "x": 260,
-      "y": 188,
+      "y": 150,
       "width": 75,
       "height": 23.5
     },
     "label:initialRothBasis": {
       "x": 260,
-      "y": 163.5,
+      "y": 125.5,
       "width": 190,
       "height": 47.5
     },
     "control:initialRothUnrealizedGain": {
       "x": 260,
-      "y": 247.5,
+      "y": 209.5,
       "width": 67,
       "height": 23.5
     },
     "label:initialRothUnrealizedGain": {
       "x": 260,
-      "y": 223,
+      "y": 185.5,
       "width": 190,
       "height": 47.5
     },
     "control:initialBrokerageBasis": {
       "x": 24,
-      "y": 335.5,
+      "y": 298,
       "width": 83,
       "height": 23.5
     },
     "label:initialBrokerageBasis": {
       "x": 24,
-      "y": 311.5,
+      "y": 273.5,
       "width": 190,
       "height": 47.5
     },
     "control:initialBrokerageUnrealizedGain": {
       "x": 24,
-      "y": 395,
+      "y": 357.5,
       "width": 83,
       "height": 23.5
     },
     "label:initialBrokerageUnrealizedGain": {
       "x": 24,
-      "y": 371,
+      "y": 333,
       "width": 190,
       "height": 47.5
     }

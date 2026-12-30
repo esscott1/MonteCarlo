@@ -9,101 +9,101 @@
       "x": 0,
       "y": 0,
       "width": 473.5,
-      "height": 647
+      "height": 609
     },
     "tablist": {
       "x": 13,
       "y": 13,
       "width": 447.5,
-      "height": 111
+      "height": 73
     },
     "panel": {
       "x": 13,
-      "y": 136,
+      "y": 98,
       "width": 447.5,
       "height": 498
     },
     "control:socialSecurityAt62": {
       "x": 24,
-      "y": 188,
+      "y": 150,
       "width": 67,
       "height": 23.5
     },
     "label:socialSecurityAt62": {
       "x": 24,
-      "y": 163.5,
+      "y": 125.5,
       "width": 425.5,
       "height": 47.5
     },
     "control:socialSecurityAt67": {
       "x": 24,
-      "y": 247.5,
+      "y": 209.5,
       "width": 67,
       "height": 23.5
     },
     "label:socialSecurityAt67": {
       "x": 24,
-      "y": 223,
+      "y": 185.5,
       "width": 425.5,
       "height": 47.5
     },
     "control:socialSecurityAt70": {
       "x": 24,
-      "y": 307,
+      "y": 269,
       "width": 67,
       "height": 23.5
     },
     "label:socialSecurityAt70": {
       "x": 24,
-      "y": 282.5,
+      "y": 245,
       "width": 425.5,
       "height": 47.5
     },
     "control:arrivalAmount0": {
       "x": 24,
-      "y": 412.5,
+      "y": 375,
       "width": 95,
       "height": 23.5
     },
     "label:arrivalAmount0": {
       "x": 24,
-      "y": 388.5,
+      "y": 350.5,
       "width": 95,
       "height": 47.5
     },
     "control:arrivalYears0": {
       "x": 131,
-      "y": 403.5,
+      "y": 365.5,
       "width": 75,
       "height": 33
     },
     "label:arrivalYears0": {
       "x": 131,
-      "y": 379,
+      "y": 341,
       "width": 163.5,
       "height": 57
     },
     "control:arrivalKind0": {
       "x": 307,
-      "y": 410.5,
+      "y": 373,
       "width": 110,
       "height": 25.5
     },
     "label:arrivalKind0": {
       "x": 307,
-      "y": 386.5,
+      "y": 348.5,
       "width": 110,
       "height": 49.5
     },
     "control:annualStandardDeduction": {
       "x": 24,
-      "y": 601.5,
+      "y": 563.5,
       "width": 75,
       "height": 23.5
     },
     "label:annualStandardDeduction": {
       "x": 24,
-      "y": 577.5,
+      "y": 539.5,
       "width": 425.5,
       "height": 47.5
     }
