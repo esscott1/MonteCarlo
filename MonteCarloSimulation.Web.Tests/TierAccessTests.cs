@@ -543,8 +543,8 @@ namespace MonteCarloSimulation.Web.Tests
             foreach (var path in new[] { "/api/run", "/api/run/optimize", "/api/run/optimize-social-security" })
             {
                 var errors = await ErrorsAsync(await PostAsync(app, path, request), HttpStatusCode.Forbidden);
-                Assert.Equal("Graduated withdrawals are a Plus feature.", errors.GetProperty("withdrawalChanges[0]")[0].GetString());
-                Assert.Equal("Graduated withdrawals are a Plus feature.", errors.GetProperty("withdrawalChanges[1]")[0].GetString());
+                Assert.Equal("Life Phases is a Plus feature.", errors.GetProperty("withdrawalChanges[0]")[0].GetString());
+                Assert.Equal("Life Phases is a Plus feature.", errors.GetProperty("withdrawalChanges[1]")[0].GetString());
             }
 
             // Without rows the run isn't refused for them
@@ -562,7 +562,7 @@ namespace MonteCarloSimulation.Web.Tests
 
             var errors = await ErrorsAsync(await PostAsync(app, "/api/optimal", request), HttpStatusCode.Forbidden);
 
-            Assert.Equal("Graduated withdrawals are a Plus feature.", errors.GetProperty("withdrawalChanges[0]")[0].GetString());
+            Assert.Equal("Life Phases is a Plus feature.", errors.GetProperty("withdrawalChanges[0]")[0].GetString());
         }
 
         [Fact]
@@ -1072,8 +1072,8 @@ namespace MonteCarloSimulation.Web.Tests
             request.SurvivalMin = 90;
             request.SurvivalMax = 95;
             var both = await ErrorsAsync(await PostAsync(app, "/api/optimal", request), HttpStatusCode.Forbidden);
-            Assert.Equal("Choosing the survival range is a Plus feature.", both.GetProperty("survivalMin")[0].GetString());
-            Assert.Equal("Choosing the survival range is a Plus feature.", both.GetProperty("survivalMax")[0].GetString());
+            Assert.Equal("Choosing the confidence range is a Plus feature.", both.GetProperty("survivalMin")[0].GetString());
+            Assert.Equal("Choosing the confidence range is a Plus feature.", both.GetProperty("survivalMax")[0].GetString());
 
             request.SurvivalMin = 80;
             var one = await ErrorsAsync(await PostAsync(app, "/api/optimal", request), HttpStatusCode.Forbidden);

@@ -6,7 +6,7 @@ using Microsoft.Extensions.Options;
 
 namespace MonteCarloSimulation.Web.Tests
 {
-    // The site's page layout: "/" lands on the splash page, titled Retirement Portfolio Explorer, with two tiles to the
+    // The site's page layout: "/" lands on the splash page, titled Financial Freedom Planner, with two tiles to the
     // Scenario runner (index.html) and the Optimizer (optimal.html), and a hamburger menu to Model Info, Translations and
     // Observe. Every tool page has a back arrow home; the Scenario runner keeps the change-request pencil.
     public class PagesTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
@@ -22,8 +22,8 @@ namespace MonteCarloSimulation.Web.Tests
         {
             string html = await GetAsync("/");
 
-            Assert.Equal("Retirement Portfolio Explorer", Title(html));
-            Assert.Equal("Retirement Portfolio Explorer", Heading(html));
+            Assert.Equal("Financial Freedom Planner", Title(html));
+            Assert.Equal("Financial Freedom Planner", Heading(html));
 
             // Two tiles into the tools
             Assert.Matches(@"<a class=""splash-tile"" href=""index.html""", html);
@@ -78,7 +78,7 @@ namespace MonteCarloSimulation.Web.Tests
         {
             string html = await GetAsync("/optimal.html");
 
-            Assert.Equal("Monte Carlo Portfolio Optimizer", Heading(html));
+            Assert.Equal("Spending Optimizer", Heading(html));
             Assert.True(HasId(html, "optimal-form"));
             Assert.Matches(@"<a href=""/"" class=""icon-button"" aria-label=""Back to home""[^>]*>", html);
 
@@ -830,7 +830,7 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Contains("t('runner.moreDetail')", script);
             Assert.Contains("t('runner.outcome', {", script);
             Assert.Contains("renderRunDetailTable(run.years, view.parameters.enableRothConversions, view.taxDetail, run.failed)", script);
-            Assert.Contains(@"""runner.stillReceive.none"": ""You will be {short} ({percent}%) short of your desired withdrawal amount: no income or balances remain.""", en);
+            Assert.Contains(@"""runner.stillReceive.none"": ""You will be {short} ({percent}%) short of your planned spending: no income or balances remain.""", en);
             Assert.DoesNotContain("runner.realized", script);
         }
 
