@@ -84,6 +84,12 @@ the low end of it. **Optimize Social Security** (Plus), on the Other Income tab,
 looks only for the Social Security start (each birthday from 62 to 70, from the 62/67/70 estimates in its flyout) that
 lets the most of 167 simulated markets survive, then puts it in and runs.
 
+The reverse question, **"I want to spend this much a month; how much longer do I have to work?"** (Plus), is answered by the
+server (`POST /api/run/stop-work`), on no page yet: the fewest whole years of further work at which the spend lasts in
+enough simulated markets, never disagreeing with Optimize, and what one more year would add. It leaves out 401(k)
+contributions, state tax and health costs before Medicare
+([StopWorkSolver.cs](MonteCarloSimulation.Optimizer/StopWorkSolver.cs)).
+
 After a run, **Share scenario** (beside Run, and in the results summary) copies a link to the Scenario runner holding
 that run's inputs: only the numbers and dates, packed into the link itself, so nothing is stored and no names are
 involved ([scenario-link.js](MonteCarloSimulation.Web/wwwroot/scenario-link.js)). Opening the link fills the inputs and
