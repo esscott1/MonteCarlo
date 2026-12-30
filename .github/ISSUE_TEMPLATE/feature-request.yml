@@ -1,5 +1,5 @@
 name: Feature request
-description: Ask for something the Retirement Portfolio Explorer doesn't do yet.
+description: Ask for something the Financial Freedom Planner doesn't do yet.
 labels: ["type: feature", "needs-triage"]
 body:
   - type: markdown
