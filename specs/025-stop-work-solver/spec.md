@@ -20,6 +20,7 @@ Optimize answers "how much can I spend if my job ends on this date?". Many peopl
 
 - Q: Which Optimize must the solver never disagree with? → A: The Scenario runner's (the runner's own inputs, one Social Security claim, its number of simulated markets).
 - Q: Should the solver weigh buying annuities? → A: Yes, as Optimize does, with replies within 5 seconds. If planning shows that can't be met, it goes back to the owner.
+- Q: Planning measured that 5 seconds can't be promised for every question with annuities weighed (about 3 seconds typical, about 9 the hardest). What gives? → A: The time limit. Usually within 5 seconds, never over 10; annuities stay.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -128,7 +129,7 @@ The user asks what working one year longer than the answer would add to their mo
 - **SC-001**: A user gets "how many more years" from one question, instead of trying job end dates in Optimize one at a time.
 - **SC-002**: For every test household, the answer agrees with Optimize as FR-009 states, with no exceptions.
 - **SC-003**: The same question asked repeatedly gives the same answer every time.
-- **SC-004**: A first answer or any follow-up takes no more than 5 seconds for the default household on the owner's computer.
+- **SC-004**: For the default household on the owner's computer, a first answer or any follow-up takes no more than 10 seconds, and at least 9 in 10 of round monthly spends spread over the household's range are answered within 5 seconds.
 - **SC-005**: 100% of answers carry the accuracy limit.
 - **SC-006**: Every existing result of the app is unchanged.
 
@@ -139,5 +140,7 @@ The user asks what working one year longer than the answer would add to their mo
 - The most years considered is the whole horizon.
 - Balances are as of the plan start date, and pay saves money as it does elsewhere in the app.
 - "Survival reached" is measured on the same simulated markets the answer was found with.
+- Monthly amounts are compared in whole dollars, as the Scenario runner shows them.
+- Annuities are priced at the current rates, as in Optimize, so "the same answer" holds while those rates are unchanged.
 - The answer is data for Gordon to word. Any on-screen wording, and its Spanish, belongs to issue #122.
 - Connecting Gordon to the solver is part of issue #122, not this feature.
