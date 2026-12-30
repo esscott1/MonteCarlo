@@ -2392,6 +2392,8 @@ I18n.ready.then(applySimulatorHandoff);
 Paywall.ready.then(applySharedScenario);
 window.addEventListener('hashchange', () => Paywall.ready.then(applySharedScenario));
 window.addEventListener('pageshow', (e) => { if (e.persisted) Paywall.ready.then(applySharedScenario); });
+// The plan start's default first: everything below that follows it starts from it
+Inputs.initPlanStart(form);
 Inputs.initTabs(form, 'runnerTab');
 Inputs.initAllocation(form);
 initChart();

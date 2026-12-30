@@ -12,7 +12,8 @@ const script = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'MonteC
 const context = { window: {} };
 vm.runInNewContext(readFileSync(script, 'utf8'), context);
 const DateFields = context.window.DateFields;
-const { isPlausible, addDays, addMonths, addYears, today, range, inRange, KINDS, EARLIEST, LATEST, FIRST_TAX_YEAR } = DateFields;
+const { isPlausible, addDays, addMonths, addYears, today, defaultPlanStart, range, inRange, KINDS, EARLIEST, LATEST, FIRST_TAX_YEAR,
+    FIRST_PLAN_START } = DateFields;
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 const TODAY = '2026-12-27';
@@ -22,6 +23,7 @@ const bounds = (kind, facts = FACTS) => plain(range(kind, facts, TODAY));
 
 test('the constants', () => {
     assert.equal(FIRST_TAX_YEAR, 2026);
+    assert.equal(FIRST_PLAN_START, '2027-01-01');
     assert.equal(EARLIEST, '1900-01-01');
     assert.equal(LATEST, '2200-12-31');
     assert.deepEqual(plain(KINDS), ['birthdate', 'retirementDate', 'socialSecurityStartDate', 'employmentStartDate',
@@ -48,6 +50,22 @@ test('date arithmetic clamps like DateOnly', () => {
 test("today is the visitor's local date", () => {
     assert.equal(today(new Date(2026, 11, 27, 23, 59)), '2026-12-27');
     assert.equal(today(new Date(2027, 0, 5, 0, 1)), '2027-01-05');
+});
+
+test("the plan start's default: the first of the visitor's month, from January 1, 2027", () => {
+    for (const [date, expected] of [
+        [new Date(2026, 11, 30), '2027-01-01'],
+        [new Date(2027, 0, 31), '2027-01-01'],
+        [new Date(2027, 1, 1), '2027-02-01'],
+        [new Date(2027, 2, 15), '2027-03-01'],
+        [new Date(2027, 2, 31, 23, 59), '2027-03-01'],
+        [new Date(2027, 3, 1, 0, 1), '2027-04-01'],
+        [new Date(2028, 1, 29), '2028-02-01'],
+        [new Date(2031, 11, 20), '2031-12-01'],
+        // A computer clock set wrong
+        [new Date(1980, 0, 1), '2027-01-01'],
+        [new Date(9999, 5, 1), '2027-01-01'],
+    ]) assert.equal(defaultPlanStart(date), expected, String(date));
 });
 
 test('the birthdate: from 100 years ago to today', () => {

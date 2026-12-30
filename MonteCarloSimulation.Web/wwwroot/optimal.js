@@ -870,6 +870,8 @@ document.addEventListener('i18n:change', () => {
     renderPurchaseNotes();
 });
 
+// The plan start's default first: everything below that follows it starts from it
+Inputs.initPlanStart(optimalForm);
 Inputs.initTabs(optimalForm, 'optimalTab');
 Inputs.initAllocation(optimalForm);
 Inputs.initMoneyInputs();
