@@ -3,8 +3,9 @@
 ## Primary Purpose
 
 This application is, at its core, a planner for a person's whole financial life: it lets people explore how much they can spend each month and how long their money is likely to last, by simulating how a portfolio might hold up against years of spending.
-It answers how much money is available to spend each month: the plan starts on the **Plan start date** you choose, with
-the balances you have that day, even while a job still pays.
+It answers how much money is available to spend each month: the plan starts on the **Balances as of** date, with
+the balances you have that day, even while a job still pays. Both pages fill in the first day of the current month (January
+1, 2027 at the earliest); you can change it, and a shared link or a plan sent from the Optimizer keeps its own date.
 
 Federal tax follows the household's **filing status**, chosen on both pages' Demographics tab (every tier): Single or
 Married filing jointly. Married uses the 2026 joint brackets, long-term gains brackets and Medicare IRMAA tiers
@@ -25,7 +26,7 @@ the rest of it ([MoneyArrival.cs](MonteCarloSimulation.Core/MoneyArrival.cs)). T
 after-tax in year 10.
 
 **Employment** (every tier) is a tab on both pages, between Other Income and Annuity: one W-2 job's gross monthly pay,
-its start date (the plan start date unless you change it) and its end date (the last day worked). Pay rises with
+its start date (the day your plan starts unless you change it) and its **last day of work**. Pay rises with
 inflation, comes monthly and is taxed: federal income tax as the bottom of the year's income, plus the employee's Social
 Security and Medicare (payroll) tax ([PayrollTax.cs](MonteCarloSimulation.Core/PayrollTax.cs)). What's left after the
 month's spending is saved to Brokerage, to spend in later years. Each working year also puts the most it may into a Roth
@@ -33,11 +34,11 @@ IRA (the yearly limit, with the catch-up at 50 and a second IRA for a married co
 more than the pay), from pay beyond spending first and then from Brokerage only while the sale's gains are taxed at
 0% ([RothContributionYear.cs](MonteCarloSimulation.Core/RothContributionYear.cs)). Working fills the lower tax brackets, so Roth
 conversions shrink or stop until the job ends. While a job pays, the Optimizer weighs only Social Security starts on or
-after its end date, or at 67 or later, because Social Security's earnings test isn't modeled. State tax, raises and
+after the last day of work, or at 67 or later, because Social Security's earnings test isn't modeled. State tax, raises and
 401(k) contributions aren't modeled either.
 
 The Scenario runner's **Annuity** tab (Plus) adds up to three income annuities the household **plans to buy** (Annuity
-1, 2 and 3). Every annuity is bought on its **purchase date** (from the plan start date until the plan ends) with money
+1, 2 and 3). Every annuity is bought on its **purchase date** (from the day your plan starts until it ends) with money
 entered on Your Money: **Paid with** is **Tax Deferred** money, or **After-tax** money, which comes from Brokerage first,
 then Roth (only Roth contributions before 59½). Money arriving lands in Brokerage or Tax Deferred, so pick that kind of
 money and a date after it arrives. Each pays a monthly amount (default $2,600) from its purchase date (a **SPIA**) or
@@ -65,7 +66,7 @@ Asset Classes tab) also tries other splits of stocks, bonds and cash, keeping yo
 recommends one only when it allows more spending than yours; the card shows both, and how the plan fares on markets the
 search never saw ([MixSearch.cs](MonteCarloSimulation.Optimizer/MixSearch.cs)).
 
-Free visitors' Optimizer results say "Consider buying an annuity", with about how much it could add a month when that's $100 or more. The Optimizer (Plus, unless "Consider buying an annuity" is unticked on its Annuity tab) weighs **buying** an annuity: a SPIA bought on the plan start date, in $100,000 steps up to what the money can pay, at today's rate (below), each size both level and with the 2% COLA (starting 10% lower; with Tax Deferred money, the COLA only from 59½), and paid for either with Tax Deferred money (a qualified annuity: every payment is ordinary income) or with after-tax money, Brokerage first and then Roth (a non-qualified annuity: its price comes back tax-free over 26 years). Like one you enter, it's a planned purchase: each simulated market pays for it from the balances on that date, so the balances you entered stay as they are. It recommends the purchase that raises the 82.5% spend most, if any, and shows the spend and the typical money left at the end with and without it; It also weighs buying a SPIA after each **money arriving** row (an inheritance, a rollover) arrives, on the January 1 after, with the kind of money that arrived (after-tax money, or Tax Deferred money for a rollover), in $100,000 steps up to the row's amount: priced at today's rate for the age then (the page says the real rate may be higher or lower), qualified with Tax Deferred money and non-qualified with after-tax money (whose Brokerage sale pays tax on its gains, so some markets buy a little less than all of it), and kept only when it raises the 82.5% spend. A plan holds at most three annuities in all. **Run in Scenario runner** carries the purchases across as planned purchases on the Annuity tab, each with its money and date, and the balances as entered. The simulation assumes the household lives the whole horizon, so large purchases often win; the money-left figures show what they cost heirs.
+Free visitors' Optimizer results say "Consider buying an annuity", with about how much it could add a month when that's $100 or more. The Optimizer (Plus, unless "Consider buying an annuity" is unticked on its Annuity tab) weighs **buying** an annuity: a SPIA bought on the day the plan starts, in $100,000 steps up to what the money can pay, at today's rate (below), each size both level and with the 2% COLA (starting 10% lower; with Tax Deferred money, the COLA only from 59½), and paid for either with Tax Deferred money (a qualified annuity: every payment is ordinary income) or with after-tax money, Brokerage first and then Roth (a non-qualified annuity: its price comes back tax-free over 26 years). Like one you enter, it's a planned purchase: each simulated market pays for it from the balances on that date, so the balances you entered stay as they are. It recommends the purchase that raises the 82.5% spend most, if any, and shows the spend and the typical money left at the end with and without it; It also weighs buying a SPIA after each **money arriving** row (an inheritance, a rollover) arrives, on the January 1 after, with the kind of money that arrived (after-tax money, or Tax Deferred money for a rollover), in $100,000 steps up to the row's amount: priced at today's rate for the age then (the page says the real rate may be higher or lower), qualified with Tax Deferred money and non-qualified with after-tax money (whose Brokerage sale pays tax on its gains, so some markets buy a little less than all of it), and kept only when it raises the 82.5% spend. A plan holds at most three annuities in all. **Run in Scenario runner** carries the purchases across as planned purchases on the Annuity tab, each with its money and date, and the balances as entered. The simulation assumes the household lives the whole horizon, so large purchases often win; the money-left figures show what they cost heirs.
 
 The tab sets each annuity's monthly payment from its price: the best current payout per $100,000 for the age on its
 purchase date, with its as-of date. It follows every change to the price, dates, age and COLA; to enter an insurer's
