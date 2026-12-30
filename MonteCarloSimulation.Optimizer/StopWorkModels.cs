@@ -25,7 +25,8 @@ namespace MonteCarloSimulation.Optimizer
 
     // The answer. WorkYears counts whole years from the plan start: the job's last day is the day before that anniversary.
     // AgeThen is in whole years, on the last day worked (Years) or on the plan start (StopNow). Survival is the share of the
-    // question's markets the answering plan lasts in at the spend asked. WorkYears, AgeThen, Survival and SocialSecurity
+    // question's markets the answering plan lasts in at the spend asked, counted (it can be a few markets under the target,
+    // as Optimize's verified survival can). WorkYears, AgeThen, Survival and SocialSecurity
     // are null, and the lists empty, for NotReachable and NoJob; LastDayWorked is for Years only and Best for NotReachable
     // only. ReplacedPlannedAnnuities are the places, from 0, of the household's planned annuities the answer leaves out.
     public sealed record StopWorkAnswer(

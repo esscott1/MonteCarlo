@@ -363,8 +363,10 @@ namespace MonteCarloSimulation.Optimizer
             {
                 var run = Run(workYears);
                 var r = run.Optimum.Recommended;
-                // Optimize's own spend can be under the asked one by the rounding to whole dollars a month: the lower of the
-                // two is what the plan is known to keep at the target
+                // Optimize's own spend can be under the asked one by the rounding to whole dollars a month, so survival is
+                // counted at the lower of the two. It can still be a few markets short of the target, as Optimize's own
+                // verified survival can: Optimize reads its spend off each market's break-even, and now and then a market
+                // that keeps a higher spend fails at a lower one. It's reported as counted.
                 double annual = Math.Min(_spend * 12, r.SpendAtMidpoint);
                 var simulator = new PathSimulator(run.Template, r.StartDate, r.MonthlyBenefit, r.WithdrawalStrategy, r.RothConversionTarget, _paths);
                 int survivors = Enumerable.Range(0, _paths.Length).Count(path => simulator.Survives(annual, path));

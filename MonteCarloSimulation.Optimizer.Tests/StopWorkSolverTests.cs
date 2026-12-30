@@ -144,12 +144,12 @@ namespace MonteCarloSimulation.Optimizer.Tests
         }
 
         [Fact]
-        public void Solve_IsTheFewestYearsOptimizeAllows_AtEveryBoundary()
+        public void Solve_IsTheFewestYearsOptimizeAllows_OnBothSidesOfEachBoundary()
         {
             var inputs = Inputs(Household(), Purchases);
             var allowed = AllowedByYears(inputs);
 
-            AssertAgrees(inputs, allowed, Boundaries(allowed));
+            AssertAgrees(inputs, allowed, Boundaries(allowed, 0, 2, 4, 6, 8, 10, 12));
         }
 
         private static Annuity Planned(PurchaseSource source, double price, int year, double monthly)
@@ -165,11 +165,17 @@ namespace MonteCarloSimulation.Optimizer.Tests
         public static TheoryData<string> Variants => new(
             "job starts later", "graduated", "married", "several arrivals", "one planned", "three planned", "one replaced", "too young to buy", "mid-year start");
 
-        private static OptimizationInputs Variant(string name)
+        // A shorter plan than the main household's, with its money arriving sooner, so running every year stays quick
+        private static SimulationParameters ShortHousehold()
         {
-            // A shorter plan than the main household's, with its money arriving sooner, so running every year stays quick
             var t = Household(years: 8);
             t.MoneyArrivals = [new MoneyArrival(1_000_000, 4)];
+            return t;
+        }
+
+        private static OptimizationInputs Variant(string name)
+        {
+            var t = ShortHousehold();
             var options = Purchases;
             switch (name)
             {
@@ -247,6 +253,21 @@ namespace MonteCarloSimulation.Optimizer.Tests
             Assert.Empty(answer.ReplacedPlannedAnnuities);
             Assert.Null(answer.Best);
             Assert.Equal(["401k", "stateTax", "preMedicareHealthcare"], answer.NotModeled);
+        }
+
+        // Optimize's spend for this household working 4 years is kept by 137 of the 167 markets, one short of 82.5%: the
+        // answer still agrees with Optimize, and says what was counted
+        [Fact]
+        public void Solve_ReportsTheSurvivalCounted_EvenJustUnderTheTarget()
+        {
+            var inputs = Inputs(Household(years: 40), Purchases);
+            var optimum = SpendingOptimizer.Optimize(With(inputs, WorkingFor(inputs.Template, 4))).Optimum;
+            Assert.Equal(137.0 / 167, optimum.VerifiedSurvivalRate);
+
+            var answer = StopWorkSolver.Solve(new StopWorkQuestion(inputs, Math.Floor(optimum.Recommended.SpendAtMidpoint / 12 + 0.5)));
+
+            Assert.Equal(4, answer.WorkYears);
+            Assert.Equal(optimum.VerifiedSurvivalRate, answer.Survival);
         }
 
         [Fact]
@@ -379,7 +400,7 @@ namespace MonteCarloSimulation.Optimizer.Tests
         [InlineData(99)]
         public void Solve_AtAnotherTarget_IsTheFewestYearsOptimizeAllowsAimedThere(double target)
         {
-            var inputs = Inputs(Household(), Purchases);
+            var inputs = Inputs(ShortHousehold(), Purchases);
             var allowed = AllowedByYears(inputs, target);
 
             AssertAgrees(inputs, allowed, Boundaries(allowed, 1, 5), target);
@@ -388,8 +409,9 @@ namespace MonteCarloSimulation.Optimizer.Tests
         [Fact]
         public void Solve_MoreCertaintyOrMoreSpending_NeverNeedsFewerYears()
         {
-            var inputs = Inputs(Household(), Purchases);
-            double[] spends = [16_000, 18_000, 19_000, 20_000];
+            var inputs = Inputs(ShortHousehold(), Purchases);
+            var allowed = AllowedByYears(inputs);
+            double[] spends = [allowed[0], allowed[3], allowed[6] + 1];
             double[] targets = [50, 82.5, 90, 99];
             // Not reachable counts as more than the whole plan
             int[][] years = spends.Select(spend => targets.Select(target =>
