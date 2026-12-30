@@ -23,6 +23,9 @@ namespace MonteCarloSimulation.Optimizer
         // mix that allows the most spending at the range's midpoint - the template's own unless another is strictly better.
         // Needs Template.AssetMix. False by default: the search is exactly the one without it.
         public bool OptimizeMix { get; init; }
+        // The survival share SpendAtMidpoint is read at instead of the range's midpoint, for the stop-work solver, whose
+        // target can be one no range has as its midpoint (StopWorkSolver). Null everywhere else: the range's midpoint.
+        internal double? AimAt { get; init; }
     }
 
     // A stocks/bonds/cash split, as fractions (0.75 = 75%)
