@@ -107,7 +107,7 @@ namespace MonteCarloSimulation.Web.Tests
         {
             var errors = await ErrorsAsync(await PostAsync("/api/run",
                 Request(Row(1, 1), Row(2, 1), Row(3, 1), Row(4, 1), Row(5, 1), Row(6, 1))));
-            Assert.Equal("At most 5 withdrawal changes.", errors.GetProperty("withdrawalChanges")[0].GetString());
+            Assert.Equal("At most 5 life phases.", errors.GetProperty("withdrawalChanges")[0].GetString());
         }
 
         [Fact]
@@ -127,8 +127,8 @@ namespace MonteCarloSimulation.Web.Tests
         {
             var errors = await ErrorsAsync(await PostAsync("/api/run", Request(Row(10, 6_000), Row(4, 8_000), Row(10, 5_000))));
 
-            Assert.Equal("Each year can have only one withdrawal change.", errors.GetProperty("withdrawalChanges[0].year")[0].GetString());
-            Assert.Equal("Each year can have only one withdrawal change.", errors.GetProperty("withdrawalChanges[2].year")[0].GetString());
+            Assert.Equal("Each year can start only one life phase.", errors.GetProperty("withdrawalChanges[0].year")[0].GetString());
+            Assert.Equal("Each year can start only one life phase.", errors.GetProperty("withdrawalChanges[2].year")[0].GetString());
             Assert.False(errors.TryGetProperty("withdrawalChanges[1].year", out _));
         }
 

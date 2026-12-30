@@ -81,7 +81,7 @@ namespace MonteCarloSimulation.Web
             var errors = new Dictionary<string, string>();
             if (access.Can(Features.GraduatedWithdrawals)) return errors;
             for (int i = 0; i < rows.Count; i++)
-                errors[$"withdrawalChanges[{i}]"] = "Graduated withdrawals are a Plus feature.";
+                errors[$"withdrawalChanges[{i}]"] = "Life Phases is a Plus feature.";
             return errors;
         }
 
@@ -123,8 +123,8 @@ namespace MonteCarloSimulation.Web
             var errors = new Dictionary<string, string>();
             if (access.Can(Features.OptimizerFull)) return errors;
             var range = request.ToSurvivalRange();
-            if (range.MinPercent != SurvivalRange.Default.MinPercent) errors["survivalMin"] = "Choosing the survival range is a Plus feature.";
-            if (range.MaxPercent != SurvivalRange.Default.MaxPercent) errors["survivalMax"] = "Choosing the survival range is a Plus feature.";
+            if (range.MinPercent != SurvivalRange.Default.MinPercent) errors["survivalMin"] = "Choosing the confidence range is a Plus feature.";
+            if (range.MaxPercent != SurvivalRange.Default.MaxPercent) errors["survivalMax"] = "Choosing the confidence range is a Plus feature.";
             return errors;
         }
 

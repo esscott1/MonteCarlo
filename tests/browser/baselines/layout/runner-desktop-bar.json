@@ -12,19 +12,19 @@
       "height": 81
     },
     "control:withdrawal": {
-      "x": 173.5,
+      "x": 162.5,
       "y": 9,
       "width": 115,
       "height": 39
     },
     "submit": {
-      "x": 398.5,
+      "x": 387.5,
       "y": 10,
       "width": 77.5,
       "height": 37
     },
     "optimize": {
-      "x": 296.5,
+      "x": 285.5,
       "y": 11.5,
       "width": 94,
       "height": 33.5

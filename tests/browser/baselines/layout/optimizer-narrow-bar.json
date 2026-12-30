@@ -24,7 +24,7 @@
       "height": 20
     },
     "control:survivalMin": {
-      "x": 130,
+      "x": 150.5,
       "y": 161,
       "width": 87,
       "height": 33
@@ -32,19 +32,19 @@
     "label:survivalMin": {
       "x": 13,
       "y": 161,
-      "width": 222,
+      "width": 243,
       "height": 33
     },
     "control:survivalMax": {
-      "x": 372,
+      "x": 413.5,
       "y": 161,
       "width": 87,
       "height": 33
     },
     "label:survivalMax": {
-      "x": 251,
+      "x": 272,
       "y": 161,
-      "width": 226,
+      "width": 247,
       "height": 33
     },
     "submit": {

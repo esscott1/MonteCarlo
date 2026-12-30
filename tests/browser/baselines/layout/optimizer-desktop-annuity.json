@@ -9,125 +9,125 @@
       "x": 0,
       "y": 0,
       "width": 473.5,
-      "height": 633
+      "height": 595
     },
     "tablist": {
       "x": 13,
       "y": 13,
       "width": 447.5,
-      "height": 111
+      "height": 73
     },
     "panel": {
       "x": 13,
-      "y": 136,
+      "y": 98,
       "width": 447.5,
       "height": 484
     },
     "control:considerAnnuities": {
       "x": 17,
-      "y": 224,
+      "y": 186.5,
       "width": 13,
       "height": 13
     },
     "label:considerAnnuities": {
       "x": 13,
-      "y": 220.5,
+      "y": 182.5,
       "width": 447.5,
       "height": 20
     },
     "control:annuityPaidWith": {
       "x": 13,
-      "y": 368.5,
+      "y": 330.5,
       "width": 114,
       "height": 23.5
     },
     "label:annuityPaidWith": {
       "x": 13,
-      "y": 344.5,
+      "y": 306.5,
       "width": 212,
       "height": 47.5
     },
     "control:annuityPurchaseDate": {
       "x": 249,
-      "y": 368.5,
+      "y": 330.5,
       "width": 163,
       "height": 23.5
     },
     "label:annuityPurchaseDate": {
       "x": 249,
-      "y": 344.5,
+      "y": 306.5,
       "width": 212,
       "height": 47.5
     },
     "control:annuityInvestment": {
       "x": 13,
-      "y": 309,
+      "y": 271,
       "width": 95,
       "height": 23.5
     },
     "label:annuityInvestment": {
       "x": 13,
-      "y": 285,
+      "y": 247,
       "width": 212,
       "height": 47.5
     },
     "control:annuityMonthlyAmount": {
       "x": 249,
-      "y": 309,
+      "y": 271,
       "width": 95,
       "height": 23.5
     },
     "label:annuityMonthlyAmount": {
       "x": 249,
-      "y": 285,
+      "y": 247,
       "width": 212,
       "height": 47.5
     },
     "control:annuityType": {
       "x": 29,
-      "y": 436,
+      "y": 398,
       "width": 13,
       "height": 13
     },
     "label:annuityType": {
       "x": 24,
-      "y": 431,
+      "y": 393,
       "width": 190,
       "height": 20
     },
     "control:annuityTaxDeferred": {
       "x": 28,
-      "y": 510.5,
+      "y": 472.5,
       "width": 13,
       "height": 13
     },
     "label:annuityTaxDeferred": {
       "x": 24,
-      "y": 495.5,
+      "y": 457.5,
       "width": 190,
       "height": 43
     },
     "control:boughtCola": {
       "x": 28,
-      "y": 574,
+      "y": 536,
       "width": 13,
       "height": 13
     },
     "label:boughtCola": {
       "x": 24,
-      "y": 550.5,
+      "y": 512.5,
       "width": 190,
       "height": 60.5
     },
     "control:annuitySex": {
       "x": 265,
-      "y": 436,
+      "y": 398,
       "width": 13,
       "height": 13
     },
     "label:annuitySex": {
       "x": 260,
-      "y": 431,
+      "y": 393,
       "width": 190,
       "height": 20
     }

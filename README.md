@@ -1,8 +1,8 @@
-# Monte Carlo Retirement Simulator
+# Financial Freedom Planner
 
 ## Primary Purpose
 
-This application is, at its core, a retirement-readiness calculator that lets people explore their own path to financial freedom by simulating how a portfolio might hold up against years of withdrawals.
+This application is, at its core, a planner for a person's whole financial life: it lets people explore how much they can spend each month and how long their money is likely to last, by simulating how a portfolio might hold up against years of spending.
 It answers how much money is available to spend each month: the plan starts on the **Plan start date** you choose, with
 the balances you have that day, even while a job still pays.
 
@@ -55,7 +55,7 @@ price (default $400,000) comes back tax-free, 1/312 of it in each of the first 3
 every payment is ordinary income ([Annuity.cs](MonteCarloSimulation.Core/Annuity.cs)).
 
 The **Optimizer** looks for the most you can spend each month that still lasts in 80–85% of simulated markets. Its
-**Survival range** (Plus), beside Simulated markets, lets you aim elsewhere: enter a minimum and a maximum, whole percents
+**Confidence range** (Plus), beside Simulated markets, lets you aim elsewhere: enter a minimum and a maximum, whole percents
 from 50 to 99 (say 90 and 95), and it recommends the spend that lasts in the middle of the range (92.5%), with the
 spends at its two ends, and chooses the Social Security start, withdrawal order, conversion line and any annuity for
 that target. The page, and the note when you run the result in the Scenario runner, name the range you chose. Free
@@ -93,7 +93,7 @@ those inputs set back to their Free values.
 
 ## Secondary purpose: illustrating Claude AI and CI/CD concepts
 
-Beyond the retirement simulation itself, this repo doubles as a small, direct illustration of several Claude AI and CI/CD concepts, each implemented as simply as possible rather than abstracted into a reusable framework:
+Beyond the simulation itself, this repo doubles as a small, direct illustration of several Claude AI and CI/CD concepts, each implemented as simply as possible rather than abstracted into a reusable framework:
 
 - **An end-to-end, human-in-the-loop change pipeline** — click the pencil icon on the Scenario runner page to submit a change request directly (currently scoped to changing the page's header and title). That request is composed into a Jira story by AI (see the tool-use bullet below), labelled with its type and moved straight to In Progress, which dispatches it to the headless CI/CD agent described below. The agent implements the change on a feature branch and the workflow opens a pull request for a human to review and merge — AI drives the request and the implementation, and the one human approval is merging the PR; Jira is the record of each request. The full sequence is in [How a change request becomes a pull request](#how-a-change-request-becomes-a-pull-request) below.
 - **MCP (Model Context Protocol) via a Skill** — [.claude/skills/jira-commit/SKILL.md](.claude/skills/jira-commit/SKILL.md) defines a workflow that uses the Atlassian MCP server to comment on and transition Jira issues as part of committing and pushing a code change, linking the commit and the Jira issue back to each other in both directions.
@@ -229,7 +229,7 @@ instead.
 - **What each tier gets** is a list of feature ids under `Tiers` in appsettings.json
   ([Features.cs](MonteCarloSimulation.Web/Features.cs)); the code asks whether a visitor may use a feature, never which
   tier they're on ([FeatureAccess.cs](MonteCarloSimulation.Web/FeatureAccess.cs), `GET /api/me`). A Free visitor's
-  locked inputs stay at the pages' defaults: Roth conversions off, no money arriving (one row, locked at $0), no annuities, no withdrawal changes (the Scenario runner's Graduated Withdrawals tab), the standard deduction at
+  locked inputs stay at the pages' defaults: Roth conversions off, no money arriving (one row, locked at $0), no annuities, no withdrawal changes (the Scenario runner's Life Phases tab), the standard deduction at
   `FreeDefaults:StandardDeduction` (`FreeDefaults:StandardDeductionMarried` when married), and the default returns, std. devs and correlation. The pages lock them, and
   `/api/run` and `/api/optimal` refuse anything else with a 403 naming each field
   ([FreeTier.cs](MonteCarloSimulation.Web/FreeTier.cs)). The annuity's COLA is Plus too.

@@ -9,53 +9,53 @@
       "x": 0,
       "y": 0,
       "width": 473.5,
-      "height": 404
+      "height": 366
     },
     "tablist": {
       "x": 13,
       "y": 13,
       "width": 447.5,
-      "height": 111
+      "height": 73
     },
     "panel": {
       "x": 13,
-      "y": 136,
+      "y": 98,
       "width": 447.5,
       "height": 255
     },
     "control:employmentMonthlyGross": {
       "x": 24,
-      "y": 187,
+      "y": 149,
       "width": 75,
       "height": 23.5
     },
     "label:employmentMonthlyGross": {
       "x": 24,
-      "y": 163,
+      "y": 125,
       "width": 425.5,
       "height": 47.5
     },
     "control:employmentStartDate": {
       "x": 24,
-      "y": 246.5,
+      "y": 208.5,
       "width": 126.5,
       "height": 25.5
     },
     "label:employmentStartDate": {
       "x": 24,
-      "y": 222.5,
+      "y": 184.5,
       "width": 425.5,
       "height": 50
     },
     "control:employmentEndDate": {
       "x": 24,
-      "y": 308.5,
+      "y": 270.5,
       "width": 126.5,
       "height": 25.5
     },
     "label:employmentEndDate": {
       "x": 24,
-      "y": 284,
+      "y": 246.5,
       "width": 425.5,
       "height": 50
     }

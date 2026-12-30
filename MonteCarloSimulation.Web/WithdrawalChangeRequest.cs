@@ -25,7 +25,7 @@ namespace MonteCarloSimulation.Web
             if (rows is null) return;
             if (rows.Count > WithdrawalChange.MaxChanges)
             {
-                errors["withdrawalChanges"] = $"At most {WithdrawalChange.MaxChanges} withdrawal changes.";
+                errors["withdrawalChanges"] = $"At most {WithdrawalChange.MaxChanges} life phases.";
                 return;
             }
             int? last = horizonValid && years > 0 && retirementDate.Year + years < 9999 ? MoneyArrival.LastYear(retirementDate, years) : null;
@@ -40,7 +40,7 @@ namespace MonteCarloSimulation.Web
                     for (int j = 0; j < rows.Count; j++)
                         if (j != i && rows[j] is { } other && other.Year == row.Year)
                         {
-                            errors[$"withdrawalChanges[{i}].year"] = "Each year can have only one withdrawal change.";
+                            errors[$"withdrawalChanges[{i}].year"] = "Each year can start only one life phase.";
                             break;
                         }
             }

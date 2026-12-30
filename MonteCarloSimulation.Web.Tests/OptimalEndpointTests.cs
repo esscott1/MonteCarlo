@@ -406,8 +406,8 @@ namespace MonteCarloSimulation.Web.Tests
 
             var errors = request.Validate();
 
-            Assert.Equal("Survival must be a whole percent from 50 to 99.", errors["survivalMin"]);
-            Assert.Equal("Survival must be a whole percent from 50 to 99.", errors["survivalMax"]);
+            Assert.Equal("Confidence must be a whole percent from 50 to 99.", errors["survivalMin"]);
+            Assert.Equal("Confidence must be a whole percent from 50 to 99.", errors["survivalMax"]);
         }
 
         // A fraction reaches validation (the fields are numbers, not integers), so its 400 names the field
@@ -423,7 +423,7 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
             using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             var errors = body.RootElement.GetProperty("errors");
-            Assert.Equal("Survival must be a whole percent from 50 to 99.", errors.GetProperty("survivalMin")[0].GetString());
+            Assert.Equal("Confidence must be a whole percent from 50 to 99.", errors.GetProperty("survivalMin")[0].GetString());
             Assert.False(errors.TryGetProperty("survivalMax", out _));
         }
 
