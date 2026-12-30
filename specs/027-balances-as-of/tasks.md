@@ -75,8 +75,8 @@
 - [x] T018 Run `node tools/i18n/review-sheet.mjs` to regenerate `docs/i18n-review.csv`, then the Node tests.
 - [x] T019 Run `npm run test:update` in `tests/browser/` and review the diff of `tests/browser/baselines/layout/`: only the demographics, money, employment and tile baselines may move, and only by the new lines and labels. Correct the comments in `tests/browser/fields/runner.js` and `tests/browser/fields/optimizer.js` about the default date.
 - [x] T020 [P] Update `README.md` and `CLAUDE.md`: the field's name, its default, the Your Money line, "Last day of work", and the browser suite's fixed clock.
-- [ ] T021 Merge `origin/master` if it moved (#163 touches the same employment messages), then run every test of T001 and compare; confirm no file under `MonteCarloSimulation.Core/`, `MonteCarloSimulation.Optimizer/` or `MonteCarloSimulation.StrategyLab/` changed, nor `W/scenario-link.js` or a `gordon*` file (FR-016, FR-017).
-- [ ] T022 Follow [quickstart.md](quickstart.md) by hand, Firefox included.
+- [x] T021 Merge `origin/master` if it moved (#163 touches the same employment messages), then run every test of T001 and compare; confirm no file under `MonteCarloSimulation.Core/`, `MonteCarloSimulation.Optimizer/` or `MonteCarloSimulation.StrategyLab/` changed, nor `W/scenario-link.js` or a `gordon*` file (FR-016, FR-017).
+- [x] T022 Follow [quickstart.md](quickstart.md) by hand, Firefox included.
 
 ## Dependencies
 
