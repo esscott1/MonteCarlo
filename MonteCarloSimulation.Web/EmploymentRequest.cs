@@ -30,17 +30,17 @@ namespace MonteCarloSimulation.Web
             if (job.StartDate is not { } start) errors["employment.startDate"] = "Enter the job's start date.";
             if (job.EndDate is not { } end)
             {
-                errors["employment.endDate"] = "Enter the job's end date.";
+                errors["employment.endDate"] = "Enter your last day of work.";
                 return;
             }
             if (job.StartDate is not { } first) return;
             if (first >= end)
             {
-                errors["employment.endDate"] = "The job's end date must be after its start date.";
+                errors["employment.endDate"] = "Your last day of work must be after the job's start date.";
                 return;
             }
             if (!planValid || years <= 0 || planStart.Year + years >= 9999) return;
-            if (end <= planStart) errors["employment.endDate"] = "The job's end date must be after the plan start date.";
+            if (end <= planStart) errors["employment.endDate"] = "Your last day of work must be after the Balances as of date.";
             if (first >= planStart.AddYears(years)) errors["employment.startDate"] = "The job must start before the plan ends.";
         }
     }

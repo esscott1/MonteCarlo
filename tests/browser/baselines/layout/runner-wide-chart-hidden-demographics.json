@@ -9,7 +9,7 @@
       "x": 0,
       "y": 0,
       "width": 1200,
-      "height": 224
+      "height": 231.5
     },
     "tablist": {
       "x": 13,
@@ -21,7 +21,7 @@
       "x": 13,
       "y": 60,
       "width": 1174,
-      "height": 151
+      "height": 158.5
     },
     "control:retirementDate": {
       "x": 13,
@@ -61,25 +61,25 @@
     },
     "control:years": {
       "x": 13,
-      "y": 178,
+      "y": 186,
       "width": 75,
       "height": 33
     },
     "label:years": {
       "x": 13,
-      "y": 154,
+      "y": 161.5,
       "width": 375.5,
       "height": 57
     },
     "control:iterations": {
       "x": 412.5,
-      "y": 178,
+      "y": 186,
       "width": 75,
       "height": 33
     },
     "label:iterations": {
       "x": 412.5,
-      "y": 154,
+      "y": 161.5,
       "width": 375.5,
       "height": 57
     }

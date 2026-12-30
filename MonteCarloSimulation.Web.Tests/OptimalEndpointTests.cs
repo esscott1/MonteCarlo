@@ -67,6 +67,23 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.True(errors.TryGetProperty("socialSecurity", out _));
         }
 
+        // The Balances as of date's range, named as the page names it (#165)
+        [Fact]
+        public async Task APlanStartBeforeTheFirstTaxYear_IsA400_NamingTheField()
+        {
+            var request = DefaultRequest();
+            request.RetirementDate = new DateOnly(2025, 6, 1);
+
+            using var response = await PostAsync(request);
+
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var errors = body.RootElement.GetProperty("errors");
+
+            Assert.Equal("The Balances as of date must be after your birthdate, no earlier than 2026, and before age 100.",
+                errors.GetProperty("retirementDate")[0].GetString());
+        }
+
         [Fact]
         public async Task AnAssetMixThatDoesNotTotal100Percent_OrABadCorrelation_IsA400()
         {

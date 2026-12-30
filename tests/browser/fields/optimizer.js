@@ -4,7 +4,7 @@
 // A new input on the page fails the coverage guard until it has an entry here.
 //
 // Samples stay valid whatever today's date is: they sit inside ranges set by the page's own defaults (the plan starting
-// 2027-01-01, born 1969-07-07, 40 years), never by today.
+// 2027-01-01, the default at the suite's fixed page clock, born 1969-07-07, 40 years), never by today.
 import { ROWS } from '../support/fields.js';
 
 export default [

@@ -89,9 +89,12 @@
                 </div>
 
                 <div class="tab-panel field-grid" role="tabpanel" id="panel-demographics" aria-labelledby="tab-demographics">
-                    <label><span data-i18n="form.retireOn">Plan start date</span>
-                        <input type="date" name="retirementDate" value="2027-01-01" data-i18n-title="runner.retireOnTitle" title="The plan starts on this date: spending (and any job's pay) begins here. Enter account balances as you expect them on this date; dollar amounts are in today's dollars." required>
-                    </label>
+                    <div class="plan-start">
+                        <label><span data-i18n="form.retireOn">Balances as of</span>
+                            <input type="date" name="retirementDate" value="2027-01-01" aria-describedby="plan-start-hint" data-i18n-title="runner.retireOnTitle" title="Your plan starts on this date: spending (and any job's pay) begins here. Enter your account balances as they are on it; dollar amounts are in today's dollars." required>
+                        </label>
+                        <p class="subgroup-hint" id="plan-start-hint" data-i18n="form.retireOnHint">Your plan starts on this date. Enter your account balances as they are on it.</p>
+                    </div>
                     <label><span data-i18n="form.birthdate">Birthdate</span>
                         <input type="date" name="birthdate" value="1969-07-07" required>
                     </label>
@@ -102,7 +105,7 @@
                         <p class="subgroup-hint" data-filing-hint hidden data-i18n="form.marriedHint">Joint brackets, deduction and Medicare tiers, for two people the same age. Enter your household's combined Social Security.</p>
                     </fieldset>
                     <label><span data-i18n="runner.horizon">Horizon (years)</span>
-                        <input type="number" name="years" min="1" max="999" step="1" value="40" data-i18n-title="runner.yearsTitle" title="How many years the money must last, counted from the plan start date." required>
+                        <input type="number" name="years" min="1" max="999" step="1" value="40" data-i18n-title="runner.yearsTitle" title="How many years the money must last, counted from the day your plan starts." required>
                     </label>
                     <label><span data-i18n="runner.iterations">Iterations / Runs (99 max)</span>
                         <input type="number" name="iterations" min="1" max="99" step="1" value="20" required>
@@ -160,6 +163,7 @@
                 </div>
 
                 <div class="tab-panel field-grid" role="tabpanel" id="panel-money" aria-labelledby="tab-money" hidden>
+                    <p class="subgroup-hint span-all" data-balances-as-of hidden></p>
                     <fieldset class="subgroup">
                         <legend data-i18n="form.taxDeferred">Tax Deferred Accts</legend>
                         <label><span data-i18n="form.balance">Balance</span>
@@ -253,9 +257,9 @@
                             <input type="text" inputmode="decimal" class="money-input" name="employmentMonthlyGross" pattern="[0-9,]*\.?[0-9]*" value="0" data-size-as="10,000" data-i18n-title="form.employment.monthlyGrossTitle" title="Pay before taxes each month, in today's dollars. 0 means no job." required>
                         </label>
                         <label><span data-i18n="form.employment.startDate">Start date</span>
-                            <input type="date" name="employmentStartDate" value="2027-01-01" data-i18n-title="form.employment.startDateTitle" title="Your first paycheck in the plan; paychecks come monthly on this day. It follows the plan start date until you change it.">
+                            <input type="date" name="employmentStartDate" value="2027-01-01" data-i18n-title="form.employment.startDateTitle" title="Your first paycheck in the plan; paychecks come monthly on this day. It follows the day your plan starts until you change it.">
                         </label>
-                        <label><span data-i18n="form.employment.endDate">End date</span>
+                        <label><span data-i18n="form.employment.endDate">Last day of work</span>
                             <input type="date" name="employmentEndDate" data-i18n-title="form.employment.endDateTitle" title="Your last day worked: a paycheck on this day counts.">
                         </label>
                         <p class="subgroup-hint" data-i18n="form.employment.hint">Pay is taxed (federal income tax, Social Security and Medicare). What's left after your monthly spending is saved to Brokerage.</p>
@@ -323,7 +327,7 @@
                                 </select>
                             </label>
                             <label class="annuity-purchase"><span data-i18n="runner.annuity.purchaseDate">Purchase date</span>
-                                <input type="date" name="annuityPurchaseDate" data-i18n-title="runner.annuity.purchaseDateTitle" title="The day it's bought: on or after your plan start date, before the plan ends." required data-requires="annuity">
+                                <input type="date" name="annuityPurchaseDate" data-i18n-title="runner.annuity.purchaseDateTitle" title="The day it's bought: on or after the day your plan starts, before the plan ends." required data-requires="annuity">
                             </label>
                             <div class="annuity-rate span-all" aria-live="polite" hidden>
                                 <p class="annuity-rate-text"></p>

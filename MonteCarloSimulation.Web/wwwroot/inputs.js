@@ -238,6 +238,13 @@ window.Inputs = (() => {
             : '';
     }
 
+    // The Balances as of date (the plan start) both pages open with (DateFields.defaultPlanStart). It's the field's default,
+    // not its value, so a date the browser restored on Back or reload stays; links and hand-offs set the value later. Called
+    // before anything that follows the plan start is set up, which then starts from it.
+    function initPlanStart(form) {
+        form.elements['retirementDate'].defaultValue = window.DateFields.defaultPlanStart();
+    }
+
     // The start date follows the plan start date (a complete, plausible one) until the visitor types a date of their own;
     // left empty, it goes back to the plan start date and follows it again
     function initEmployment(form) {
@@ -350,7 +357,18 @@ window.Inputs = (() => {
         return dateOptionsFor(form).rules[dateKind(input)]?.(input) ?? '';
     }
 
-    // Recomputes every date field's bounds and message. `left` is a field the visitor just left (or a run stopped on): its
+    // Your Money's line naming the day its balances are for: the Balances as of date, hidden while that's empty, half typed
+    // or out of range, and until the page's text has loaded
+    let textLoaded = false;
+    function updateBalancesAsOf(form, input, bounds) {
+        const line = form.querySelector('[data-balances-as-of]');
+        if (!line) return;
+        const shown = textLoaded && window.DateFields.isPlausible(input.value) && window.DateFields.inRange(input.value, bounds);
+        line.hidden = !shown;
+        line.textContent = shown ? t('inputs.balancesAsOf', { date: formatAsOf(input.value) }) : '';
+    }
+
+    // Recomputes every date field's bounds and message, and Your Money's line. `left` is a field the visitor just left (or a run stopped on): its
     // line shows its message, or hides. Every other field's line shows when its message is new (another input pushed it
     // out of range) and hides once it's valid; a field with focus keeps its line as it is (only its language changes).
     // `quiet` (the first pass) shows nothing new: a field the visitor hasn't left shows its message only when a run stops on
@@ -362,6 +380,7 @@ window.Inputs = (() => {
             const bounds = window.DateFields.range(dateKind(input), dateFacts(form, input), todayDate);
             if (input.min !== bounds.min) input.min = bounds.min;
             if (input.max !== bounds.max) input.max = bounds.max;
+            if (input.name === 'retirementDate') updateBalancesAsOf(form, input, bounds);
             const message = dateMessage(form, input, bounds);
             const before = options.messages.get(input) ?? '';
             options.messages.set(input, message);
@@ -398,6 +417,10 @@ window.Inputs = (() => {
         // The messages are in the page's language
         document.addEventListener('i18n:change', () => refreshDateFields(form, { language: true }));
         refreshDateFields(form, { quiet: true });
+        I18n.ready.then(() => {
+            textLoaded = true;
+            refreshDateFields(form, { quiet: true });
+        });
     }
 
 
@@ -762,6 +785,7 @@ window.Inputs = (() => {
         lastArrivalYear,
         readMoneyArrivals,
         setMoneyArrivals,
+        initPlanStart,
         initEmployment,
         readEmployment,
         setEmployment,

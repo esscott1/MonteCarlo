@@ -92,7 +92,7 @@ namespace MonteCarloSimulation.Web
             else
             {
                 if (RetirementDate < new DateOnly(FederalTaxBrackets.Year, 1, 1) || RetirementDate <= Birthdate || RetirementDate > Birthdate.AddYears(100))
-                    errors["retirementDate"] = $"Plan start date must be after your birthdate, no earlier than {FederalTaxBrackets.Year}, and before age 100.";
+                    errors["retirementDate"] = $"The Balances as of date must be after your birthdate, no earlier than {FederalTaxBrackets.Year}, and before age 100.";
                 else retirementValid = true;
                 if (SocialSecurityStartDate < Birthdate.AddYears(62) || SocialSecurityStartDate > Birthdate.AddYears(70))
                     errors["socialSecurityStartDate"] = "Social Security can start between ages 62 and 70.";

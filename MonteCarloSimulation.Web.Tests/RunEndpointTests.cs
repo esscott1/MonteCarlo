@@ -325,7 +325,7 @@ namespace MonteCarloSimulation.Web.Tests
 
             var errors = await ErrorsAsync(await PostAsync(request));
 
-            Assert.Equal("The purchase date must be on or after the plan start date and before the plan ends.",
+            Assert.Equal("The purchase date must be on or after the day your plan starts and before the plan ends.",
                 errors.GetProperty("annuities[1].purchaseDate")[0].GetString());
             Assert.False(errors.TryGetProperty("annuities[0].purchaseDate", out _));
         }
@@ -442,7 +442,7 @@ namespace MonteCarloSimulation.Web.Tests
 
             var errors = await ErrorsAsync(await PostAsync(request));
 
-            Assert.Equal("The purchase date must be on or after the plan start date and before the plan ends.",
+            Assert.Equal("The purchase date must be on or after the day your plan starts and before the plan ends.",
                 errors.GetProperty("annuities[0].purchaseDate")[0].GetString());
         }
 
@@ -613,15 +613,28 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.False(errors.TryGetProperty("annuities[0].cola", out _));
         }
 
+        // The Balances as of date's range, named as the page names it (#165)
+        [Fact]
+        public async Task APlanStartBeforeTheFirstTaxYear_IsA400_NamingTheField()
+        {
+            var request = DefaultRequest();
+            request.RetirementDate = new DateOnly(2025, 6, 1);
+
+            var errors = await ErrorsAsync(await PostAsync(request));
+
+            Assert.Equal("The Balances as of date must be after your birthdate, no earlier than 2026, and before age 100.",
+                errors.GetProperty("retirementDate")[0].GetString());
+        }
+
         // --- Employment (every tier): one W-2 job ---
 
         public static TheoryData<double, string?, string?, string, string> BadJobs() => new()
         {
             { -1, "2027-01-01", "2030-12-31", "employment.monthlyGross", "Gross monthly pay must be 0 or more." },
             { 8_000, null, "2030-12-31", "employment.startDate", "Enter the job's start date." },
-            { 8_000, "2027-01-01", null, "employment.endDate", "Enter the job's end date." },
-            { 8_000, "2030-12-31", "2030-12-31", "employment.endDate", "The job's end date must be after its start date." },
-            { 8_000, "2020-01-01", "2027-01-01", "employment.endDate", "The job's end date must be after the plan start date." },
+            { 8_000, "2027-01-01", null, "employment.endDate", "Enter your last day of work." },
+            { 8_000, "2030-12-31", "2030-12-31", "employment.endDate", "Your last day of work must be after the job's start date." },
+            { 8_000, "2020-01-01", "2027-01-01", "employment.endDate", "Your last day of work must be after the Balances as of date." },
             { 8_000, "2067-01-01", "2070-01-01", "employment.startDate", "The job must start before the plan ends." },
         };
 

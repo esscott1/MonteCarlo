@@ -57,7 +57,7 @@ namespace MonteCarloSimulation.Web
             if (Birthdate == default || Birthdate > today || Birthdate < today.AddYears(-120))
                 errors["birthdate"] = "Birthdate must be a valid date in the past.";
             else if (RetirementDate < new DateOnly(FederalTaxBrackets.Year, 1, 1) || RetirementDate <= Birthdate || RetirementDate > Birthdate.AddYears(100))
-                errors["retirementDate"] = $"Plan start date must be after your birthdate, no earlier than {FederalTaxBrackets.Year}, and before age 100.";
+                errors["retirementDate"] = $"The Balances as of date must be after your birthdate, no earlier than {FederalTaxBrackets.Year}, and before age 100.";
             else retirementValid = true;
             if (InitialTaxableBalance < 0) errors["initialTaxableBalance"] = "Must be non-negative.";
             if (InitialRothBasis < 0) errors["initialRothBasis"] = "Must be non-negative.";

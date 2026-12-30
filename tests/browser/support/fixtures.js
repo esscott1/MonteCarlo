@@ -2,7 +2,9 @@
 // - the offline guard: a browser request anywhere but the app the suite started is aborted, and fails the test;
 // - freePage (a fresh visitor) and plusPage (signed in with the run's Plus code by global-setup.js);
 // - text() and pattern() for expected text from the translation files;
-// - expectLayout() for layout baselines (support/layout.js).
+// - expectLayout() for layout baselines (support/layout.js);
+// - a page clock fixed at PAGE_NOW, so no result depends on the day the suite runs: the pages' default plan start follows
+//   the month. A test about another day calls page.clock.setFixedTime before opening its page. Timers still run.
 import { test as base, expect } from '@playwright/test';
 import { PLUS_STATE } from '../global-setup.js';
 import { BASE_URL } from '../playwright.config.js';
@@ -10,7 +12,11 @@ import { BASE_URL } from '../playwright.config.js';
 export { text, pattern, raw, hasPlaceholder, normalise } from './i18n.js';
 export { expectLayout } from './layout.js';
 
+// Noon on January 15, 2027 in Denver (the suite's time zone): the plan start's default is then 2027-01-01
+export const PAGE_NOW = new Date('2027-01-15T12:00:00-07:00');
+
 async function guard(context, use, testInfo) {
+    await context.clock.setFixedTime(PAGE_NOW);
     const outside = [];
     await context.route('**/*', (route) => {
         const url = route.request().url();

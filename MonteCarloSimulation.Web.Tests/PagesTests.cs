@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -664,7 +665,7 @@ namespace MonteCarloSimulation.Web.Tests
 
         // The Employment tab (every tier) sits between Other Income and Annuity: the job's gross pay a month (sized for
         // five digits, 0 for none), its start and end dates, and the hint that pay is taxed and the rest saved; nothing
-        // in it is a paid feature. The plan's first input is the plan start date.
+        // in it is a paid feature. The plan's first input is the Balances as of date, the day the plan starts.
         [Theory]
         [InlineData("/index.html")]
         [InlineData("/optimal.html")]
@@ -680,7 +681,9 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Contains(@"data-i18n=""form.employment.hint""", panel);
             Assert.DoesNotContain("data-requires", panel);
             Assert.DoesNotContain("paid-badge", panel);
-            Assert.Contains(@"<span data-i18n=""form.retireOn"">Plan start date</span>", html);
+            Assert.Contains(@"<span data-i18n=""form.employment.startDate"">Start date</span>", panel);
+            Assert.Contains(@"<span data-i18n=""form.employment.endDate"">Last day of work</span>", panel);
+            Assert.Contains(@"<span data-i18n=""form.retireOn"">Balances as of</span>", html);
             Assert.Contains(@"<span data-i18n=""form.arrivalYears"">Years after the plan starts</span>", html);
             Assert.DoesNotContain("Retire On", html);
         }
@@ -1081,6 +1084,39 @@ namespace MonteCarloSimulation.Web.Tests
         public async Task DateFields_FirstTaxYear_MatchesTheModel()
         {
             Assert.Contains($"const FIRST_TAX_YEAR = {MonteCarloSimulation.Core.FederalTaxBrackets.Year};", await GetAsync("/date-fields.js"));
+        }
+
+        // The Balances as of date (#165): its hint says what the date means and describes the field, Your Money has a line
+        // for the day, and the date in the page, the job's start with it, is the earliest the script fills in
+        [Theory]
+        [InlineData("/index.html")]
+        [InlineData("/optimal.html")]
+        public async Task BalancesAsOf_HasItsHint_ItsLine_AndTheEarliestDefault(string path)
+        {
+            string html = await GetAsync(path);
+            string first = Regex.Match(await GetAsync("/date-fields.js"), @"const FIRST_PLAN_START = '([\d-]+)';").Groups[1].Value;
+
+            Assert.Equal("2027-01-01", first);
+            Assert.Matches($@"name=""retirementDate"" value=""{first}"" aria-describedby=""plan-start-hint""", html);
+            Assert.Contains($@"name=""employmentStartDate"" value=""{first}""", html);
+            Assert.Contains(@"id=""plan-start-hint"" data-i18n=""form.retireOnHint"">Your plan starts on this date. Enter your account balances as they are on it.</p>", html);
+            Assert.Matches(@"id=""panel-money""[^>]*>\s*<p class=""subgroup-hint span-all"" data-balances-as-of hidden></p>", html);
+        }
+
+        // The field's old name is gone from both pages and from the messages, and no text asks for expected balances. Gordon
+        // still says it until #122 rewords him.
+        [Fact]
+        public async Task PlanStartDate_IsNoLongerNamed_OutsideGordon()
+        {
+            var messages = JsonDocument.Parse(await GetAsync("/i18n/en.json")).RootElement.EnumerateObject()
+                .Where(p => !p.Name.StartsWith("gordon.")).Select(p => p.Value.GetString()!);
+            string[] texts = [await GetAsync("/index.html"), await GetAsync("/optimal.html"), .. messages];
+
+            Assert.All(texts, text =>
+            {
+                Assert.DoesNotContain("plan start date", text, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain("as you expect", text, StringComparison.OrdinalIgnoreCase);
+            });
         }
 
         // A click on a date field selects the part of the date it lands on for typing: no page script opens the calendar

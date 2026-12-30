@@ -5,6 +5,8 @@
 window.DateFields = (() => {
     // The first tax year the model has brackets for: the plan can't start before it (RunRequest/OptimalRequest)
     const FIRST_TAX_YEAR = 2026;
+    // The earliest plan start a page fills in by itself (a visitor may enter an earlier one). Both pages' HTML holds it.
+    const FIRST_PLAN_START = '2027-01-01';
     // The bounds a field gets while a date its range depends on isn't plausible yet: they keep the year to four digits
     const EARLIEST = '1900-01-01';
     const LATEST = '2200-12-31';
@@ -49,6 +51,13 @@ window.DateFields = (() => {
     function today(date = new Date()) {
         const pad = (n) => String(n).padStart(2, '0');
         return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    }
+
+    // The plan start a page opens with: the first day of the visitor's own month, so it moves at most once a month, and
+    // never before FIRST_PLAN_START
+    function defaultPlanStart(date = new Date()) {
+        const first = `${today(date).slice(0, 7)}-01`;
+        return isPlausible(first) && first > FIRST_PLAN_START ? first : FIRST_PLAN_START;
     }
 
     const plausibleOr = (value, fallback) => (isPlausible(value) ? value : fallback);
@@ -108,5 +117,8 @@ window.DateFields = (() => {
     // Whether a yyyy-mm-dd date is within { min, max }, both ends included (yyyy-mm-dd strings sort as dates)
     const inRange = (value, { min, max }) => value >= min && value <= max;
 
-    return { FIRST_TAX_YEAR, EARLIEST, LATEST, KINDS, isPlausible, addYears, addMonths, addDays, today, range, inRange };
+    return {
+        FIRST_TAX_YEAR, FIRST_PLAN_START, EARLIEST, LATEST, KINDS,
+        isPlausible, addYears, addMonths, addDays, today, defaultPlanStart, range, inRange,
+    };
 })();

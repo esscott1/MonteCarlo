@@ -9,7 +9,7 @@
       "x": 0,
       "y": 0,
       "width": 1200,
-      "height": 279
+      "height": 309
     },
     "tablist": {
       "x": 13,
@@ -21,77 +21,77 @@
       "x": 13,
       "y": 60,
       "width": 1174,
-      "height": 206
+      "height": 236
     },
     "control:initialTaxableBalance": {
       "x": 24,
-      "y": 111,
+      "y": 141,
       "width": 95,
       "height": 23.5
     },
     "label:initialTaxableBalance": {
       "x": 24,
-      "y": 87,
+      "y": 117,
       "width": 353.5,
       "height": 47.5
     },
     "control:enableRothConversions": {
       "x": 28,
-      "y": 150,
+      "y": 180,
       "width": 13,
       "height": 13
     },
     "label:enableRothConversions": {
       "x": 24,
-      "y": 146.5,
+      "y": 176.5,
       "width": 353.5,
       "height": 20
     },
     "control:initialRothBasis": {
       "x": 423.5,
-      "y": 112,
+      "y": 142,
       "width": 75,
       "height": 23.5
     },
     "label:initialRothBasis": {
       "x": 423.5,
-      "y": 88,
+      "y": 117.5,
       "width": 353.5,
       "height": 47.5
     },
     "control:initialRothUnrealizedGain": {
       "x": 423.5,
-      "y": 171.5,
+      "y": 201.5,
       "width": 67,
       "height": 23.5
     },
     "label:initialRothUnrealizedGain": {
       "x": 423.5,
-      "y": 147.5,
+      "y": 177,
       "width": 353.5,
       "height": 47.5
     },
     "control:initialBrokerageBasis": {
       "x": 822.5,
-      "y": 112,
+      "y": 142,
       "width": 83,
       "height": 23.5
     },
     "label:initialBrokerageBasis": {
       "x": 822.5,
-      "y": 88,
+      "y": 117.5,
       "width": 353.5,
       "height": 47.5
     },
     "control:initialBrokerageUnrealizedGain": {
       "x": 822.5,
-      "y": 171.5,
+      "y": 201.5,
       "width": 83,
       "height": 23.5
     },
     "label:initialBrokerageUnrealizedGain": {
       "x": 822.5,
-      "y": 147.5,
+      "y": 177,
       "width": 353.5,
       "height": 47.5
     }
