@@ -105,6 +105,17 @@ namespace MonteCarloSimulation.Web
             return errors;
         }
 
+        // The stop-work date solver is the full Optimizer run in reverse: Plus. Its first question is refused on the spend asked
+        // about, its one-more-year question on the years.
+        public static Dictionary<string, string> LockedStopWork(StopWorkInputs request, Access access)
+        {
+            var errors = new Dictionary<string, string>();
+            if (access.Can(Features.OptimizerFull)) return errors;
+            if (request is OneMoreYearRequest) errors["workYears"] = "The stop-work date solver is a Plus feature.";
+            else errors["monthlySpend"] = "The stop-work date solver is a Plus feature.";
+            return errors;
+        }
+
         // The Optimizer's suggested annuity: the rate for a woman needs annuity-gender (Pro). Only asked of a visitor
         // with the annuity feature: without it there's no purchase search, so the choice doesn't matter.
         public static Dictionary<string, string> LockedOptimizerAnnuity(OptimalRequest request, Access access)

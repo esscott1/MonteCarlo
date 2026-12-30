@@ -157,17 +157,40 @@ namespace MonteCarloSimulation.Optimizer
             var template = inputs.Template;
             if (inputs.OptimizeMix && template.AssetMix is null)
                 throw new ArgumentException("Choosing the mix needs the template's asset mix.", nameof(inputs));
-            // The market's paths, drawn once for every spend, claiming age, candidate and purchase
-            var paths = PathSimulator.SeededPaths(template, inputs.Paths);
             var progress = new Progress(listener, TotalSteps(inputs));
-
-            try
+            return Cancellable(cancellationToken, () =>
             {
-                var without = Plan(inputs, template, paths, progress, cancellationToken);
-                var whole = Purchases(inputs, template, without, paths, progress, cancellationToken);
+                var (without, whole) = SearchPlan(inputs, progress, cancellationToken);
                 if (!inputs.OptimizeMix)
                     return new OptimizationResult(whole.Optimum, BenefitByAge(inputs.SocialSecurity), inputs.Paths);
                 return ChooseMix(inputs, without, whole, progress, cancellationToken);
+            });
+        }
+
+        // The plan Optimize recommends for these inputs, at their own mix, with the template that holds its annuities: for
+        // the stop-work solver, which runs it once more at another spend
+        internal static WholePlan OptimizePlan(OptimizationInputs inputs, CancellationToken cancellationToken)
+        {
+            if (inputs.OptimizeMix) throw new ArgumentException("The plan is searched at the template's own mix.", nameof(inputs));
+            return Cancellable(cancellationToken, () => SearchPlan(inputs, new Progress(null, 0), cancellationToken).Whole);
+        }
+
+        // The whole search at the template's own mix: the plan without a purchase, then with every purchase decided. The
+        // market's paths are drawn once for every spend, claiming age, candidate and purchase.
+        private static (PlanResult Without, WholePlan Whole) SearchPlan(
+            OptimizationInputs inputs, Progress progress, CancellationToken cancellationToken)
+        {
+            var paths = PathSimulator.SeededPaths(inputs.Template, inputs.Paths);
+            var without = Plan(inputs, inputs.Template, paths, progress, cancellationToken);
+            return (without, Purchases(inputs, inputs.Template, without, paths, progress, cancellationToken));
+        }
+
+        // A cancelled search throws OperationCanceledException, however many workers the cancellation stopped
+        internal static T Cancellable<T>(CancellationToken cancellationToken, Func<T> search)
+        {
+            try
+            {
+                return search();
             }
             catch (AggregateException e) when (cancellationToken.IsCancellationRequested
                 && e.Flatten().InnerExceptions.All(inner => inner is OperationCanceledException))
@@ -178,7 +201,7 @@ namespace MonteCarloSimulation.Optimizer
 
         // A whole plan: the search of the plan with every purchase kept (Best), its template with those annuities, and its
         // recommendation with the purchase decisions
-        private sealed record WholePlan(PlanResult Best, SimulationParameters Template, SpendOptimum Optimum);
+        internal sealed record WholePlan(PlanResult Best, SimulationParameters Template, SpendOptimum Optimum);
 
         // Keep or replace each planned purchase (#151), on top of `without` (the plan without a purchase, searched on
         // `template` and `paths`). Without planned purchases, exactly BuyAll. With them: BuyAll keeping every one (their
@@ -511,7 +534,7 @@ namespace MonteCarloSimulation.Optimizer
         }
 
         // One plan searched: its recommendation and the median money left at its recommended spend
-        private sealed record PlanResult(SpendOptimum Optimum, double MoneyLeft);
+        internal sealed record PlanResult(SpendOptimum Optimum, double MoneyLeft);
 
         // For tests: the plan search alone on the inputs' template (every claiming age, then its recommendation), with no
         // purchase stages and no keep-or-replace of its planned purchases
@@ -657,7 +680,7 @@ namespace MonteCarloSimulation.Optimizer
                 return new ClaimingAgeResult(
                     age, start, monthly, simulator.TotalSocialSecurity,
                     SpendAtSurvival(sorted, inputs.Survival.High),
-                    SpendAtSurvival(sorted, inputs.Survival.Midpoint),
+                    SpendAtSurvival(sorted, inputs.AimAt ?? inputs.Survival.Midpoint),
                     SpendAtSurvival(sorted, inputs.Survival.Low),
                     c.Order, c.Target);
             }

@@ -207,6 +207,25 @@ app.MapPost("/api/run/optimize-social-security", async (
     return Results.Ok(choice);
 });
 
+// The stop-work date solver: how many more years of work a monthly spend needs on the Scenario runner's inputs, never
+// disagreeing with its Optimize (StopWorkSolver). Plus (optimizer-full). No page calls it: its reader words the answer.
+app.MapPost("/api/run/stop-work", (
+    StopWorkRequest request,
+    HttpContext context,
+    FeatureAccess features,
+    SpiaPayoutIndex spiaIndex,
+    IOptionsMonitor<FreeDefaultsOptions> freeDefaults) =>
+    StopWorkEndpoint.AnswerAsync(request, request.ValidateQuestion(), request.Solve, context, features, spiaIndex, freeDefaults.CurrentValue));
+
+// What one more year of work, beyond the years already answered, adds to the monthly spend: two Optimize runs
+app.MapPost("/api/run/stop-work/one-more-year", (
+    OneMoreYearRequest request,
+    HttpContext context,
+    FeatureAccess features,
+    SpiaPayoutIndex spiaIndex,
+    IOptionsMonitor<FreeDefaultsOptions> freeDefaults) =>
+    StopWorkEndpoint.AnswerAsync(request, request.ValidateQuestion(), request.Compare, context, features, spiaIndex, freeDefaults.CurrentValue));
+
 // Checks run cheapest-first: shape, then passphrase, and only then the paid agent call.
 app.MapPost("/api/change-request", async (
     ChangeRequest request,
