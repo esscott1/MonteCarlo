@@ -307,9 +307,12 @@
                     <template id="annuity-row-template">
                         <fieldset class="annuity-row field-grid span-all">
                             <legend class="annuity-row-head"><span class="annuity-row-title"></span> <button type="button" class="link-button annuity-remove" data-i18n="runner.annuity.remove">Remove</button></legend>
-                            <label><span data-i18n="runner.annuity.monthly">Return (monthly $)</span>
-                                <input type="text" inputmode="decimal" class="money-input" name="annuityMonthlyAmount" pattern="[0-9,]*\.?[0-9]*" value="2,600" data-i18n-title="runner.annuity.monthlyTitle" title="The annuity's monthly payment, the first year's with a COLA. It stays the same every year unless a COLA raises it 2% each January." required data-requires="annuity">
-                            </label>
+                            <div class="annuity-payment">
+                                <label><span data-i18n="runner.annuity.monthly">Return (monthly $)</span>
+                                    <input type="text" inputmode="decimal" class="money-input" name="annuityMonthlyAmount" pattern="[0-9,]*\.?[0-9]*" value="2,600" data-i18n-title="runner.annuity.monthlyTitle" title="The annuity's monthly payment, the first year's with a COLA. It's set from current rates for the price, purchase date and age, unless you have your own quote. It stays the same every year unless a COLA raises it 2% each January." required data-requires="annuity">
+                                </label>
+                                <label class="checkbox-label"><input type="checkbox" name="annuityOwnQuote" data-requires="annuity"> <span data-i18n="runner.annuity.ownQuote">I have my own quote</span></label>
+                            </div>
                             <label><span data-i18n="runner.annuity.investment">Investment Amount</span>
                                 <input type="text" inputmode="decimal" class="money-input" name="annuityInvestment" pattern="[0-9,]*\.?[0-9]*" value="400,000" data-i18n-title="runner.annuity.investmentTitle" title="What you'll pay for the annuity. Bought with after-tax money, it's the tax basis, returned tax-free over its first 26 years of payments." required data-requires="annuity">
                             </label>
@@ -324,7 +327,6 @@
                             </label>
                             <div class="annuity-rate span-all" aria-live="polite" hidden>
                                 <p class="annuity-rate-text"></p>
-                                <button type="button" class="secondary-button annuity-rate-use" data-i18n="runner.rate.use">Use this rate</button>
                                 <p class="annuity-rate-source"></p>
                             </div>
                             <fieldset class="subgroup">
@@ -407,6 +409,7 @@
     <script src="run-story.js"></script>
     <script src="run-sort.js"></script>
     <script src="handoff-annuities.js"></script>
+    <script src="annuity-payment.js"></script>
     <script src="app.js"></script>
     <script src="gordon-script.js"></script>
     <script src="gordon.js"></script>

@@ -137,7 +137,8 @@ window.Paywall = (function () {
         if (locked && tier) input.dataset.lockedTier = tier;
         else delete input.dataset.lockedTier;
         if (disablesWhenLocked(input)) input.disabled = locked;
-        else input.readOnly = locked;
+        // A field the page itself holds read-only (an annuity's payment, set from its price) stays so when unlocked
+        else input.readOnly = locked || input.dataset.pageReadonly === 'true';
     }
 
     function apply() {

@@ -578,13 +578,15 @@ function simulatorHandoff(optimum, mix) {
         // Every annuity bought, each a planned purchase with Tax Deferred or after-tax money (paidWith taxDeferred or
         // afterTax) on purchaseDate: the one on the plan start date first, then each one bought after money arrives, with
         // arrival, the money-arriving row it follows (for the note). cola: bought with the app's COLA (its monthlyPayment
-        // is the first year's). The balances and money-arriving rows above keep their full amounts.
+        // is the first year's). sex: whose rate priced it, so the runner's row keeps it (#161). The balances and
+        // money-arriving rows above keep their full amounts.
         annuities: [
             ...(bought ? [{
                 investment: bought.amount,
                 monthlyPayment: bought.monthlyPayment,
                 cola: bought.annualIncrease > 0,
                 type: 'spia',
+                sex: q.annuitySex,
                 paidWith: isAfterTax(bought) ? 'afterTax' : 'taxDeferred',
                 purchaseDate: q.retirementDate,
             }] : []),
@@ -593,6 +595,7 @@ function simulatorHandoff(optimum, mix) {
                 monthlyPayment: purchase.monthlyPayment,
                 cola: purchase.annualIncrease > 0,
                 type: 'spia',
+                sex: q.annuitySex,
                 paidWith: purchase.funding === 'AfterTax' ? 'afterTax' : 'taxDeferred',
                 purchaseDate: purchase.purchaseDate,
                 arrival: purchase.arrivalIndex + 1,
