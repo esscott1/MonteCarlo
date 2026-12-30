@@ -1,4 +1,4 @@
-# Specification Quality Checklist: "Balances as of" date that defaults to today
+# Specification Quality Checklist: "Balances as of" date that defaults to the first of the month
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-12-30
