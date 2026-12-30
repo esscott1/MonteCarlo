@@ -85,7 +85,7 @@ namespace MonteCarloSimulation.Web
             var errors = new Dictionary<string, string>();
             if (Years <= 0) errors["years"] = "Years must be a positive integer.";
             if (Iterations <= 0) errors["iterations"] = "Iterations must be a positive integer.";
-            if (Withdrawal < 0) errors["withdrawal"] = "Withdrawal must be non-negative.";
+            if (Withdrawal < 0) errors["withdrawal"] = "Spending must be non-negative.";
             bool retirementValid = false;
             if (Birthdate == default || Birthdate > DateOnly.FromDateTime(DateTime.Today) || Birthdate < DateOnly.FromDateTime(DateTime.Today).AddYears(-120))
                 errors["birthdate"] = "Birthdate must be a valid date in the past.";

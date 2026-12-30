@@ -91,9 +91,9 @@ namespace MonteCarloSimulation.Web
             static bool IsPercent(double? value) =>
                 value is double v && v == Math.Floor(v) && v >= SurvivalRange.Lowest && v <= SurvivalRange.Highest;
             bool minValid = IsPercent(SurvivalMin), maxValid = IsPercent(SurvivalMax);
-            if (!minValid) errors["survivalMin"] = $"Survival must be a whole percent from {SurvivalRange.Lowest} to {SurvivalRange.Highest}.";
-            if (!maxValid) errors["survivalMax"] = $"Survival must be a whole percent from {SurvivalRange.Lowest} to {SurvivalRange.Highest}.";
-            if (minValid && maxValid && SurvivalMin >= SurvivalMax) errors["survivalMin"] = "The minimum survival must be below the maximum.";
+            if (!minValid) errors["survivalMin"] = $"Confidence must be a whole percent from {SurvivalRange.Lowest} to {SurvivalRange.Highest}.";
+            if (!maxValid) errors["survivalMax"] = $"Confidence must be a whole percent from {SurvivalRange.Lowest} to {SurvivalRange.Highest}.";
+            if (minValid && maxValid && SurvivalMin >= SurvivalMax) errors["survivalMin"] = "The minimum confidence must be below the maximum.";
         }
 
         // The age on the Retire On date, when a suggested annuity would be bought (as the SPIA rate takes it)

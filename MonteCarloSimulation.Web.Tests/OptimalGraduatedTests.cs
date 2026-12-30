@@ -76,13 +76,13 @@ namespace MonteCarloSimulation.Web.Tests
         public void Validate_ChecksTheCountAndTheYears_LikeTheRunners()
         {
             var six = Request(Row(1, -1), Row(2, -1), Row(3, -1), Row(4, -1), Row(5, -1), Row(6, -1)).Validate();
-            Assert.Equal("At most 5 withdrawal changes.", six["withdrawalChanges"]);
+            Assert.Equal("At most 5 life phases.", six["withdrawalChanges"]);
 
             var errors = Request(Row(0, -1_000), Row(40, -1_000), Row(10, -500), Row(10, 200)).Validate();
             Assert.Equal("Must be between 1 and 39 years after the plan starts.", errors["withdrawalChanges[0].year"]);
             Assert.Equal("Must be between 1 and 39 years after the plan starts.", errors["withdrawalChanges[1].year"]);
-            Assert.Equal("Each year can have only one withdrawal change.", errors["withdrawalChanges[2].year"]);
-            Assert.Equal("Each year can have only one withdrawal change.", errors["withdrawalChanges[3].year"]);
+            Assert.Equal("Each year can start only one life phase.", errors["withdrawalChanges[2].year"]);
+            Assert.Equal("Each year can start only one life phase.", errors["withdrawalChanges[3].year"]);
             Assert.False(errors.Keys.Any(key => key.EndsWith(".amount")));
         }
 

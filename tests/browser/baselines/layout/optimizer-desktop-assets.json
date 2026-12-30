@@ -9,95 +9,95 @@
       "x": 0,
       "y": 0,
       "width": 473.5,
-      "height": 593.5
+      "height": 573.5
     },
     "tablist": {
       "x": 13,
       "y": 13,
       "width": 447.5,
-      "height": 111
+      "height": 73
     },
     "panel": {
       "x": 13,
-      "y": 136,
+      "y": 98,
       "width": 447.5,
-      "height": 444.5
+      "height": 462.5
     },
     "control:stockAllocation": {
       "x": 115.5,
-      "y": 215,
+      "y": 177,
       "width": 80,
       "height": 33
     },
     "control:bondAllocation": {
       "x": 115.5,
-      "y": 254.5,
+      "y": 216.5,
       "width": 80,
       "height": 33
     },
     "control:cashAllocation": {
       "x": 115.5,
-      "y": 293.5,
+      "y": 255.5,
       "width": 80,
       "height": 33
     },
     "control:stockReturn": {
       "x": 235.5,
-      "y": 215,
+      "y": 177,
       "width": 80,
       "height": 33
     },
     "control:stockStdDev": {
       "x": 345,
-      "y": 215,
+      "y": 177,
       "width": 80,
       "height": 33
     },
     "control:bondReturn": {
       "x": 235.5,
-      "y": 254.5,
+      "y": 216.5,
       "width": 80,
       "height": 33
     },
     "control:bondStdDev": {
       "x": 345,
-      "y": 254.5,
+      "y": 216.5,
       "width": 80,
       "height": 33
     },
     "control:cashReturn": {
       "x": 235.5,
-      "y": 293.5,
+      "y": 255.5,
       "width": 80,
       "height": 33
     },
     "control:cashStdDev": {
       "x": 345,
-      "y": 293.5,
+      "y": 255.5,
       "width": 80,
       "height": 33
     },
     "control:stockBondCorrelation": {
       "x": 24,
-      "y": 397.5,
+      "y": 359.5,
       "width": 80,
       "height": 33
     },
     "label:stockBondCorrelation": {
       "x": 24,
-      "y": 373.5,
+      "y": 335.5,
       "width": 425.5,
       "height": 57
     },
     "control:optimizeMix": {
       "x": 28,
-      "y": 507,
+      "y": 469,
       "width": 13,
       "height": 13
     },
     "label:optimizeMix": {
       "x": 24,
-      "y": 503.5,
+      "y": 465.5,
       "width": 425.5,
       "height": 20
     }
