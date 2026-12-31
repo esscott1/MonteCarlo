@@ -83,7 +83,7 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Equal("Must be between 1 and 39 years after the plan starts.", errors["withdrawalChanges[1].year"]);
             Assert.Equal("Each year can start only one life phase.", errors["withdrawalChanges[2].year"]);
             Assert.Equal("Each year can start only one life phase.", errors["withdrawalChanges[3].year"]);
-            Assert.False(errors.Keys.Any(key => key.EndsWith(".amount")));
+            Assert.DoesNotContain(errors.Keys, key => key.EndsWith(".amount"));
         }
 
         [Fact]
