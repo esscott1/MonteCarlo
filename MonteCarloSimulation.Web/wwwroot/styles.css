@@ -239,6 +239,50 @@ fieldset {
     margin-bottom: 0.75rem;
 }
 
+/* Save inputs and Upload inputs, above the foldable inputs on both pages, with what the last upload did */
+.saved-inputs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.saved-inputs .secondary-button {
+    padding: 0.25rem 0.75rem;
+    font-size: 0.85rem;
+}
+
+.saved-inputs .secondary-button:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.saved-inputs-privacy {
+    flex: 1 1 16rem;
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+/* A long file name breaks rather than widening the page */
+.saved-inputs-note {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+}
+
+/* Nothing to say yet: the row takes no height. The status line itself stays, so a screen reader hears what's put in it */
+.saved-inputs-note:has(#inputs-file-note:empty) {
+    height: 0;
+    margin-top: -0.4rem;
+}
+
+.saved-inputs-note .refused {
+    color: var(--danger);
+}
+
 /* The Scenario runner's Monthly Withdrawal: the plan's focal point, large, above the foldable inputs */
 .withdrawal-focus {
     display: flex;
