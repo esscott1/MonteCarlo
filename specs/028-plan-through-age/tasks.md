@@ -8,13 +8,13 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Merge `origin/master` if it moved. Run every suite on the untouched commit and note the results as the starting point.
+- [x] T001 Merge `origin/master` if it moved. Run every suite on the untouched commit and note the results as the starting point.
 
 ## Phase 2: Foundational
 
-- [ ] T002 [P] In `tools/date-fields/date-fields.test.mjs`, test the rule on every row of data-model.md's example table, its inverse, the allowed ages with and without a 100-year limit, and null for implausible dates or a start on or before the birthdate.
-- [ ] T003 Add `wholeAge`, `yearsToAge`, `ageAfterYears` and `planAgeRange` to `W/date-fields.js` (R2).
-- [ ] T004 Add `planYears` and `setPlanYears` to `W/inputs.js` (R3).
+- [x] T002 [P] In `tools/date-fields/date-fields.test.mjs`, test the rule on every row of data-model.md's example table, its inverse, the allowed ages with and without a 100-year limit, and null for implausible dates or a start on or before the birthdate.
+- [x] T003 Add `wholeAge`, `yearsToAge`, `ageAfterYears` and `planAgeRange` to `W/date-fields.js` (R2).
+- [x] T004 Add `planYears` and `setPlanYears` to `W/inputs.js` (R3).
 
 **Checkpoint**: the rule is pinned.
 
@@ -24,10 +24,10 @@
 
 **Independent test**: on each page, enter an age, read the line, run, and check the years sent.
 
-- [ ] T005 [P] [US1] Create `tests/browser/flows/plan-through-age.spec.js`, for both pages: the default 95 and its line; 90 sends 33 years; a 12/29/2026 start gives 38 years; the line in Spanish; "1 year" for a one-year plan; the line describes the field.
-- [ ] T006 [US1] In `W/index.html` and `W/optimal.html`, replace the `years` input with `planThroughAge` (`min="1" max="110" step="1" value="95" required`), its label, tooltip and line in one cell; rename `.plan-start` to `.field-with-hint` there and in `W/styles.css` (R5).
-- [ ] T007 [US1] In `W/inputs.js`, write the line in `refreshDateFields` (R4) and move `lastArrivalYear` and `dateFacts` to `planYears`; in `W/app.js` and `W/optimal.js`, do the same for `runRequest`, `readRequest` and `annuityStartRange` (R3).
-- [ ] T008 [US1] Add the table's new keys to `W/i18n/en.json` and `W/i18n/es.json`, change `field.years`, and remove `runner.horizon` and `runner.yearsTitle`.
+- [x] T005 [P] [US1] Create `tests/browser/flows/plan-through-age.spec.js`, for both pages: the default 95 and its line; 90 sends 33 years; a 12/29/2026 start gives 38 years; the line in Spanish; "1 year" for a one-year plan; the line describes the field.
+- [x] T006 [US1] In `W/index.html` and `W/optimal.html`, replace the `years` input with `planThroughAge` (`min="1" max="110" step="1" value="95" required`), its label, tooltip and line in one cell; rename `.plan-start` to `.field-with-hint` there and in `W/styles.css` (R5).
+- [x] T007 [US1] In `W/inputs.js`, write the line in `refreshDateFields` (R4) and move `lastArrivalYear` and `dateFacts` to `planYears`; in `W/app.js` and `W/optimal.js`, do the same for `runRequest`, `readRequest` and `annuityStartRange` (R3).
+- [x] T008 [US1] Add the table's new keys to `W/i18n/en.json` and `W/i18n/es.json`, change `field.years`, and remove `runner.horizon` and `runner.yearsTitle`.
 
 **Checkpoint**: both pages plan to an age.
 
@@ -37,8 +37,8 @@
 
 **Independent test**: change each date and check the age, the line and each dependent limit.
 
-- [ ] T009 [US2] Move the listeners on `years` to `planThroughAge` in `W/inputs.js`, `W/app.js` and `W/optimal.js`, and add `birthdate` to the money-arriving check (R3).
-- [ ] T010 [US2] In `tests/browser/flows/plan-through-age.spec.js`, on both pages: 7/1/2027 to 8/1/2027 keeps 95 and goes from 38 years to 37; a birthdate ten years earlier takes ten years off; after a changed age, and after a changed birthdate, the last money-arriving year, a life phase's latest date and the job's latest date follow (the annuity purchase date too, on the runner).
+- [x] T009 [US2] Move the listeners on `years` to `planThroughAge` in `W/inputs.js`, `W/app.js` and `W/optimal.js`, and add `birthdate` to the money-arriving check (R3).
+- [x] T010 [US2] In `tests/browser/flows/plan-through-age.spec.js`, on both pages: 7/1/2027 to 8/1/2027 keeps 95 and goes from 38 years to 37; a birthdate ten years earlier takes ten years off; after a changed age, and after a changed birthdate, the last money-arriving year, a life phase's latest date and the job's latest date follow (the annuity purchase date too, on the runner).
 
 ## Phase 5: User Story 3 - A clear message (P2)
 
@@ -46,8 +46,8 @@
 
 **Independent test**: enter each kind of wrong age and read the message.
 
-- [ ] T011 [US3] In `W/inputs.js`, take the message display out of `refreshDateFields`' loop into one function, and use it for the age with its rule and its `min` and `max`; include the field in the focusout and invalid handling (R4). Give the Optimizer its 100-year limit.
-- [ ] T012 [US3] In `tests/browser/flows/plan-through-age.spec.js`, on both pages: 57, 111, 90.5 and empty give their messages, in English and Spanish; a birthdate that makes the person too old shows the message without changing the age; a run stops there and opens Demographics; an out-of-range birthdate shows only its own message and hides the line; on the Optimizer, someone 5 at the start is allowed up to 105.
+- [x] T011 [US3] In `W/inputs.js`, take the message display out of `refreshDateFields`' loop into one function, and use it for the age with its rule and its `min` and `max`; include the field in the focusout and invalid handling (R4). Give the Optimizer its 100-year limit.
+- [x] T012 [US3] In `tests/browser/flows/plan-through-age.spec.js`, on both pages: 57, 111, 90.5 and empty give their messages, in English and Spanish; a birthdate that makes the person too old shows the message without changing the age; a run stops there and opens Demographics; an out-of-range birthdate shows only its own message and hides the line; on the Optimizer, someone 5 at the start is allowed up to 105.
 
 ## Phase 6: User Story 4 - Plans from elsewhere (P2)
 
@@ -55,19 +55,19 @@
 
 **Independent test**: share, open and compare the years sent.
 
-- [ ] T013 [US4] Use `setPlanYears` in `applySimulatorHandoff` and `applyScenarioRequest` in `W/app.js`, after both dates; in `W/gordon.js`, make `setHorizon` set the age that gives his years and `get()` read `planYears`.
-- [ ] T014 [US4] In `tests/browser/flows/plan-through-age.spec.js`: a 40-year link opens at 97 and sends 40 years; the Optimizer's age 92 arrives as 92 with the same years; Gordon's `setHorizon` of 30 years gives 87 and sends 30. Run the existing link and Gordon Node tests unchanged.
+- [x] T013 [US4] Use `setPlanYears` in `applySimulatorHandoff` and `applyScenarioRequest` in `W/app.js`, after both dates; in `W/gordon.js`, make `setHorizon` set the age that gives his years and `get()` read `planYears`.
+- [x] T014 [US4] In `tests/browser/flows/plan-through-age.spec.js`: a 40-year link opens at 97 and sends 40 years; the Optimizer's age 92 arrives as 92 with the same years; Gordon's `setHorizon` of 30 years gives 87 and sends 30. Run the existing link and Gordon Node tests unchanged.
 
 ## Phase 7: Remaining wording and wrap-up
 
-- [ ] T015 Change `info.optimal.intro` in `W/i18n/en.json` and `W/i18n/es.json` (the table).
-- [ ] T016 In `MonteCarloSimulation.Web.Tests/PagesTests.cs`, update the two Demographics lists, and assert on both pages: the field, its default, its tooltip and its line; no `name="years"`, no `elements['years']` in the scripts, and no "Horizon" in the page text.
-- [ ] T017 Replace the `years` entries in `tests/browser/fields/runner.js` and `tests/browser/fields/optimizer.js`, and the read of the old field in `tests/browser/flows/plan-start.spec.js`.
-- [ ] T018 Run `node tools/i18n/review-sheet.mjs`, then the Node tests.
-- [ ] T019 Run `npm run test:update` in `tests/browser/` and review the diff of `tests/browser/baselines/layout/`: only Demographics, whose field is renamed and gains a line, and the tiles' heights may move.
-- [ ] T020 [P] Update `README.md` and `CLAUDE.md`: the field, the rule, `planYears` and `setPlanYears`, and that the Optimizer figures recorded there were measured on 40-year defaults.
-- [ ] T021 Merge `origin/master` if it moved, run every suite and compare with T001; confirm no file under `MonteCarloSimulation.Core/`, `MonteCarloSimulation.Optimizer/` or `MonteCarloSimulation.StrategyLab/` changed, no `.cs` file of the web app, nor `W/scenario-link.js` or `W/gordon-script.js` (FR-009 to FR-012).
-- [ ] T022 Follow [quickstart.md](quickstart.md).
+- [x] T015 Change `info.optimal.intro` in `W/i18n/en.json` and `W/i18n/es.json` (the table).
+- [x] T016 In `MonteCarloSimulation.Web.Tests/PagesTests.cs`, update the two Demographics lists, and assert on both pages: the field, its default, its tooltip and its line; no `name="years"`, no `elements['years']` in the scripts, and no "Horizon" in the page text.
+- [x] T017 Replace the `years` entries in `tests/browser/fields/runner.js` and `tests/browser/fields/optimizer.js`, and the read of the old field in `tests/browser/flows/plan-start.spec.js`.
+- [x] T018 Run `node tools/i18n/review-sheet.mjs`, then the Node tests.
+- [x] T019 Run `npm run test:update` in `tests/browser/` and review the diff of `tests/browser/baselines/layout/`: only Demographics, whose field is renamed and gains a line, and the tiles' heights may move.
+- [x] T020 [P] Update `README.md` and `CLAUDE.md`: the field, the rule, `planYears` and `setPlanYears`, and that the Optimizer figures recorded there were measured on 40-year defaults.
+- [x] T021 Merge `origin/master` if it moved, run every suite and compare with T001; confirm no file under `MonteCarloSimulation.Core/`, `MonteCarloSimulation.Optimizer/` or `MonteCarloSimulation.StrategyLab/` changed, no `.cs` file of the web app, nor `W/scenario-link.js` or `W/gordon-script.js` (FR-009 to FR-012).
+- [x] T022 Follow [quickstart.md](quickstart.md). Steps 1 to 7 were checked by the browser tests and screenshots, step 8 in the translation files.
 
 ## Dependencies
 
