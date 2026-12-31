@@ -6,7 +6,7 @@
 
 **Created**: 2026-12-31
 
-**Status**: Draft
+**Status**: Approved 2026-12-31 (the plan's three corrections are marked "Plan:")
 
 **Input**: The owner's confirmed summary of 2026-12-31 (in the session that took #174 through gate 0 and gate 1).
 
@@ -93,7 +93,7 @@ Someone saved a scenario while they had Plus and opens it on Free. Everything Fr
 
 ### Edge Cases
 
-- **An unfinished form.** Save works with empty or out-of-range inputs. The file holds them as entered, and loading brings them back with the page's usual messages.
+- **An unfinished form.** Save works with empty or out-of-range inputs. The file holds them as entered, and loading brings them back with the page's usual messages. Plan: a half-typed date is saved as empty, because browsers don't tell a page what was typed until the date is complete.
 - **A date that has since gone out of range.** It is filled in as saved, and the page's usual message explains the range. It is not moved.
 - **Dates and amounts that follow others.** A loaded date counts as the visitor's own, so filling in the birthdate or plan start doesn't replace it.
 - **An annuity's payment.** A payment typed from the visitor's own quote returns as typed. A payment the page works out from today's rates is worked out again, so it may differ from the day the file was saved.
@@ -124,7 +124,7 @@ Someone saved a scenario while they had Plus and opens it on Free. Everything Fr
 **Between the pages**
 
 - **FR-010**: Both pages MUST write and read one format, and each MUST accept files saved on the other.
-- **FR-011**: These shared inputs MUST carry over: the Balances as of date, birthdate, filing status, horizon, the asset classes table and correlation, the account balances, Allow Roth conversions, money arriving, the job, and the standard deduction.
+- **FR-011**: These shared inputs MUST carry over: the Balances as of date, birthdate, filing status, the plan's length (Plan: "Plan through age", which #166 puts in place of "Horizon (years)"), the asset classes table and correlation, the account balances, Allow Roth conversions, money arriving, the job, and the standard deduction.
 - **FR-012**: Inputs that differ between the pages (the runner's Social Security claim and the Optimizer's three estimates; the runner's life-phase totals and the Optimizer's changes) MUST NOT be converted. Nor may inputs that only one page has be guessed for the other.
 - **FR-013**: When a file from the other page is loaded, a note MUST name every kind of input in it that wasn't used, and those on the page MUST keep their values.
 
@@ -155,7 +155,7 @@ Someone saved a scenario while they had Plus and opens it on Free. Everything Fr
 - **SC-003**: Every bad file tried (wrong type, empty, cut short, wrong structure, later version) is refused with a message, with no input changed.
 - **SC-004**: In both directions between the pages, every shared input matches, and every input not carried over is named in the note.
 - **SC-005**: A Free visitor can run after loading any valid file whose values are in range, with no refusal for a paid feature.
-- **SC-006**: Saving and loading send nothing from the file over the network.
+- **SC-006**: Saving and loading send nothing from the file over the network. Plan: the one exception is the rate lookup the Scenario Runner already makes for any annuity on the form, which sends an age, not the file.
 
 ## Assumptions
 
