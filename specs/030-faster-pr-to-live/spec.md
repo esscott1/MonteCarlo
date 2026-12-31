@@ -178,7 +178,7 @@ Measured on GitHub's runners and reported in the pull request beside the figures
 - **SC-001**: A pull request's check takes 5 minutes or less from start to final result (about 13 before).
 - **SC-002**: A deploy takes 6 minutes or less from start to live, tests included (about 9 before).
 - **SC-003**: The Optimizer tests take 90 seconds or less in the PR check (6 min 58 s before).
-- **SC-004**: Every test that existed before runs at least once a day, or has a named replacement that does.
+- **SC-004**: Every .NET test that existed before runs at least once a day, or has a named replacement that does. The script and browser tests all still run on every pull request, and now on every deploy too.
 - **SC-005**: Every test moved to the slow set has a named fast test for the same behaviour.
 - **SC-006**: A failure in any one group stops the merge check from passing and stops the site from being published.
 
