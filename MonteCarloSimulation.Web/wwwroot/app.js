@@ -105,7 +105,7 @@ function annuityDateFacts(row) {
 function annuityStartRange(row) {
     const el = form.elements;
     return DateFields.range('annuityStartDate',
-        { birthdate: el['birthdate'].value, retirementDate: el['retirementDate'].value, years: el['years'].value, ...annuityDateFacts(row) },
+        { birthdate: el['birthdate'].value, retirementDate: el['retirementDate'].value, years: Inputs.planYears(form), ...annuityDateFacts(row) },
         DateFields.today());
 }
 
@@ -235,7 +235,7 @@ function initAnnuity() {
         refreshAnnuityPayments();
     });
     // The birthdate too: it sets the 59½ date a Tax Deferred COLA's payments must wait for (updateColaRule)
-    for (const name of ['retirementDate', 'years', 'birthdate']) {
+    for (const name of ['retirementDate', 'planThroughAge', 'birthdate']) {
         form.elements[name].addEventListener('change', () => annuityRows().forEach(updateAnnuityRow));
     }
     // The payment scales with the price as it's typed; the rate per $100,000 doesn't change
@@ -428,10 +428,10 @@ function initGraduatedWithdrawals() {
         const date = e.target.value;
         if (isPlausible(date) && !date.endsWith('-01-01')) e.target.value = `${date.slice(0, 4)}-01-01`;
     });
-    // The plan's last year and first calendar year come from the horizon and the plan start date, the age from the birthdate;
+    // The plan's last year follows Plan through age and both dates, its first calendar year the plan start date;
     // a moved plan start keeps each date (followPlanStart runs first, so the checks see the new year counts)
     for (const type of ['input', 'change']) form.elements['retirementDate'].addEventListener(type, followPlanStart);
-    for (const name of ['retirementDate', 'years', 'birthdate']) {
+    for (const name of ['retirementDate', 'planThroughAge', 'birthdate']) {
         for (const type of ['input', 'change']) form.elements[name].addEventListener(type, updateWithdrawalChanges);
     }
     // A Free visitor sends no rows (the server would refuse them), so a tier that loses the feature loses its rows
@@ -1615,7 +1615,7 @@ function initEditFlyout() {
 function runRequest() {
     const formData = new FormData(form);
     return {
-        years: Number(formData.get('years')),
+        years: Inputs.planYears(form) ?? 0,
         iterations: Number(formData.get('iterations')),
         // Entered per month; the model and API work in annual amounts.
         withdrawal: parseNumber(formData.get('withdrawal')) * 12,
@@ -1796,13 +1796,14 @@ function applySimulatorHandoff() {
     const set = (name, value) => { form.elements[name].value = value; };
     const setMoney = (name, value) => set(name, formatWithCommas(String(value)));
 
-    set('years', h.years);
     set('iterations', h.iterations);
     setMoney('withdrawal', h.withdrawalMonthly);
     set('retirementDate', h.retirementDate);
     // Birthdate first, then the Social Security start date - marked as the user's own, so the page's
     // follow-the-62nd-birthday default doesn't overwrite it if the birthdate changes later
     set('birthdate', h.birthdate);
+    // The age that gives the hand-off's years, now that both dates are in
+    Inputs.setPlanYears(form, h.years);
     set('socialSecurityStartDate', h.socialSecurityStartDate);
     form.elements['socialSecurityStartDate'].dispatchEvent(new Event('input'));
     setMoney('socialSecurityMonthlyAmount', h.socialSecurityMonthlyAmount);
@@ -2329,12 +2330,13 @@ function applyScenarioRequest(r) {
     const setMoney = (name, value) => set(name, formatWithCommas(String(value)));
     const check = (name, value) => { if (open(name)) el[name].checked = value; };
 
-    set('years', r.years);
     set('iterations', r.iterations);
     setMoney('withdrawal', Math.round(r.withdrawal / 12 * 100) / 100);
     set('retirementDate', r.retirementDate);
     // As in the hand-off: the Social Security start date counts as the visitor's own, so it no longer follows the birthdate
     set('birthdate', r.birthdate);
+    // The age that gives the link's years, now that both dates are in
+    Inputs.setPlanYears(form, r.years);
     set('socialSecurityStartDate', r.socialSecurityStartDate);
     el['socialSecurityStartDate'].dispatchEvent(new Event('input'));
     setMoney('socialSecurityMonthlyAmount', r.socialSecurityMonthlyAmount);

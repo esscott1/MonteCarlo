@@ -86,6 +86,32 @@ window.Inputs = (() => {
         document.querySelectorAll('.money-input').forEach(initMoneyInput);
     }
 
+    // --- Plan through age (Demographics, both pages; #166): the visitor gives an age, and everything that needs the plan's
+    // years reads them here. A page with a longest plan gives it in the field's data-max-years. ---
+
+    const planAgeInput = (form) => form.elements['planThroughAge'];
+
+    function planAgeRange(form) {
+        const maxYears = Number(planAgeInput(form).dataset.maxYears ?? Infinity);
+        return window.DateFields.planAgeRange(form.elements['birthdate'].value, form.elements['retirementDate'].value, maxYears);
+    }
+
+    // The plan's whole years, or null until both dates are plausible and the age is a whole number the page allows
+    function planYears(form) {
+        const range = planAgeRange(form);
+        const value = planAgeInput(form).value;
+        const age = Number(value);
+        if (!range || value === '' || !Number.isInteger(age) || age < range.low || age > range.high) return null;
+        return window.DateFields.yearsToAge(form.elements['birthdate'].value, form.elements['retirementDate'].value, age);
+    }
+
+    // Sets the age that gives this many years, for a plan that comes with years (a link, the hand-off, Gordon). Its
+    // birthdate and plan start must be in the form already.
+    function setPlanYears(form, years) {
+        const age = window.DateFields.ageAfterYears(form.elements['birthdate'].value, form.elements['retirementDate'].value, Number(years));
+        if (age !== null) planAgeInput(form).value = String(age);
+    }
+
     // --- Money arriving (Other Income, both pages): up to 3 rows of an amount, the years after the plan starts it arrives
     // and its kind, After-tax (into Brokerage) or Tax Deferred (into Tax Deferred). The first row is always there (0 for
     // none); rows after it come from Add and have their own Remove, and are hidden while the inheritance feature is
@@ -98,13 +124,12 @@ window.Inputs = (() => {
     const arrivalRows = (form) => [...form.querySelectorAll('.arrival-row')];
     const arrivalInput = (row, field) => row.querySelector(`[name^="arrival${field}"]`);
 
-    // The last model year money can arrive in, as MoneyArrival.LastYear: the horizon's last calendar year, one less when
-    // the window ends on January 1 (a January 1 plan start date). Null until both are filled in.
+    // The last model year money can arrive in, as MoneyArrival.LastYear: the plan's last calendar year, one less when
+    // the window ends on January 1 (a January 1 plan start date). Null until the plan's years are known.
     function lastArrivalYear(form) {
-        const years = Number(form.elements['years']?.value);
-        const retire = form.elements['retirementDate']?.value ?? '';
-        if (!(years > 0) || !window.DateFields.isPlausible(retire)) return null;
-        return years - (retire.endsWith('-01-01') ? 1 : 0);
+        const years = planYears(form);
+        if (years === null) return null;
+        return years - (form.elements['retirementDate'].value.endsWith('-01-01') ? 1 : 0);
     }
 
     // Money after the horizon ends is refused, as the server does; a row of 0 is no money, so its year isn't checked
@@ -177,7 +202,8 @@ window.Inputs = (() => {
         container.addEventListener('input', () => checkArrivalYears(form));
         // The message is in the page's language
         document.addEventListener('i18n:change', () => checkArrivalYears(form));
-        for (const name of ['years', 'retirementDate']) {
+        // The plan's years follow all three
+        for (const name of ['planThroughAge', 'retirementDate', 'birthdate']) {
             for (const type of ['input', 'change']) form.elements[name]?.addEventListener(type, () => checkArrivalYears(form));
         }
         renumberArrivals(form);
@@ -332,7 +358,7 @@ window.Inputs = (() => {
         return {
             birthdate: el['birthdate']?.value,
             retirementDate: el['retirementDate']?.value,
-            years: el['years']?.value,
+            years: planYears(form),
             ...(dateOptionsFor(form).facts?.(input) ?? {}),
         };
     }
@@ -368,37 +394,70 @@ window.Inputs = (() => {
         line.textContent = shown ? t('inputs.balancesAsOf', { date: formatAsOf(input.value) }) : '';
     }
 
-    // Recomputes every date field's bounds and message, and Your Money's line. `left` is a field the visitor just left (or a run stopped on): its
-    // line shows its message, or hides. Every other field's line shows when its message is new (another input pushed it
-    // out of range) and hides once it's valid; a field with focus keeps its line as it is (only its language changes).
-    // `quiet` (the first pass) shows nothing new: a field the visitor hasn't left shows its message only when a run stops on
-    // it or another input moves it. `language`: the page's language changed, so shown lines are rewritten.
+    // Makes a message (or '') a field's validity and shows it on the line under it. `left` is a field the visitor just left
+    // (or a run stopped on): its line shows its message, or hides. Every other field's line shows when its message is new
+    // (another input pushed it out of range) and hides once it's valid; a field with focus keeps its line as it is (only
+    // its language changes). `quiet` (the first pass) shows nothing new: a field the visitor hasn't left shows its message
+    // only when a run stops on it or another input moves it. `language`: the page's language changed, so shown lines are
+    // rewritten.
+    function showMessage(input, message, messages, { left, quiet, language }) {
+        const before = messages.get(input) ?? '';
+        messages.set(input, message);
+        input.setCustomValidity(message);
+        const line = dateMessageLine(input);
+        if (input.disabled || !message) {
+            if (document.activeElement !== input || input.disabled) line.hidden = true;
+            return;
+        }
+        if (document.activeElement === input) {
+            if (language && !line.hidden) line.textContent = message;
+            return;
+        }
+        if (input === left || (!quiet && !before) || !line.hidden) {
+            line.textContent = message;
+            line.hidden = false;
+        }
+    }
+
+    // Plan through age: its range, its message, and the line under it saying when the plan ends and how long it is. While
+    // the birthdate or the plan start is wrong, only that date has a message, and there's no line. Runs after the dates.
+    function refreshPlanAge(form, messages, how) {
+        const input = planAgeInput(form);
+        const { birthdate, retirementDate } = form.elements;
+        const range = [birthdate, retirementDate].every((date) => date.value && date.validity.valid) ? planAgeRange(form) : null;
+        input.min = String(range?.low ?? 1);
+        if (range) input.max = String(range.high);
+        const years = range ? planYears(form) : null;
+        let message = '';
+        if (range && years === null) {
+            const age = Number(input.value);
+            message = input.value !== '' && Number.isInteger(age) && age < range.low
+                ? t('inputs.planAgePast') : t('inputs.planAgeRange', range);
+        }
+        showMessage(input, message, messages, how);
+
+        const line = form.querySelector('#plan-end');
+        const shown = textLoaded && years !== null;
+        line.hidden = !shown;
+        line.textContent = shown
+            ? t(years === 1 ? 'inputs.planEndsOne' : 'inputs.planEnds',
+                { date: formatAsOf(window.DateFields.addYears(retirementDate.value, years)), age: Number(input.value), years })
+            : '';
+    }
+
+    // Recomputes every date field's bounds and message, Your Money's line, and Plan through age (showMessage's options)
     function refreshDateFields(form, { left = null, quiet = false, language = false } = {}) {
         const options = dateOptionsFor(form);
+        const how = { left, quiet, language };
         const todayDate = window.DateFields.today();
         for (const input of dateInputs(form)) {
             const bounds = window.DateFields.range(dateKind(input), dateFacts(form, input), todayDate);
             if (input.min !== bounds.min) input.min = bounds.min;
             if (input.max !== bounds.max) input.max = bounds.max;
             if (input.name === 'retirementDate') updateBalancesAsOf(form, input, bounds);
-            const message = dateMessage(form, input, bounds);
-            const before = options.messages.get(input) ?? '';
-            options.messages.set(input, message);
-            input.setCustomValidity(message);
-            const line = dateMessageLine(input);
-            if (input.disabled || !message) {
-                if (document.activeElement !== input || input.disabled) line.hidden = true;
-                continue;
-            }
-            if (document.activeElement === input) {
-                if (language && !line.hidden) line.textContent = message;
-                continue;
-            }
-            if (input === left || (!quiet && !before) || !line.hidden) {
-                line.textContent = message;
-                line.hidden = false;
-            }
+            showMessage(input, dateMessage(form, input, bounds), options.messages, how);
         }
+        refreshPlanAge(form, options.messages, how);
     }
 
     // options.facts(input): an annuity row's facts for its date fields ({ owned, purchaseDate }); options.rules: more
@@ -407,13 +466,14 @@ window.Inputs = (() => {
         const state = dateOptionsFor(form);
         state.facts = options.facts ?? null;
         Object.assign(state.rules, options.rules ?? {});
-        const isDate = (target) => target instanceof HTMLInputElement && target.type === 'date';
+        // The fields with a message line: the dates and Plan through age
+        const hasMessage = (target) => target instanceof HTMLInputElement && (target.type === 'date' || target === planAgeInput(form));
         for (const type of ['input', 'change']) form.addEventListener(type, () => refreshDateFields(form));
-        form.addEventListener('focusout', (e) => { if (isDate(e.target)) refreshDateFields(form, { left: e.target }); });
+        form.addEventListener('focusout', (e) => { if (hasMessage(e.target)) refreshDateFields(form, { left: e.target }); });
         // Before Run's (or Optimize's) own check: a page fill may have set dates without an event
         form.addEventListener('click', () => refreshDateFields(form), true);
         // A run stopped on it: show its line too (the browser's bubble may go away before it's read)
-        form.addEventListener('invalid', (e) => { if (isDate(e.target)) refreshDateFields(form, { left: e.target }); }, true);
+        form.addEventListener('invalid', (e) => { if (hasMessage(e.target)) refreshDateFields(form, { left: e.target }); }, true);
         // The messages are in the page's language
         document.addEventListener('i18n:change', () => refreshDateFields(form, { language: true }));
         refreshDateFields(form, { quiet: true });
@@ -781,6 +841,8 @@ window.Inputs = (() => {
         refreshAccountTotals,
         initFilingStatus,
         setFilingStatus,
+        planYears,
+        setPlanYears,
         initMoneyArrivals,
         lastArrivalYear,
         readMoneyArrivals,

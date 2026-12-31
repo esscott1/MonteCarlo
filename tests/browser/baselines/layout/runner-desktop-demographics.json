@@ -9,7 +9,7 @@
       "x": 0,
       "y": 0,
       "width": 473.5,
-      "height": 381.5
+      "height": 421
     },
     "tablist": {
       "x": 13,
@@ -21,7 +21,7 @@
       "x": 13,
       "y": 98,
       "width": 447.5,
-      "height": 270.5
+      "height": 310.5
     },
     "control:retirementDate": {
       "x": 13,
@@ -59,13 +59,13 @@
       "width": 425.5,
       "height": 20
     },
-    "control:years": {
+    "control:planThroughAge": {
       "x": 13,
       "y": 335.5,
       "width": 75,
       "height": 33
     },
-    "label:years": {
+    "label:planThroughAge": {
       "x": 13,
       "y": 311.5,
       "width": 212,

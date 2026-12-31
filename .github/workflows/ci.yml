@@ -35,9 +35,9 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state=pending -f context="$STATUS_CONTEXT"
           -f target_url="$RUN_URL" -f description="Running the tests" --silent
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
 
@@ -46,7 +46,7 @@ jobs:
 
       # Node tests: the agent workflows' scripts (label routing, the checks that keep handlers off master) and the
       # English/Spanish text (complete, consistent, review sheet up to date), and the Scenario runner's shared links
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: npm
@@ -62,7 +62,7 @@ jobs:
         working-directory: tests/browser
         run: npm ci
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('tests/browser/package-lock.json') }}
@@ -78,7 +78,7 @@ jobs:
       # The HTML report, every test's screenshots and a failed test's trace, kept whether the tests passed or not
       - name: Keep the browser test results
         if: always() && hashFiles('tests/browser/playwright-report/**') != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: browser-test-results
           path: |

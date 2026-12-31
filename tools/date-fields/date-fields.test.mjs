@@ -13,7 +13,7 @@ const context = { window: {} };
 vm.runInNewContext(readFileSync(script, 'utf8'), context);
 const DateFields = context.window.DateFields;
 const { isPlausible, addDays, addMonths, addYears, today, defaultPlanStart, range, inRange, KINDS, EARLIEST, LATEST, FIRST_TAX_YEAR,
-    FIRST_PLAN_START } = DateFields;
+    FIRST_PLAN_START, wholeAge, yearsToAge, ageAfterYears, planAgeRange } = DateFields;
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 const TODAY = '2026-12-27';
@@ -136,6 +136,47 @@ test('every bound is plausible, so the year keeps four digits', () => {
 
 test('an unknown field kind gets the fallback bounds', () => {
     assert.deepEqual(bounds('somethingElse'), { min: EARLIEST, max: LATEST });
+});
+
+// Plan through age (#166; specs/028-plan-through-age/data-model.md)
+const PLANS = [
+    // birthdate, plan start, age at the start, years to 95, the plan's end
+    ['1969-07-07', '2027-01-01', 57, 38, '2065-01-01'],
+    ['1969-07-07', '2026-12-29', 57, 38, '2064-12-29'],
+    ['1969-07-07', '2027-07-06', 57, 38, '2065-07-06'],
+    ['1969-07-07', '2027-07-07', 58, 37, '2064-07-07'],
+    ['1969-07-07', '2027-07-08', 58, 37, '2064-07-08'],
+    ['1960-02-29', '2027-02-27', 66, 29, '2056-02-27'],
+    ['1960-02-29', '2027-02-28', 67, 28, '2055-02-28'],
+];
+
+test('an age gives the years to the plan\'s anniversary while the visitor is that age, and the years give it back', () => {
+    for (const [birth, start, age, years, end] of PLANS) {
+        const label = `${birth} ${start}`;
+        assert.equal(wholeAge(birth, start), age, label);
+        assert.equal(yearsToAge(birth, start, 95), years, label);
+        assert.equal(ageAfterYears(birth, start, years), 95, label);
+        assert.equal(addYears(start, years), end, label);
+        assert.equal(wholeAge(birth, end), 95, label);
+    }
+});
+
+test('the ages a plan may run through', () => {
+    assert.deepEqual(plain(planAgeRange('1969-07-07', '2027-01-01')), { low: 58, high: 110 });
+    assert.deepEqual(plain(planAgeRange('1969-07-07', '2027-01-01', 100)), { low: 58, high: 110 });
+    assert.deepEqual(plain(planAgeRange('2021-06-01', '2027-01-01', 100)), { low: 6, high: 105 });
+    assert.deepEqual(plain(planAgeRange('2021-06-01', '2027-01-01')), { low: 6, high: 110 });
+});
+
+test('no age or years without two plausible dates, the birthdate first', () => {
+    for (const [birth, start] of [['', '2027-01-01'], ['1969-07-07', ''], ['0196-07-07', '2027-01-01'], ['1969-07-07', '0002-01-01'],
+        ['2027-01-01', '2027-01-01'], ['2027-01-02', '2027-01-01'], [undefined, undefined]]) {
+        const label = `${birth} ${start}`;
+        assert.equal(wholeAge(birth, start), null, label);
+        assert.equal(yearsToAge(birth, start, 95), null, label);
+        assert.equal(ageAfterYears(birth, start, 38), null, label);
+        assert.equal(planAgeRange(birth, start), null, label);
+    }
 });
 
 test('in range includes both ends', () => {
