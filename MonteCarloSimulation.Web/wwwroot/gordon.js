@@ -86,7 +86,7 @@ window.Gordon = (() => {
                 socialSecurityStart: el['socialSecurityStartDate'].value,
                 mix: { stocks: Number(el['stockAllocation'].value), bonds: Number(el['bondAllocation'].value), cash: Number(el['cashAllocation'].value) },
                 spending: num('withdrawal'),
-                years: Number(el['years'].value),
+                years: Inputs.planYears(form) ?? 0,
                 iterations: Number(el['iterations'].value),
             };
         },
@@ -96,7 +96,10 @@ window.Gordon = (() => {
             switch (name) {
                 case 'setBirthdate': return setValue('birthdate', value);
                 case 'setRetirementDate': return setValue('retirementDate', value);
-                case 'setHorizon': return setValue('years', value);
+                // Years, as he counts them: the age that gives them (after both dates)
+                case 'setHorizon':
+                    Inputs.setPlanYears(form, value);
+                    return setValue('planThroughAge', el['planThroughAge'].value);
                 case 'setRuns': return setValue('iterations', value);
                 case 'setFilingStatus':
                     Inputs.setFilingStatus(form, value);

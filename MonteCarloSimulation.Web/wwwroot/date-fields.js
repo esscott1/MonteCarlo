@@ -60,6 +60,37 @@ window.DateFields = (() => {
         return isPlausible(first) && first > FIRST_PLAN_START ? first : FIRST_PLAN_START;
     }
 
+    // --- Plan through age (#166): the visitor gives an age, and the pages work out the plan's years from it ---
+
+    const MAX_PLAN_AGE = 110;
+
+    // The birthdays someone born on this date has had by another date, that day included (a February 29 birthday counts
+    // from February 28 in other years), or null unless both dates are plausible and the birthdate comes first
+    function wholeAge(birthdate, date) {
+        if (!isPlausible(birthdate) || !isPlausible(date) || date <= birthdate) return null;
+        const age = Number(date.slice(0, 4)) - Number(birthdate.slice(0, 4));
+        return addYears(birthdate, age) > date ? age - 1 : age;
+    }
+
+    // The years from the plan's start to its anniversary that falls while the visitor is this age, or null
+    function yearsToAge(birthdate, start, age) {
+        const from = wholeAge(birthdate, start);
+        return from === null ? null : age - from;
+    }
+
+    // Its inverse: the visitor's age when a plan of this many years ends, or null
+    function ageAfterYears(birthdate, start, years) {
+        const from = wholeAge(birthdate, start);
+        return from === null ? null : from + years;
+    }
+
+    // The ages a plan may run through ({ low, high }): at least one year, no further than MAX_PLAN_AGE, and no longer than
+    // maxYears. Null while the age at the start isn't known.
+    function planAgeRange(birthdate, start, maxYears = Infinity) {
+        const from = wholeAge(birthdate, start);
+        return from === null ? null : { low: from + 1, high: Math.min(MAX_PLAN_AGE, from + maxYears) };
+    }
+
     const plausibleOr = (value, fallback) => (isPlausible(value) ? value : fallback);
     const later = (a, b) => (a > b ? a : b);
 
@@ -72,7 +103,7 @@ window.DateFields = (() => {
     }
 
     // A field's earliest and latest date ({ min, max }, both plausible). facts: the form's birthdate, retirementDate (the
-    // plan start) and years (the horizon), and for an annuity row its purchaseDate (every annuity is bought, #159). A bound
+    // plan start) and years (how long the plan runs), and for an annuity row its purchaseDate (every annuity is bought, #159). A bound
     // whose fact isn't plausible is EARLIEST or LATEST. The bounds match the server's rules or sit inside them.
     function range(kind, facts, todayDate) {
         const birth = isPlausible(facts.birthdate) ? facts.birthdate : null;
@@ -120,5 +151,6 @@ window.DateFields = (() => {
     return {
         FIRST_TAX_YEAR, FIRST_PLAN_START, EARLIEST, LATEST, KINDS,
         isPlausible, addYears, addMonths, addDays, today, defaultPlanStart, range, inRange,
+        wholeAge, yearsToAge, ageAfterYears, planAgeRange,
     };
 })();

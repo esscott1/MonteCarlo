@@ -4,7 +4,7 @@
 // until it has an entry here.
 //
 // Samples are chosen so they stay valid whatever today's date is: they sit inside ranges set by the page's own defaults
-// (the plan starting 2027-01-01, the default at the suite's fixed page clock, born 1969-07-07, 40 years), never by today.
+// (the plan starting 2027-01-01, the default at the suite's fixed page clock, born 1969-07-07, to age 95), never by today.
 import { ROWS } from '../support/fields.js';
 
 const rows = {
@@ -28,7 +28,7 @@ export default [
         invalid: { value: '1920-01-01', key: 'inputs.date.range' },
     },
     { name: 'filingStatus', tab: 'panel-demographics', kind: 'radio', valid: { value: 'married' }, dependent: { annualStandardDeduction: '32,000' } },
-    { name: 'years', tab: 'panel-demographics', kind: 'number', valid: { value: '30' }, invalid: { value: '0', validity: 'rangeUnderflow' } },
+    { name: 'planThroughAge', tab: 'panel-demographics', kind: 'number', valid: { value: '90' }, invalid: { value: '57', key: 'inputs.planAgePast' } },
     { name: 'iterations', tab: 'panel-demographics', kind: 'number', valid: { value: '50' }, invalid: { value: '100', validity: 'rangeOverflow' } },
 
     // Asset Classes: the allocation must total 100%, so a valid sample moves another class with it

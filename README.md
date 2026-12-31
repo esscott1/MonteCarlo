@@ -6,6 +6,8 @@ This application is, at its core, a planner for a person's whole financial life:
 It answers how much money is available to spend each month: the plan starts on the **Balances as of** date, with
 the balances you have that day, even while a job still pays. Both pages fill in the first day of the current month (January
 1, 2027 at the earliest); you can change it, and a shared link or a plan sent from the Optimizer keeps its own date.
+It runs through the age you choose: **Plan through age**, 95 unless you change it. The plan ends on the anniversary of its
+start that falls while you are that age, and the line under the field gives that date and the number of years.
 
 Federal tax follows the household's **filing status**, chosen on both pages' Demographics tab (every tier): Single or
 Married filing jointly. Married uses the 2026 joint brackets, long-term gains brackets and Medicare IRMAA tiers
@@ -19,7 +21,7 @@ first and is taxed as ordinary income; what spending doesn't need is saved to Br
 year tables mark an RMD year's Tax Deferred withdrawal with an **RMD** footnote explaining the amount.
 
 **Money arriving** later (Plus) is up to three rows on both pages' Other Income tab, each an amount, how many years
-after the plan starts it arrives (by the end of that year, within the horizon) and its kind: **After-tax** money (an
+after the plan starts it arrives (by the end of that year, before the plan ends) and its kind: **After-tax** money (an
 inheritance, a home sale) goes into Brokerage as basis, so it's never taxed itself, and **Tax Deferred** money (a
 rollover such as a pension or a spouse's 401(k)) goes into Tax Deferred, to be drawn, taxed and counted for RMDs like
 the rest of it ([MoneyArrival.cs](MonteCarloSimulation.Core/MoneyArrival.cs)). The first row starts at $1,000,000

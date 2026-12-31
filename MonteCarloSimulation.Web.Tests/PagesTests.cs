@@ -194,7 +194,7 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Matches(@"id=""tab-annuity""[^>]*><span data-i18n=""runner.tab.annuity"">[^<]*</span> <span class=""paid-badge tab-badge"" data-feature=""annuity"" data-display-only hidden></span></button>", html);
 
             string Panel(string id) => Regex.Match(html, $@"id=""{id}""(.*?)(?=<div class=""tab-panel|<section class=""graph-tile)", RegexOptions.Singleline).Groups[1].Value;
-            Assert.All(new[] { "retirementDate", "birthdate", "years" }, name => Assert.Contains($@"name=""{name}""", Panel("panel-demographics")));
+            Assert.All(new[] { "retirementDate", "birthdate", "planThroughAge" }, name => Assert.Contains($@"name=""{name}""", Panel("panel-demographics")));
             Assert.All(new[] { "stockAllocation", "stockReturn", "stockStdDev", "bondAllocation", "bondReturn", "bondStdDev", "cashAllocation", "cashReturn", "cashStdDev", "stockBondCorrelation" },
                 name => Assert.Contains($@"name=""{name}""", Panel("panel-assets")));
             Assert.All(new[] { "initialTaxableBalance", "enableRothConversions", "initialRothBasis", "initialRothUnrealizedGain", "initialBrokerageBasis", "initialBrokerageUnrealizedGain" },
@@ -295,7 +295,7 @@ namespace MonteCarloSimulation.Web.Tests
 
             // Each other input sits on its tab
             string Panel(string id) => Regex.Match(html, $@"id=""{id}""(.*?)(?=<div class=""tab-panel|<section class=""graph-tile)", RegexOptions.Singleline).Groups[1].Value;
-            Assert.All(new[] { "retirementDate", "birthdate", "years", "iterations" }, name => Assert.Contains($@"name=""{name}""", Panel("panel-demographics")));
+            Assert.All(new[] { "retirementDate", "birthdate", "planThroughAge", "iterations" }, name => Assert.Contains($@"name=""{name}""", Panel("panel-demographics")));
             Assert.All(new[] { "initialTaxableBalance", "initialRothBasis", "initialRothUnrealizedGain", "initialBrokerageBasis", "initialBrokerageUnrealizedGain", "enableRothConversions" },
                 name => Assert.Contains($@"name=""{name}""", Panel("panel-money")));
             Assert.All(new[] { "socialSecurityMonthlyAmount", "socialSecurityStartDate", "annualStandardDeduction", "arrivalAmount0", "arrivalYears0", "arrivalKind0" },
@@ -1101,6 +1101,31 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Contains($@"name=""employmentStartDate"" value=""{first}""", html);
             Assert.Contains(@"id=""plan-start-hint"" data-i18n=""form.retireOnHint"">Your plan starts on this date. Enter your account balances as they are on it.</p>", html);
             Assert.Matches(@"id=""panel-money""[^>]*>\s*<p class=""subgroup-hint span-all"" data-balances-as-of hidden></p>", html);
+        }
+
+        // Plan through age (#166) in place of the horizon in years: the field, its tooltip and the line that says when the
+        // plan ends, which describes it. The Optimizer's plan is at most 100 years, the longest its endpoint takes.
+        [Theory]
+        [InlineData("/index.html", "")]
+        [InlineData("/optimal.html", @" data-max-years=""100""")]
+        public async Task PlanThroughAge_HasItsDefault_ItsTooltip_AndItsLine(string path, string maxYears)
+        {
+            string html = await GetAsync(path);
+
+            Assert.Contains($@"<input type=""number"" name=""planThroughAge"" min=""1"" max=""110"" step=""1"" value=""95""{maxYears} aria-describedby=""plan-end"" data-i18n-title=""form.planThroughTitle""", html);
+            Assert.Contains(@"title=""The age your money must last to. The plan ends on the anniversary of its start date that falls while you're this age."" required>", html);
+            Assert.Contains(@"<span data-i18n=""form.planThrough"">Plan through age</span>", html);
+            Assert.Contains(@"<p class=""subgroup-hint"" id=""plan-end"" hidden></p>", html);
+            Assert.DoesNotContain(@"name=""years""", html);
+            Assert.DoesNotContain("horizon", html, StringComparison.OrdinalIgnoreCase);
+        }
+
+        // The years come from Inputs.planYears alone: no script still reads the field that held them
+        [Fact]
+        public async Task PlanYears_AreNotReadFromTheOldField()
+        {
+            foreach (string script in new[] { "/app.js", "/optimal.js", "/inputs.js", "/gordon.js", "/paywall.js" })
+                Assert.DoesNotMatch(@"(elements|el)(\['years'\]|\.years\b)|get\('years'\)|(set|setValue)\('years'", await GetAsync(script));
         }
 
         // The field's old name is gone from both pages and from the messages, and no text asks for expected balances. Gordon

@@ -59,7 +59,7 @@ let mixShown = null;
 function readRequest() {
     const data = new FormData(optimalForm);
     return {
-        years: Number(data.get('years')),
+        years: Inputs.planYears(optimalForm) ?? 0,
         birthdate: data.get('birthdate'),
         retirementDate: data.get('retirementDate'),
         initialTaxableBalance: parseNumber(data.get('initialTaxableBalance')),
@@ -845,7 +845,7 @@ function initGraduatedChanges() {
         if (isPlausible(date) && !date.endsWith('-01-01')) e.target.value = `${date.slice(0, 4)}-01-01`;
     });
     for (const type of ['input', 'change']) optimalForm.elements['retirementDate'].addEventListener(type, followPlanStart);
-    for (const name of ['retirementDate', 'years', 'birthdate']) {
+    for (const name of ['retirementDate', 'planThroughAge', 'birthdate']) {
         for (const type of ['input', 'change']) optimalForm.elements[name].addEventListener(type, updateChanges);
     }
     // A visitor without the feature sends no changes (the server would refuse them), so losing it clears the rows

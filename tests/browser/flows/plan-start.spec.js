@@ -80,9 +80,9 @@ for (const p of PAGES) {
             const years = Number(await field(page, 'graduatedYear0').inputValue());
             await expect(field(page, 'graduatedDate0')).toHaveValue(`${2027 + years}-01-01`);
 
-            // A plan starting March 1 ends inside its 41st calendar year; one starting January 1 has only 40
+            // To age 95 is 38 years: a plan starting March 1 ends inside its 39th calendar year; one starting January 1 has only 38
             await openTab(page, 'tab-income');
-            await fill(field(page, 'arrivalYears0'), await field(page, 'years').inputValue());
+            await fill(field(page, 'arrivalYears0'), '38');
             await expect(field(page, 'arrivalYears0')).toHaveJSProperty('validationMessage', '');
             await openTab(page, 'tab-demographics');
             await fill(planStart(page), '2027-01-01');
