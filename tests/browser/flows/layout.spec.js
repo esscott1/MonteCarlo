@@ -76,5 +76,14 @@ for (const p of pages) {
                 secondTile: '.inputs-layout > :nth-child(2)',
             });
         });
+
+        test(`layout: ${p.label}, Save and Upload inputs, ${size}${variant ? `, ${variant}` : ''}`, async ({ plusPage: page }, testInfo) => {
+            await show(page, p, size, variant);
+            await expectLayout(page, testInfo, `${suffix}-saved-inputs`, { ...meta, tab: null }, '.saved-inputs', {
+                save: '#inputs-save',
+                upload: '#inputs-upload',
+                privacy: '#inputs-file-privacy',
+            });
+        });
     }
 }

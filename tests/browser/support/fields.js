@@ -172,6 +172,46 @@ export function defineFieldTests(test, inventory, cfg) {
     for (const rows of rowTypes) test(`rows: ${rows.label}`, async ({ plusPage }) => checkRows(plusPage, cfg, rows));
 }
 
+// Every input the visitor can use, given its inventory's valid sample, with every row type at its most (#174's round trip).
+// A numbered row's plain numbers go up by its place, so rows that swapped would show. Fields that depend on others may end
+// up out of range together; a saved file keeps those too.
+export async function fillInventory(page, cfg, inventory) {
+    const form = page.locator(cfg.form);
+    const can = await features(page);
+    const filled = [];
+    for (const rows of new Set(inventory.filter((e) => e.rows).map((e) => e.rows))) {
+        await openTabOf(page, rows.tab);
+        if (await page.locator(rows.add).isEnabled() && await page.locator(rows.add).isVisible()) await addRows(page, rows, rows.max);
+    }
+    for (const entry of inventory) {
+        if (entry.readOnly || entry.disabled || (entry.requires && !can.includes(entry.requires))) continue;
+        if (entry.tab) await openTabOf(page, entry.tab);
+        for (let i = 0; i < (entry.rows ? await page.locator(entry.rows.row).count() : 1); i++) {
+            const name = rowName(entry.name, i);
+            for (const [other, value] of [...(entry.with ?? []), ...(entry.valid.with ?? [])]) await enter(form, inventory, rowName(other, i), value);
+            // The basis and gain are Plus's, the totals Free's; the other pair is hidden
+            if (!await control(form, name).first().isVisible()) continue;
+            const { value } = entry.valid;
+            await enter(form, inventory, name, entry.rows && entry.kind === 'number' ? String(Number(value) + i) : value);
+            filled.push(name);
+        }
+    }
+    return filled;
+}
+
+// Every named control's value (a tick, or the chosen radio's value), by name; rows show by their numbered names
+export function formState(page, cfg) {
+    return page.locator(cfg.form).evaluate((form) => {
+        const state = {};
+        for (const el of form.elements) {
+            if (!el.name || !el.matches('input, select, textarea')) continue;
+            if (el.type === 'radio') state[el.name] = el.checked ? el.value : state[el.name];
+            else state[el.name] = el.type === 'checkbox' ? el.checked : el.value;
+        }
+        return state;
+    });
+}
+
 // The coverage guard's view: every row type at its most, then the name of every control in the form. `enabled` are the
 // names a visitor can use (each must have an entry); `all` includes disabled ones (each entry must name one of them).
 export async function formNames(page, cfg, inventory) {
