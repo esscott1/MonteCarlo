@@ -10,6 +10,10 @@ A Monte Carlo retirement-portfolio simulator: given an investment scenario, star
 
 **Maximize the spending that survives 80–85% of simulated markets for the given inputs.** 80–85% is the default and the range every model choice was measured at; on the Spending Optimizer a Plus visitor may aim for another confidence range (whole percents, 50–99), and the same choices then serve the spend at that range's midpoint (moving the target isn't a change to the choices, so it needs no lab rerun). The stop-work date solver takes a target too (50–99%, decimals allowed), in the same way. Every model choice about which account pays for spending or taxes — the withdrawal order, where a Roth conversion's tax comes from — is made by the app to serve that goal and measured with the Strategy Lab (below); users don't choose it. When a change touches those choices, rerun the lab and let its numbers decide. The Model Info page shows the current measurements.
 
+## Issue and PR numbers
+
+GitHub numbers issues and pull requests in one sequence, so a bare "#166" doesn't say which it is. **When replying to the owner, always say which: "issue #166" or "PR #176", never "#166" alone**, and name both when both matter ("PR #176, for issue #166"). This covers every message to the owner, including questions, summaries, lists and tables.
+
 ## Commands
 
 ```bash
