@@ -386,8 +386,8 @@ body.wide {
     grid-column: 1 / -1;
 }
 
-/* The Balances as of date with its hint under it, one cell of the grid */
-.plan-start {
+/* A field with its hint under it (Balances as of, Plan through age), one cell of the grid */
+.field-with-hint {
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
@@ -411,7 +411,7 @@ body.wide {
     box-sizing: border-box;
 }
 
-/* The line under a date field with its message, once the visitor has left the field (inputs.js initDateFields) */
+/* The line under a date field or Plan through age with its message, once the visitor has left the field (inputs.js initDateFields) */
 .date-message {
     font-size: 0.8rem;
     color: var(--danger);

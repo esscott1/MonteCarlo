@@ -89,7 +89,7 @@
                 </div>
 
                 <div class="tab-panel field-grid" role="tabpanel" id="panel-demographics" aria-labelledby="tab-demographics">
-                    <div class="plan-start">
+                    <div class="field-with-hint">
                         <label><span data-i18n="form.retireOn">Balances as of</span>
                             <input type="date" name="retirementDate" value="2027-01-01" aria-describedby="plan-start-hint" data-i18n-title="runner.retireOnTitle" title="Your plan starts on this date: spending (and any job's pay) begins here. Enter your account balances as they are on it; dollar amounts are in today's dollars." required>
                         </label>
@@ -104,9 +104,12 @@
                         <label class="checkbox-label"><input type="radio" name="filingStatus" value="married"> <span data-i18n="form.married">Married filing jointly</span></label>
                         <p class="subgroup-hint" data-filing-hint hidden data-i18n="form.marriedHint">Joint brackets, deduction and Medicare tiers, for two people the same age. Enter your household's combined Social Security.</p>
                     </fieldset>
-                    <label><span data-i18n="runner.horizon">Horizon (years)</span>
-                        <input type="number" name="years" min="1" max="999" step="1" value="40" data-i18n-title="runner.yearsTitle" title="How many years the money must last, counted from the day your plan starts." required>
-                    </label>
+                    <div class="field-with-hint">
+                        <label><span data-i18n="form.planThrough">Plan through age</span>
+                            <input type="number" name="planThroughAge" min="1" max="110" step="1" value="95" aria-describedby="plan-end" data-i18n-title="form.planThroughTitle" title="The age your money must last to. The plan ends on the anniversary of its start date that falls while you're this age." required>
+                        </label>
+                        <p class="subgroup-hint" id="plan-end" hidden></p>
+                    </div>
                     <label><span data-i18n="runner.iterations">Iterations / Runs (99 max)</span>
                         <input type="number" name="iterations" min="1" max="99" step="1" value="20" required>
                     </label>
