@@ -1,5 +1,7 @@
 # Tasks: Save my inputs to a file, and load them back
 
+**Status**: Plan and tasks approved by the owner on 2026-12-31. Building starts once #166 has merged (T001).
+
 **Input**: Design documents from `specs/029-save-load-inputs/`
 
 **Prerequisites**: [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/inputs-file.md](contracts/inputs-file.md), [quickstart.md](quickstart.md)
