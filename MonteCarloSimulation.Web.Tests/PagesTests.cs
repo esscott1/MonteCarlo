@@ -1125,7 +1125,7 @@ namespace MonteCarloSimulation.Web.Tests
         public async Task PlanYears_AreNotReadFromTheOldField()
         {
             foreach (string script in new[] { "/app.js", "/optimal.js", "/inputs.js", "/gordon.js", "/paywall.js" })
-                Assert.DoesNotMatch(@"(elements|el)(['years']|.years)|get('years')|(set|setValue)('years'", await GetAsync(script));
+                Assert.DoesNotMatch(@"(elements|el)(\['years'\]|\.years\b)|get\('years'\)|(set|setValue)\('years'", await GetAsync(script));
         }
 
         // The field's old name is gone from both pages and from the messages, and no text asks for expected balances. Gordon
