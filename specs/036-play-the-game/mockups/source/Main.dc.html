@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scenario Runner with Game tab</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:Arial,Helvetica,sans-serif;background:#f7f9fb;color:#17212e;line-height:1.4}
+a{color:#2563eb}a:hover{color:#1d4ed8}
+button{font-family:inherit;cursor:pointer}
+input{font-family:inherit}
+</style>
+</helmet>
+<div style="max-width: 1200px; margin: 0 auto; padding: 0 16px 32px; box-sizing: border-box">
+
+  <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 24px 0 20px; margin-bottom: 24px; border-bottom: 1px solid #dbe2e9">
+    <a href="#" aria-label="Back to home" style="display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 1px solid #dbe2e9; border-radius: 6px; background: #ffffff; color: #17212e">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"></path><path d="M12 19l-7-7 7-7"></path></svg>
+    </a>
+    <h1 style="margin: 0; font-size: 36px; flex: 1 1 auto">Scenario Runner</h1>
+    <button type="button" style="min-height: 44px; padding: 0 14px; border: 1px solid #dbe2e9; border-radius: 6px; background: #ffffff; color: #17212e; font-size: 14px">Español</button>
+    <button type="button" style="min-height: 44px; padding: 0 14px; border: 1px solid #dbe2e9; border-radius: 6px; background: #ffffff; color: #17212e; font-size: 14px">Dark</button>
+    <p style="flex-basis: 100%; margin: 0; color: #586574; font-size: 15px">Run your plan through many simulated markets and see how long the money lasts.</p>
+  </header>
+
+  <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 16px">
+    <label for="spend" style="font-size: 14px; font-weight: 700">Monthly Spending</label>
+    <span style="display: inline-flex; align-items: center; gap: 4px; font-size: 24px; font-weight: 700">
+      <span aria-hidden="true">$</span>
+      <input id="spend" type="text" value="8,000" style="width: 7.5ch; padding: 2px 6px; font-size: 24px; font-weight: 700; color: #17212e; background: #ffffff; border: 1px solid #166534; border-radius: 6px">
+    </span>
+    <button type="button" style="min-height: 44px; padding: 0 16px; border: 1px solid #2563eb; border-radius: 6px; background: #ffffff; color: #2563eb; font-size: 15px; font-weight: 600">Optimize</button>
+    <button type="button" style="min-height: 44px; padding: 0 22px; border: none; border-radius: 6px; background: #2563eb; color: #ffffff; font-size: 15px; font-weight: 700">Run</button>
+    <a href="#results" style="font-size: 15px; font-weight: 600">See results</a>
+    <p style="flex-basis: 100%; margin: 0; color: #586574; font-size: 14px">Monthly spending in today's dollars.</p>
+  </div>
+
+  <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px">
+    <button type="button" style="min-height: 44px; padding: 0 14px; border: 1px solid #dbe2e9; border-radius: 6px; background: #ffffff; color: #17212e; font-size: 14px">Save inputs</button>
+    <button type="button" style="min-height: 44px; padding: 0 14px; border: 1px solid #dbe2e9; border-radius: 6px; background: #ffffff; color: #17212e; font-size: 14px">Upload inputs</button>
+  </div>
+
+  <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+
+    <section aria-label="Your inputs" style="flex: 2 1 320px; min-width: 0; box-sizing: border-box; border: 1px solid #dbe2e9; background: #ffffff; border-radius: 6px; padding: 12px">
+      <div style="display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid #dbe2e9; margin-bottom: 12px">
+        <button type="button" style="padding: 8px 10px; border: none; border-bottom: 2px solid #2563eb; margin-bottom: -1px; background: none; color: #2563eb; font-size: 14px">Demographics</button>
+        <button type="button" style="padding: 8px 10px; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none; color: #586574; font-size: 14px">Asset Classes</button>
+        <button type="button" style="padding: 8px 10px; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none; color: #586574; font-size: 14px">Your Money</button>
+        <button type="button" style="padding: 8px 10px; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none; color: #586574; font-size: 14px">Other Income</button>
+        <button type="button" style="padding: 8px 10px; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none; color: #586574; font-size: 14px">Employment</button>
+        <button type="button" style="padding: 8px 10px; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none; color: #586574; font-size: 14px">Life Phases</button>
+        <button type="button" style="padding: 8px 10px; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none; color: #586574; font-size: 14px">Annuity</button>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px">
+        <div>
+          <label for="asof" style="display: block; font-size: 14px; margin-bottom: 4px">Balances as of</label>
+          <input id="asof" type="text" value="01/01/2027" style="width: 100%; box-sizing: border-box; padding: 8px; font-size: 14px; color: #17212e; background: #ffffff; border: 1px solid #166534; border-radius: 6px">
+          <p style="margin: 4px 0 0; color: #586574; font-size: 12px">Your plan starts on this date. Enter your account balances as they are on it.</p>
+        </div>
+        <div>
+          <label for="birth" style="display: block; font-size: 14px; margin-bottom: 4px">Birthdate</label>
+          <input id="birth" type="text" value="07/07/1969" style="width: 100%; box-sizing: border-box; padding: 8px; font-size: 14px; color: #17212e; background: #ffffff; border: 1px solid #166534; border-radius: 6px">
+        </div>
+        <fieldset style="grid-column: 1 / -1; margin: 0; padding: 10px 12px; border: 1px solid #dbe2e9; border-radius: 6px">
+          <legend style="font-size: 14px; padding: 0 4px">Filing status</legend>
+          <label style="display: flex; align-items: center; gap: 6px; font-size: 14px; min-height: 32px"><input type="radio" name="filing" checked> Single</label>
+          <label style="display: flex; align-items: center; gap: 6px; font-size: 14px; min-height: 32px"><input type="radio" name="filing"> Married filing jointly</label>
+        </fieldset>
+        <div>
+          <label for="through" style="display: block; font-size: 14px; margin-bottom: 4px">Plan through age</label>
+          <input id="through" type="text" value="95" style="width: 100%; box-sizing: border-box; padding: 8px; font-size: 14px; color: #17212e; background: #ffffff; border: 1px solid #166534; border-radius: 6px">
+          <p style="margin: 4px 0 0; color: #586574; font-size: 12px">Ends July 2065, 38 years from the start.</p>
+        </div>
+      </div>
+    </section>
+
+    <section aria-label="Results view" style="flex: 3 1 480px; min-width: 0; box-sizing: border-box; border: 1px solid #dbe2e9; background: #ffffff; border-radius: 6px; padding: 12px">
+
+      <sc-if value="{{isGame}}" hint-placeholder-val="{{true}}">
+        <div role="tablist" aria-label="Results view" style="display: flex; gap: 4px; border-bottom: 1px solid #dbe2e9; margin-bottom: 12px">
+          <button type="button" role="tab" aria-selected="false" onClick="{{showGraph}}" style="min-height: 44px; padding: 0 16px; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none; color: #586574; font-size: 15px">Graph</button>
+          <button type="button" role="tab" aria-selected="true" style="min-height: 44px; padding: 0 16px; border: none; border-bottom: 2px solid #2563eb; margin-bottom: -1px; background: none; color: #2563eb; font-size: 15px; font-weight: 700">Game</button>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px">
+          <span style="font-size: 13px; color: #586574; margin-right: 2px">Market conditions</span>
+          <sc-for list="{{markets}}" as="m" hint-placeholder-count="5">
+            <sc-if value="{{m.on}}" hint-placeholder-val="{{false}}">
+              <button type="button" aria-pressed="true" style="min-height: 44px; padding: 0 12px; border: 1px solid #2563eb; border-radius: 22px; background: #2563eb; color: #ffffff; font-size: 13px; font-weight: 700">{{m.label}}</button>
+            </sc-if>
+            <sc-if value="{{m.off}}" hint-placeholder-val="{{true}}">
+              <button type="button" aria-pressed="false" onClick="{{m.pick}}" style="min-height: 44px; padding: 0 12px; border: 1px solid #dbe2e9; border-radius: 22px; background: #ffffff; color: #17212e; font-size: 13px">{{m.label}}</button>
+            </sc-if>
+          </sc-for>
+        </div>
+
+        <p style="display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 14px; font-weight: 700">
+          <span aria-hidden="true" style="flex: none; width: 10px; height: 10px; border-radius: 50%; background: {{toneColor}}"></span>
+          <span>{{status}}</span>
+        </p>
+
+        <svg viewBox="0 0 720 460" role="img" aria-label="Road trip view of the plan: an electric car on a road with life-stage road signs, mile markers for yearly spending, a charge gauge for the balance and a speedometer for monthly spending" style="display: block; width: 100%; height: auto; border-radius: 6px; border: 1px solid #dbe2e9">
+          <rect x="0" y="0" width="720" height="460" fill="#e3eefc"></rect>
+          <circle cx="300" cy="64" r="26" fill="#fbe3a1"></circle>
+          <path d="M0 250 L0 205 Q90 150 200 195 Q300 232 400 186 Q520 138 620 190 Q680 216 720 196 L720 250 Z" fill="#c9d9ee"></path>
+          <rect x="0" y="250" width="720" height="210" fill="#e1e8d5"></rect>
+          <rect x="0" y="250" width="720" height="62" fill="#3f4a5a"></rect>
+          <line x1="0" y1="281" x2="720" y2="281" stroke="#f5f7fa" stroke-width="3" stroke-dasharray="26 20"></line>
+
+          <g display="{{roughDisplay}}">
+            <ellipse cx="60" cy="298" rx="14" ry="4" fill="#1d2430"></ellipse>
+            <ellipse cx="352" cy="266" rx="12" ry="3.5" fill="#1d2430"></ellipse>
+            <ellipse cx="430" cy="299" rx="16" ry="4.5" fill="#1d2430"></ellipse>
+            <ellipse cx="522" cy="268" rx="10" ry="3" fill="#1d2430"></ellipse>
+            <ellipse cx="604" cy="297" rx="13" ry="4" fill="#1d2430"></ellipse>
+            <ellipse cx="688" cy="270" rx="11" ry="3" fill="#1d2430"></ellipse>
+            <path d="M120 256 L132 268 L126 276 L140 290 M470 258 L462 270 L474 280 L466 296 M640 254 L650 266 L644 278" fill="none" stroke="#1d2430" stroke-width="2"></path>
+            <g>
+              <rect x="360.5" y="212" width="3" height="38" fill="#586574"></rect>
+              <path d="M362 168 L386 192 L362 216 L338 192 Z" fill="#f5b81f" stroke="#17212e" stroke-width="2"></path>
+              <text x="362" y="190" text-anchor="middle" font-size="8" font-weight="700" fill="#17212e">ROUGH</text>
+              <text x="362" y="200" text-anchor="middle" font-size="8" font-weight="700" fill="#17212e">ROAD</text>
+            </g>
+          </g>
+
+          <g>
+            <rect x="36.5" y="214" width="3" height="36" fill="#586574"></rect>
+            <rect x="12" y="180" width="52" height="36" rx="3" fill="#166534"></rect>
+            <text x="38" y="194" text-anchor="middle" font-size="9" fill="#ffffff">{{mmA.age}}</text>
+            <text x="38" y="209" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">{{mmA.amt}}</text>
+            <rect x="108.5" y="214" width="3" height="36" fill="#586574"></rect>
+            <rect x="74" y="160" width="72" height="56" rx="3" fill="#ffffff" stroke="#17212e" stroke-width="1.5"></rect>
+            <text x="110" y="172" text-anchor="middle" font-size="7.5" font-weight="700" fill="#17212e">{{retA.head}}</text>
+            <text x="80" y="185" font-size="9" fill="#17212e">Stocks</text>
+            <text x="140" y="185" text-anchor="end" font-size="9" font-weight="700" fill="{{retA.sc}}">{{retA.s}}</text>
+            <text x="80" y="197" font-size="9" fill="#17212e">Bonds</text>
+            <text x="140" y="197" text-anchor="end" font-size="9" font-weight="700" fill="{{retA.bc}}">{{retA.b}}</text>
+            <text x="80" y="209" font-size="9" fill="#17212e">Cash</text>
+            <text x="140" y="209" text-anchor="end" font-size="9" font-weight="700" fill="{{retA.cc}}">{{retA.c}}</text>
+          </g>
+
+          <g display="{{aheadDisplay}}">
+            <rect x="428.5" y="214" width="3" height="36" fill="#586574"></rect>
+            <rect x="404" y="180" width="52" height="36" rx="3" fill="#166534"></rect>
+            <text x="430" y="194" text-anchor="middle" font-size="9" fill="#ffffff">{{mmB.age}}</text>
+            <text x="430" y="209" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">{{mmB.amt}}</text>
+            <rect x="500.5" y="214" width="3" height="36" fill="#586574"></rect>
+            <rect x="466" y="160" width="72" height="56" rx="3" fill="#ffffff" stroke="#17212e" stroke-width="1.5"></rect>
+            <text x="502" y="172" text-anchor="middle" font-size="7.5" font-weight="700" fill="#17212e">{{retB.head}}</text>
+            <text x="472" y="185" font-size="9" fill="#17212e">Stocks</text>
+            <text x="532" y="185" text-anchor="end" font-size="9" font-weight="700" fill="{{retB.sc}}">{{retB.s}}</text>
+            <text x="472" y="197" font-size="9" fill="#17212e">Bonds</text>
+            <text x="532" y="197" text-anchor="end" font-size="9" font-weight="700" fill="{{retB.bc}}">{{retB.b}}</text>
+            <text x="472" y="209" font-size="9" fill="#17212e">Cash</text>
+            <text x="532" y="209" text-anchor="end" font-size="9" font-weight="700" fill="{{retB.cc}}">{{retB.c}}</text>
+            <rect x="584" y="186" width="4" height="64" fill="#586574"></rect>
+            <rect x="672" y="186" width="4" height="64" fill="#586574"></rect>
+            <rect x="556" y="134" width="148" height="56" rx="5" fill="#166534" stroke="#ffffff" stroke-width="2"></rect>
+            <text x="630" y="158" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">{{signTitle}}</text>
+            <text x="630" y="177" text-anchor="middle" font-size="12" fill="#ffffff">{{signSub}}</text>
+          </g>
+
+          <g display="{{crashDisplay}}">
+            <rect x="316" y="160" width="60" height="152" fill="#b4482f"></rect>
+            <path d="M316 179 H376 M316 198 H376 M316 217 H376 M316 236 H376 M316 255 H376 M316 274 H376 M316 293 H376 M346 160 V179 M331 179 V198 M361 179 V198 M346 198 V217 M331 217 V236 M361 217 V236 M346 236 V255 M331 255 V274 M361 255 V274 M346 274 V293 M331 293 V312 M361 293 V312" fill="none" stroke="#f1d9cf" stroke-width="2"></path>
+            <path d="M310 236 L292 222 M312 250 L288 250 M310 266 L294 280 M314 224 L304 204" fill="none" stroke="#f5b81f" stroke-width="4" stroke-linecap="round"></path>
+          </g>
+
+          <g display="{{smokeDisplay}}">
+            <circle cx="298" cy="246" r="8" fill="#6b7480" opacity="0.9"></circle>
+            <circle cx="306" cy="230" r="11" fill="#7d8792" opacity="0.8"></circle>
+            <circle cx="300" cy="210" r="14" fill="#8e98a3" opacity="0.7"></circle>
+            <circle cx="312" cy="188" r="17" fill="#a3acb6" opacity="0.6"></circle>
+            <circle cx="302" cy="162" r="20" fill="#b9c1ca" opacity="0.5"></circle>
+          </g>
+
+          <g transform="{{carTransform}}">
+            <g transform="translate(170 228)">
+              <path d="M4 40 Q4 30 16 28 L34 12 Q38 6 48 6 L88 6 Q98 6 104 12 L120 26 Q136 28 138 38 L138 46 Q138 50 134 50 L8 50 Q4 50 4 46 Z" fill="#2563eb"></path>
+              <path d="M40 26 L50 12 L70 12 L70 26 Z M76 12 L96 12 L110 26 L76 26 Z" fill="#dbeafe"></path>
+              <rect x="131" y="32" width="6" height="6" rx="1" fill="#fbe3a1"></rect>
+              <circle cx="36" cy="50" r="12" fill="#17212e"></circle>
+              <circle cx="36" cy="50" r="5" fill="#dbe2e9"></circle>
+              <circle cx="108" cy="50" r="12" fill="#17212e"></circle>
+              <circle cx="108" cy="50" r="5" fill="#dbe2e9"></circle>
+              <g display="{{regenDisplay}}">
+                <path d="M20 44 A18 18 0 0 1 36 30 M92 44 A18 18 0 0 1 108 30" fill="none" stroke="#34d399" stroke-width="3" stroke-linecap="round"></path>
+                <path d="M-14 58 L-4 52 L-4 64 Z M-30 58 L-20 52 L-20 64 Z" fill="#047857"></path>
+              </g>
+            </g>
+          </g>
+
+          <g>
+            <rect x="14" y="336" width="240" height="112" rx="8" fill="#ffffff" stroke="#dbe2e9"></rect>
+            <text x="28" y="356" font-size="11" font-weight="700" fill="#586574">CHARGE: BALANCE OF FUNDS</text>
+            <rect x="28" y="366" width="150" height="32" rx="5" fill="#f5f7fa" stroke="#17212e" stroke-width="2"></rect>
+            <rect x="178" y="376" width="6" height="12" rx="2" fill="#17212e"></rect>
+            <rect x="30" y="368" width="{{chargeW}}" height="28" rx="3" fill="{{chargeColor}}"></rect>
+            <text x="194" y="390" font-size="20" font-weight="700" fill="#17212e">{{chargePct}}</text>
+            <text x="28" y="418" font-size="13" font-weight="700" fill="#17212e">{{balance}}</text>
+            <path d="M34 426 L28 436 L33 436 L30 444 L38 433 L33 433 Z" fill="{{regenColor}}"></path>
+            <text x="44" y="440" font-size="11" fill="#17212e">{{regenText}}</text>
+          </g>
+
+          <g>
+            <rect x="466" y="336" width="240" height="112" rx="8" fill="#ffffff" stroke="#dbe2e9"></rect>
+            <text x="480" y="356" font-size="11" font-weight="700" fill="#586574">MONTHLY SPEND</text>
+            <text x="480" y="394" font-size="26" font-weight="700" fill="#17212e">{{speedText}}</text>
+            <text x="480" y="414" font-size="11" fill="#17212e">of $8,000 desired</text>
+            <text x="480" y="432" font-size="11" fill="#586574">{{speedNote}}</text>
+            <path d="M588 436 A54 54 0 0 1 696 436" fill="none" stroke="#dbe2e9" stroke-width="10"></path>
+            <path d="M588 436 A54 54 0 0 1 673.7 392.3" fill="none" stroke="#9aa5b1" stroke-width="10"></path>
+            <path d="M673.7 392.3 A54 54 0 0 1 696 436" fill="none" stroke="#2563eb" stroke-width="10"></path>
+            <text x="588" y="446" text-anchor="middle" font-size="9" fill="#586574">0</text>
+            <text x="696" y="446" text-anchor="middle" font-size="9" fill="#586574">10K</text>
+            <text x="684" y="384" text-anchor="middle" font-size="9" font-weight="700" fill="#2563eb">8K</text>
+            <g transform="rotate({{needleDeg}} 642 436)">
+              <path d="M639 436 L642 388 L645 436 Z" fill="#c42535"></path>
+            </g>
+            <circle cx="642" cy="436" r="6" fill="#17212e"></circle>
+          </g>
+        </svg>
+
+        <div style="display: flex; align-items: center; gap: 12px; margin-top: 10px">
+          <button type="button" aria-label="Play the journey" style="flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: none; border-radius: 50%; background: #2563eb; color: #ffffff">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2 L14 8 L4 14 Z" fill="currentColor"></path></svg>
+          </button>
+          <div style="flex: 1 1 auto; min-width: 0">
+            <div style="position: relative; height: 8px; border-radius: 4px; background: #dbe2e9">
+              <div style="height: 8px; border-radius: 4px; background: #2563eb; width: {{progressW}}"></div>
+            </div>
+            <div style="display: flex; justify-content: space-between; margin-top: 4px; font-size: 12px; color: #586574">
+              <span>Age 57</span><span>65 Go-go</span><span>75 Slow-go</span><span>85 Later-life care</span><span>95</span>
+            </div>
+          </div>
+          <span style="flex: none; font-size: 14px; font-weight: 700">{{ageNow}}</span>
+        </div>
+        <p style="margin: 10px 0 0; color: #586574; font-size: 12px">Sample numbers for the mockup. Mile markers show what was actually spent that year; the white sign after each one shows that year's returns. The charge gauge is the balance against the starting balance, full at 100%.</p>
+      </sc-if>
+
+      <sc-if value="{{isGraph}}" hint-placeholder-val="{{false}}">
+        <div role="tablist" aria-label="Results view" style="display: flex; gap: 4px; border-bottom: 1px solid #dbe2e9; margin-bottom: 12px">
+          <button type="button" role="tab" aria-selected="true" style="min-height: 44px; padding: 0 16px; border: none; border-bottom: 2px solid #2563eb; margin-bottom: -1px; background: none; color: #2563eb; font-size: 15px; font-weight: 700">Graph</button>
+          <button type="button" role="tab" aria-selected="false" onClick="{{showGame}}" style="min-height: 44px; padding: 0 16px; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none; color: #586574; font-size: 15px">Game</button>
+        </div>
+        <h2 style="font-size: 16px; margin: 0 0 8px">Portfolio balance</h2>
+        <svg viewBox="0 0 720 400" role="img" aria-label="Portfolio balance by age: 90th percentile, median and 10th percentile lines" style="display: block; width: 100%; height: auto">
+          <path d="M60 20 V350 H700" fill="none" stroke="#dbe2e9" stroke-width="2"></path>
+          <path d="M60 240 H700 M60 130 H700" fill="none" stroke="#eef2f6" stroke-width="1"></path>
+          <text x="52" y="354" text-anchor="end" font-size="12" fill="#586574">$0</text>
+          <text x="52" y="244" text-anchor="end" font-size="12" fill="#586574">$1M</text>
+          <text x="52" y="134" text-anchor="end" font-size="12" fill="#586574">$2M</text>
+          <text x="60" y="372" text-anchor="middle" font-size="12" fill="#586574">57</text>
+          <text x="228" y="372" text-anchor="middle" font-size="12" fill="#586574">67</text>
+          <text x="397" y="372" text-anchor="middle" font-size="12" fill="#586574">77</text>
+          <text x="565" y="372" text-anchor="middle" font-size="12" fill="#586574">87</text>
+          <text x="700" y="372" text-anchor="middle" font-size="12" fill="#586574">95</text>
+          <path d="M60 190 C200 150 340 110 480 80 S640 50 700 40" fill="none" stroke="#047857" stroke-width="3"></path>
+          <path d="M60 190 C200 185 340 200 480 230 S640 280 700 300" fill="none" stroke="#2563eb" stroke-width="3"></path>
+          <path d="M60 190 C180 220 320 280 440 325 S540 350 700 350" fill="none" stroke="#c42535" stroke-width="3"></path>
+        </svg>
+        <ul style="display: flex; flex-wrap: wrap; gap: 6px 18px; list-style: none; margin: 8px 0 0; padding: 0; font-size: 13px; color: #17212e">
+          <li style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 18px; height: 3px; background: #047857"></span>Upper: 90th percentile</li>
+          <li style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 18px; height: 3px; background: #2563eb"></span>Middle: median</li>
+          <li style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 18px; height: 3px; background: #c42535"></span>Lower: 10th percentile</li>
+        </ul>
+      </sc-if>
+
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"startTab":{"editor":"enum","options":["game","graph"],"default":"game"},"startMarket":{"editor":"enum","options":["worst","p10","p50","p90","best"],"default":"p10"},"noOtherIncome":{"editor":"boolean","default":false},"$preview":{"width":1280,"height":1060}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const SS = 'Recharging: +$3,100/mo Social Security';
+    const S = {
+      worst: { label: 'Worst case', age: 88, tone: '#c42535', status: 'Battery empty at age 88: running on Social Security alone, $4,900 a month short.', speed: 3100, speedNote: '$4,900 short', pct: 0, balance: '$0 left', rough: true, smoke: true, regen: true, regenText: 'Social Security only: +$3,100/mo', sign: ['PLAN ENDS', 'Age 95, 7 years ahead'], mmA: ['AGE 87', '$44K'], mmB: ['AGE 89', '$37K'], rA: [-9, 3, 3], rB: [6, 4, 3] },
+      p10: { label: '10th percentile', age: 83, tone: '#b45309', status: 'Rough road at age 83: $1,900 a month short of what you want to spend.', speed: 6100, speedNote: '$1,900 short', pct: 9, balance: '$188K left', rough: true, smoke: true, regen: true, regenText: SS, sign: ['LATER-LIFE CARE', 'Age 85, 2 years ahead'], mmA: ['AGE 82', '$76K'], mmB: ['AGE 84', '$70K'], rA: [-6, 4, 3], rB: [9, 5, 3] },
+      p50: { label: '50th percentile', age: 72, tone: '#047857', status: 'Smooth road at age 72: spending the full $8,000 a month.', speed: 8000, speedNote: 'On target', pct: 74, balance: '$1.31M left', regen: true, regenText: SS, sign: ['SLOW-GO YEARS', 'Age 75, 3 years ahead'], mmA: ['AGE 71', '$96K'], mmB: ['AGE 73', '$96K'], rA: [11, 4, 3], rB: [7, 5, 4] },
+      p90: { label: '90th percentile', age: 72, tone: '#047857', status: 'Smooth road at age 72: spending the full $8,000 a month.', speed: 8000, speedNote: 'On target', pct: 100, balance: '$2.41M left', regen: true, regenText: SS, sign: ['SLOW-GO YEARS', 'Age 75, 3 years ahead'], mmA: ['AGE 71', '$96K'], mmB: ['AGE 73', '$96K'], rA: [17, 5, 4], rB: [13, 4, 4] },
+      best: { label: 'Best case', age: 72, tone: '#047857', status: 'Smooth road at age 72: spending the full $8,000 a month.', speed: 8000, speedNote: 'On target', pct: 100, balance: '$3.62M left', regen: true, regenText: SS, sign: ['SLOW-GO YEARS', 'Age 75, 3 years ahead'], mmA: ['AGE 71', '$96K'], mmB: ['AGE 73', '$96K'], rA: [24, 6, 4], rB: [18, 5, 4] }
+    };
+    if (this.props.noOtherIncome) {
+      Object.assign(S.worst, { status: 'Crash at age 88: the portfolio is at $0 and no other income is coming in.', speed: 0, speedNote: 'Nothing to spend', crash: true, regen: false, regenText: 'No recharge: no other income' });
+    }
+    const order = ['worst', 'p10', 'p50', 'p90', 'best'];
+    const tab = this.state?.tab ?? this.props.startTab ?? 'game';
+    let key = this.state?.market ?? this.props.startMarket ?? 'p10';
+    if (!S[key]) key = 'p10';
+    const s = S[key];
+    const show = (on) => (on ? 'inline' : 'none');
+    const pct = (v) => (v > 0 ? '+' : v < 0 ? '\u2212' : '') + Math.abs(v) + '%';
+    const col = (v) => (v < 0 ? '#c42535' : '#047857');
+    const ret = (mm, r) => ({ head: mm[0] + ' RETURNS', s: pct(r[0]), b: pct(r[1]), c: pct(r[2]), sc: col(r[0]), bc: col(r[1]), cc: col(r[2]) });
+    return {
+      isGame: tab !== 'graph',
+      isGraph: tab === 'graph',
+      showGraph: () => this.setState({ tab: 'graph' }),
+      showGame: () => this.setState({ tab: 'game' }),
+      markets: order.map((k) => ({ label: S[k].label, on: k === key, off: k !== key, pick: () => this.setState({ market: k }) })),
+      status: s.status,
+      toneColor: s.tone,
+      roughDisplay: show(s.rough && !s.crash),
+      smokeDisplay: show(s.smoke),
+      crashDisplay: show(s.crash),
+      aheadDisplay: show(!s.crash),
+      regenDisplay: show(s.regen),
+      carTransform: s.crash ? 'rotate(-7 206 290)' : 'translate(0 0)',
+      signTitle: s.sign[0],
+      signSub: s.sign[1],
+      mmA: { age: s.mmA[0], amt: s.mmA[1] },
+      mmB: { age: s.mmB[0], amt: s.mmB[1] },
+      retA: ret(s.mmA, s.rA),
+      retB: ret(s.mmB, s.rB),
+      chargeW: Math.round(146 * s.pct / 100),
+      chargeColor: s.pct >= 50 ? '#047857' : s.pct >= 10 ? '#b45309' : '#c42535',
+      chargePct: s.pct + '%',
+      balance: s.balance,
+      regenText: s.regenText,
+      regenColor: s.regen ? '#047857' : '#9aa5b1',
+      speedText: '$' + s.speed.toLocaleString('en-US'),
+      speedNote: s.speedNote,
+      needleDeg: Math.round((-90 + s.speed / 10000 * 180) * 10) / 10,
+      progressW: Math.round((s.age - 57) / 38 * 100) + '%',
+      ageNow: 'Age ' + s.age + ' of 95'
+    };
+  }
+}
+</script>
+</body>
+</html>
