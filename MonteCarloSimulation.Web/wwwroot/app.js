@@ -39,18 +39,18 @@ function fiftyNineAndAHalf(birthdate) {
 }
 
 // The Social Security start date defaults to the 62nd birthday and follows the birthdate (a complete, plausible one) until
-// the user picks a start date of their own; left empty, it goes back to the 62nd birthday and follows the birthdate again.
+// the user picks a start date of their own (data-chosen, as the job's start has); left empty, it goes back to the 62nd
+// birthday and follows the birthdate again.
 function initSocialSecurityDefault() {
     const birthdate = form.elements['birthdate'];
     const startDate = form.elements['socialSecurityStartDate'];
-    let chosenByUser = false;
     const followBirthdate = () => {
-        if (!chosenByUser && isPlausible(birthdate.value)) Inputs.setDate(startDate, addYears(birthdate.value, 62));
+        if (startDate.dataset.chosen !== 'true' && isPlausible(birthdate.value)) Inputs.setDate(startDate, addYears(birthdate.value, 62));
     };
-    startDate.addEventListener('input', () => { chosenByUser = true; });
+    startDate.addEventListener('input', () => { startDate.dataset.chosen = 'true'; });
     startDate.addEventListener('focusout', () => {
         if (startDate.value) return;
-        chosenByUser = false;
+        delete startDate.dataset.chosen;
         if (isPlausible(birthdate.value)) startDate.value = addYears(birthdate.value, 62);
     });
     birthdate.addEventListener('input', followBirthdate);
@@ -171,7 +171,8 @@ function updateColaRule(row) {
     hint.textContent = message;
 }
 
-function addAnnuityRow() {
+// `lookUp`: false while a saved file fills several rows, whose rates are looked up once they're filled
+function addAnnuityRow({ lookUp = true } = {}) {
     const row = document.getElementById('annuity-row-template').content.firstElementChild.cloneNode(true);
     I18n.applyStatic(row);
     document.getElementById('annuity-rows').append(row);
@@ -190,7 +191,7 @@ function addAnnuityRow() {
     // Locked or outlined like every other paid input, for the visitor's tier
     window.Paywall?.applyLocks?.();
     Inputs.sizeInputs(form);
-    refreshAnnuityPayments();
+    if (lookUp) refreshAnnuityPayments();
     return row;
 }
 
@@ -1645,10 +1646,15 @@ form.addEventListener('submit', async (e) => {
     // Only the hand-off's own run (from the Optimal page, a shared link or Optimize) explains its values; any later run
     // is the visitor's, so its note goes
     if (!handoffRunPending) clearHandoffNote();
+    // From here a saved file waits until the run is done, so it can't land between Optimize's answer and its run
+    setRunning(1);
     // A Free visitor's locked inputs hold their Free values once /api/me has answered (paywall.js)
     await Paywall.ready;
     // Every annuity's payment belongs to its price and dates as they stand, or the run stops here
-    if (!await annuityPaymentsReady()) return;
+    if (!await annuityPaymentsReady()) {
+        setRunning(-1);
+        return;
+    }
 
     const payload = runRequest();
     view = { kind: 'loading' };
@@ -1683,6 +1689,7 @@ form.addEventListener('submit', async (e) => {
     }
     renderView();
     renderChart();
+    setRunning(-1);
     // For Gordon (gordon.js), which explains a run it started
     document.dispatchEvent(new CustomEvent('runner:result', { detail: view }));
 });
@@ -1997,6 +2004,7 @@ function renderHandoffNote() {
 
 function setOptimizing(state) {
     optimizing = state;
+    refreshUpload();
     document.getElementById('optimize-run').disabled = !!state;
     form.querySelector('button[type="submit"]').disabled = !!state;
     refreshOptimizeSocialSecurity();
@@ -2375,6 +2383,136 @@ function applyScenarioRequest(r) {
     updateBalanceTotals();
     Inputs.refreshAccountTotals(form);
 }
+
+// --- Saved inputs (#174; saved-inputs.js, inputs-file.js): this page's own inputs, as the file's `runner` part ---
+
+// Runs under way. A file isn't loaded during one, or while Optimize works, whose answer goes into the form.
+let running = 0;
+
+function setRunning(change) {
+    running += change;
+    refreshUpload();
+}
+
+function refreshUpload() {
+    savedInputs.busy(running > 0 || !!optimizing);
+}
+
+const { plainMoney } = Inputs;
+
+function readRunnerInputs() {
+    const el = form.elements;
+    return {
+        monthlySpending: plainMoney(el['withdrawal'].value),
+        iterations: el['iterations'].value,
+        socialSecurity: { startDate: el['socialSecurityStartDate'].value, monthlyAmount: plainMoney(el['socialSecurityMonthlyAmount'].value) },
+        annuities: annuityRows().map((row) => {
+            const type = annuityType(row);
+            // A shared link's payment still waiting for its rate (settleLinkPayment) is kept as the link gave it
+            const own = hasOwnQuote(row) ? annuityInput(row, 'MonthlyAmount').value : row.dataset.linkPayment;
+            return {
+                type,
+                price: plainMoney(annuityInput(row, 'Investment').value),
+                paidWith: paidWith(row),
+                purchaseDate: annuityInput(row, 'PurchaseDate').value,
+                ...(type === 'dia' ? { startDate: annuityInput(row, 'StartDate').value } : {}),
+                cola: annuityInput(row, 'Cola').checked,
+                ownQuote: own !== undefined,
+                ...(own !== undefined ? { monthlyPayment: plainMoney(own) } : {}),
+                ...(row.dataset.rateSex ? { rateSex: row.dataset.rateSex } : {}),
+            };
+        }),
+        lifePhases: withdrawalChangeRows().map((row) => ({
+            monthlyAmount: plainMoney(withdrawalChangeInput(row, 'Amount').value),
+            year: withdrawalChangeInput(row, 'Year').value,
+            date: withdrawalChangeInput(row, 'Date').value,
+        })),
+    };
+}
+
+// Fills this page's own inputs, returning the kinds the visitor's tier left out (as Inputs.fillShared)
+function fillRunnerInputs(own) {
+    const el = form.elements;
+    const left = [];
+    el['withdrawal'].value = formatWithCommas(own.monthlySpending);
+    el['iterations'].value = own.iterations;
+    el['socialSecurityStartDate'].value = own.socialSecurity.startDate;
+    // The visitor's own, so it no longer follows the birthdate
+    el['socialSecurityStartDate'].dataset.chosen = 'true';
+    el['socialSecurityMonthlyAmount'].value = formatWithCommas(own.socialSecurity.monthlyAmount);
+
+    if (Paywall.can('annuity')) {
+        clearAnnuities();
+        own.annuities.forEach((annuity) => { if (!fillSavedAnnuity(annuity)) left.push('annuityCola'); });
+    } else if (own.annuities.length > 0) {
+        left.push('annuities');
+    }
+
+    if (Paywall.can('graduated-withdrawals')) {
+        clearWithdrawalChanges();
+        own.lifePhases.forEach((phase) => {
+            const row = addWithdrawalChangeRow({ monthly: phase.monthlyAmount, year: phase.year });
+            withdrawalChangeInput(row, 'Date').value = phase.date;
+        });
+    } else if (own.lifePhases.length > 0) {
+        left.push('lifePhaseTotals');
+    }
+    return left;
+}
+
+// One saved annuity in a new row, its fields as they were, out-of-range ones included. Its payment comes from today's rates
+// unless it was the visitor's own quote. Returns false when it had a COLA the visitor's tier can't have.
+function fillSavedAnnuity(annuity) {
+    const row = addAnnuityRow({ lookUp: false });
+    row.querySelector(`[name^="annuityType"][value="${annuity.type}"]`).checked = true;
+    annuityInput(row, 'Investment').value = formatWithCommas(annuity.price);
+    annuityInput(row, 'PaidWith').value = annuity.paidWith;
+    annuityInput(row, 'PurchaseDate').value = annuity.purchaseDate;
+    const cola = Paywall.can('annuity-cola');
+    if (cola) annuityInput(row, 'Cola').checked = annuity.cola;
+    annuityInput(row, 'OwnQuote').checked = annuity.ownQuote;
+    if (annuity.ownQuote) annuityInput(row, 'MonthlyAmount').value = formatWithCommas(annuity.monthlyPayment);
+    if (annuity.rateSex) row.dataset.rateSex = annuity.rateSex;
+    // It moves a DIA's start inside its range, so the saved start goes in after it, with its message if it's out of range
+    updateAnnuityRow(row);
+    if (annuity.type === 'dia') annuityInput(row, 'StartDate').value = annuity.startDate;
+    updateColaRule(row);
+    return cola || !annuity.cola;
+}
+
+const savedInputs = SavedInputs.init({
+    form,
+    page: 'runner',
+    read: () => ({ shared: Inputs.readShared(form), runner: readRunnerInputs() }),
+    fill: ({ shared, runner }) => {
+        const left = Inputs.fillShared(form, shared, Paywall.can);
+        if (runner) left.push(...fillRunnerInputs(runner));
+        Inputs.refreshFilled(form);
+        annuityRows().forEach(updateColaRule);
+        updateWithdrawalChanges();
+        refreshAnnuityPayments();
+        updateEarningsTestNote();
+        return left;
+    },
+    // Which dates follow others, and shared links' payments still waiting for their rates
+    keep: () => {
+        const dates = ['employmentStartDate', 'socialSecurityStartDate'].map((name) => form.elements[name]);
+        const chosen = dates.map((input) => input.dataset.chosen);
+        const payments = annuityRows().map((row) => row.dataset.linkPayment);
+        return () => {
+            dates.forEach((input, i) => {
+                if (chosen[i] === undefined) delete input.dataset.chosen;
+                else input.dataset.chosen = chosen[i];
+            });
+            annuityRows().forEach((row, i) => {
+                if (payments[i] === undefined) return;
+                annuityInput(row, 'OwnQuote').checked = false;
+                row.dataset.linkPayment = payments[i];
+            });
+            refreshAnnuityPayments();
+        };
+    },
+});
 
 // Access changed in another tab (paywall.js): the results' notes about the tax detail follow
 document.addEventListener('paywall:change', renderView);

@@ -437,6 +437,8 @@ function renderProgress(progress) {
 optimalForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     optimalSubmit.disabled = true;
+    // A saved file waits: this search's answer goes into the form
+    savedInputs.busy(true);
     // A Free visitor's locked inputs hold their Free values once /api/me has answered (paywall.js)
     await Paywall.ready;
     view = { kind: 'calculating' };
@@ -496,6 +498,7 @@ optimalForm.addEventListener('submit', async (e) => {
         stop();
     } finally {
         optimalSubmit.disabled = false;
+        savedInputs.busy(false);
     }
 });
 
@@ -855,6 +858,110 @@ function initGraduatedChanges() {
     document.addEventListener('i18n:change', renumberChanges);
     renumberChanges();
 }
+
+// --- Saved inputs (#174; saved-inputs.js, inputs-file.js): this page's own inputs, as the file's `optimizer` part. The
+// annuities the Optimizer bought are its answer, not inputs, so they're never saved. ---
+
+const { plainMoney } = Inputs;
+
+// The shared inputs, with the visitor's own mix while the fields show one the Optimizer chose
+function readSharedInputs() {
+    const shared = Inputs.readShared(optimalForm);
+    if (mixShown) {
+        const own = Object.entries(mixShown.user).map(([name, share]) => [name, String(Number((share * 100).toFixed(4)))]);
+        Object.assign(shared.assets, Object.fromEntries(own));
+    }
+    return shared;
+}
+
+function readOptimizerInputs() {
+    const el = optimalForm.elements;
+    return {
+        simulatedMarkets: el['paths'].value,
+        minimumConfidence: el['survivalMin'].value,
+        maximumConfidence: el['survivalMax'].value,
+        chooseMix: el['optimizeMix'].checked,
+        socialSecurity: {
+            at62: plainMoney(el['socialSecurityAt62'].value),
+            at67: plainMoney(el['socialSecurityAt67'].value),
+            at70: plainMoney(el['socialSecurityAt70'].value),
+        },
+        considerAnnuities: el['considerAnnuities'].checked,
+        annuityGender: el['annuitySex'].value,
+        lifePhases: changeRows().map((row) => ({
+            monthlyChange: plainMoney(changeInput(row, 'Change').value),
+            year: changeInput(row, 'Year').value,
+            date: changeInput(row, 'Date').value,
+        })),
+    };
+}
+
+// Fills this page's own inputs, returning the kinds the visitor's tier left out (as Inputs.fillShared)
+function fillOptimizerInputs(own) {
+    const el = optimalForm.elements;
+    const left = [];
+    const { at62, at67, at70 } = own.socialSecurity;
+    el['socialSecurityAt62'].value = formatWithCommas(at62);
+    el['socialSecurityAt67'].value = formatWithCommas(at67);
+    el['socialSecurityAt70'].value = formatWithCommas(at70);
+
+    if (Paywall.can('optimizer-full')) {
+        el['paths'].value = own.simulatedMarkets;
+        el['survivalMin'].value = own.minimumConfidence;
+        el['survivalMax'].value = own.maximumConfidence;
+        el['optimizeMix'].checked = own.chooseMix;
+    } else if (el['paths'].value !== own.simulatedMarkets || !Inputs.sameValue(el['survivalMin'].value, own.minimumConfidence)
+        || !Inputs.sameValue(el['survivalMax'].value, own.maximumConfidence) || el['optimizeMix'].checked !== own.chooseMix) {
+        left.push('optimizerSettings');
+    }
+
+    if (Paywall.can('annuity')) el['considerAnnuities'].checked = own.considerAnnuities;
+    if (Paywall.can('annuity-gender')) el['annuitySex'].value = own.annuityGender;
+    if (el['considerAnnuities'].checked !== own.considerAnnuities || el['annuitySex'].value !== own.annuityGender) left.push('annuityChoice');
+
+    if (Paywall.can('graduated-withdrawals')) {
+        clearChanges();
+        own.lifePhases.forEach((phase) => {
+            const row = addChangeRow({ monthly: phase.monthlyChange, year: phase.year });
+            changeInput(row, 'Date').value = phase.date;
+        });
+    } else if (own.lifePhases.length > 0) {
+        left.push('lifePhaseChanges');
+    }
+    return left;
+}
+
+const savedInputs = SavedInputs.init({
+    form: optimalForm,
+    page: 'optimizer',
+    read: () => ({ shared: readSharedInputs(), optimizer: readOptimizerInputs() }),
+    fill: ({ shared, optimizer }) => {
+        // The file's allocation is the visitor's own, so a chosen mix no longer shows
+        mixShown = null;
+        const left = Inputs.fillShared(optimalForm, shared, Paywall.can);
+        if (optimizer) left.push(...fillOptimizerInputs(optimizer));
+        Inputs.refreshFilled(optimalForm);
+        renderMixNote();
+        checkSurvivalRange();
+        updateChanges();
+        renderPurchaseNotes();
+        return left;
+    },
+    // Whether the job's start follows the plan start, and a mix the Optimizer chose
+    keep: () => {
+        const start = optimalForm.elements['employmentStartDate'];
+        const { chosen } = start.dataset;
+        const mix = mixShown;
+        return () => {
+            if (chosen === undefined) delete start.dataset.chosen;
+            else start.dataset.chosen = chosen;
+            if (!mix) return;
+            mixShown = mix;
+            Inputs.setAllocation(optimalForm, mix.chosen);
+            renderMixNote();
+        };
+    },
+});
 
 // Access changed in another tab (paywall.js): the teaser card's note follows
 document.addEventListener('paywall:change', render);
