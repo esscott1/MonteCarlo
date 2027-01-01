@@ -114,9 +114,12 @@ app.MapPost("/api/run", async (
 
     var parameters = request.ToParameters();
     var output = MonteCarloEngine.Run(parameters);
-    return access.Can(Features.TaxDetail)
+    bool taxDetail = access.Can(Features.TaxDetail), classReturns = access.Can(Features.Game);
+    return taxDetail && classReturns
         ? Results.Ok(new RunResponse(parameters, output))
-        : FreeRunView.Result(parameters, output, jsonOptions.Value.SerializerOptions, freeDefaults.CurrentValue.TaxDetailTeaserYears);
+        : FreeRunView.Result(
+            parameters, output, jsonOptions.Value.SerializerOptions,
+            taxDetail ? null : freeDefaults.CurrentValue.TaxDetailTeaserYears, classReturns);
 });
 
 // The Optimal page: the annual spending that survives 80-85% of market paths per investment scenario, and the

@@ -10,7 +10,7 @@ import vm from 'node:vm';
 const script = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'MonteCarloSimulation.Web', 'wwwroot', 'run-story.js');
 const context = { window: {}, I18n: { translateServerMessage: (m) => `translated: ${m}` } };
 vm.runInNewContext(readFileSync(script, 'utf8'), context);
-const { yearShortfall, facts, survival, markets, tip } = context.window.RunStory;
+const { yearShortfall, ranked, at, facts, survival, markets, tip } = context.window.RunStory;
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 // A year as /api/run reports it, with only what the story reads
@@ -112,4 +112,18 @@ test('after a hand-off with another range, the tip compares with the range chose
 test('a run that didn\'t happen is reported as such, with the server\'s first message translated', () => {
     assert.deepEqual(plain(facts({ kind: 'errors', errors: { years: ['Years must be positive.'] } })), { ok: false, message: 'translated: Years must be positive.' });
     assert.deepEqual(plain(facts({ kind: 'failed', message: 'offline' })), { ok: false, message: 'offline' });
+});
+
+test('the ranking runs from the soonest shortfall to the highest ending balance, and leaves the runs as they were', () => {
+    const runs = view(4).output.result.runs;
+    const shuffled = [runs[7], runs[2], runs[9], runs[0], runs[5], runs[3], runs[8], runs[1], runs[6], runs[4]];
+    const before = [...shuffled];
+    const order = ranked(shuffled);
+    assert.equal(order.length, runs.length);
+    order.forEach((run, i) => assert.equal(run, runs[i]));
+    assert.deepEqual(shuffled, before);
+    assert.equal(at(runs, 0.5), runs[4]);
+    assert.equal(at(runs, 0.1), runs[0]);
+    assert.equal(at(runs, 0.9), runs[8]);
+    assert.equal(at([runs[3]], 0.5), runs[3]);
 });

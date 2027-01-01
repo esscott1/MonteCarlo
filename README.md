@@ -256,6 +256,13 @@ instead.
   IRMAA, Roth conversions and who paid) for each run's first 3 years only, as a preview in lighter grey with the Plus
   badge, and each year's tax totals after that ([FreeRunView.cs](MonteCarloSimulation.Web/FreeRunView.cs);
   `FreeDefaults:TaxDetailTeaserYears`).
+- **The Game tab** (Scenario runner, beside the chart's Graph tab) plays one simulated market of the last results as a
+  road trip, a year at a time: the car is the plan, each mile marker a year with what was spent, the speedometer the
+  monthly spending against the plan, the charge gauge the balance as a share of the start, and signs for the year's
+  stock, bond and cash returns, each life phase and each event. A market that falls short ends with the car stopped.
+  Plus and Pro (the `game` feature) choose among the worst case, the 10th, 50th and 90th percentiles and the best
+  case, ranked as the results summary ranks them. A Free visitor sees the first 3 years of the 50th percentile, without
+  the returns or event signs, and each year's three returns are sent only to visitors with the feature.
 - **The Free Optimizer** runs 167 simulated markets and takes one Social Security amount, the benefit at 67; the
   amounts at 62 and 70 follow SSA's rules (70% and 124% of it). Its answer is a teaser: the recommended monthly spend
   as a $500 range ("about $6,000–$6,500 a month"), without the exact amount, the best claiming age, the comparison of

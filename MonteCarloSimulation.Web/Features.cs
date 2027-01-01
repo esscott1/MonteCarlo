@@ -18,9 +18,12 @@ namespace MonteCarloSimulation.Web
         public const string AnnuityGender = "annuity-gender";
         // The Life Phases tab's events, on both pages (the id is from when the tab was Graduated Withdrawals)
         public const string GraduatedWithdrawals = "graduated-withdrawals";
+        // The Scenario runner's Game tab (one run played as a road trip), and each year's stock, bond and cash returns in
+        // the run results, which its road signs show
+        public const string Game = "game";
 
         public static IReadOnlyList<string> All { get; } =
-            [AccountBasisSplit, RothConversions, CustomReturns, StandardDeduction, Inheritance, TaxDetail, OptimizerFull, Annuity, AnnuityCola, AnnuityGender, GraduatedWithdrawals];
+            [AccountBasisSplit, RothConversions, CustomReturns, StandardDeduction, Inheritance, TaxDetail, OptimizerFull, Annuity, AnnuityCola, AnnuityGender, GraduatedWithdrawals, Game];
     }
 
     public enum Tier { Free, Plus, Pro }

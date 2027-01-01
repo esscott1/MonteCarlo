@@ -30,15 +30,24 @@ namespace MonteCarloSimulation.Core
         }
 
         // One year's blended return: three standard normals, the bond one correlated with the stock one.
-        internal double DrawReturn(Random random)
+        internal double DrawReturn(Random random) => DrawReturn(random, out _);
+
+        // The same draw, also handing back each class's return for the year (the run's year-by-year report keeps them).
+        // The blend is the same arithmetic in the same order as ever - each class's return, times its weight, summed
+        // left to right - so it is bit-identical whether or not the caller keeps the three.
+        internal double DrawReturn(Random random, out ClassReturns classes)
         {
             double stockZ = RunSimulator.StandardNormal(random);
             double bondZ = StockBondCorrelation * stockZ
                 + Math.Sqrt(1 - StockBondCorrelation * StockBondCorrelation) * RunSimulator.StandardNormal(random);
             double cashZ = RunSimulator.StandardNormal(random);
-            return StockWeight * (StockMean + StockStdDev * stockZ)
-                + BondWeight * (BondMean + BondStdDev * bondZ)
-                + CashWeight * (CashMean + CashStdDev * cashZ);
+            classes = new ClassReturns(StockMean + StockStdDev * stockZ, BondMean + BondStdDev * bondZ, CashMean + CashStdDev * cashZ);
+            return StockWeight * classes.Stock
+                + BondWeight * classes.Bond
+                + CashWeight * classes.Cash;
         }
     }
+
+    // One year's annual return for each asset class (fractions), as AssetMix.DrawReturn drew them.
+    internal readonly record struct ClassReturns(double Stock, double Bond, double Cash);
 }

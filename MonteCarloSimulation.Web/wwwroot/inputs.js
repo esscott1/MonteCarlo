@@ -504,8 +504,9 @@ window.Inputs = (() => {
 
     // --- The tabs: click or arrow keys to switch, the choice remembered (per page) for the next visit ---
 
+    // The inputs tile's tabs only (.tabs-tile): the Scenario runner's chart tile, inside the same form, has its own two
     function selectTab(form, storageKey, tab, focus) {
-        form.querySelectorAll('[role="tab"]').forEach((other) => {
+        form.querySelectorAll('.tabs-tile [role="tab"]').forEach((other) => {
             const selected = other === tab;
             other.setAttribute('aria-selected', String(selected));
             other.tabIndex = selected ? 0 : -1;
@@ -516,7 +517,7 @@ window.Inputs = (() => {
     }
 
     function initTabs(form, storageKey) {
-        const tabs = [...form.querySelectorAll('[role="tab"]')];
+        const tabs = [...form.querySelectorAll('.tabs-tile [role="tab"]')];
         tabs.forEach((tab, i) => {
             tab.addEventListener('click', () => selectTab(form, storageKey, tab, false));
             tab.addEventListener('keydown', (e) => {

@@ -805,6 +805,37 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.All(FreeRunView.TaxDetailFields, field => Assert.True(year.TryGetProperty(field, out _), field));
         }
 
+        // The Game tab's road signs: each year's stock, bond and cash returns, for a visitor with the game feature only
+        [Fact]
+        public async Task APlusVisitorsRun_HasEachYearsClassReturns_AndAFreeVisitorsHasNone()
+        {
+            using var app = App();
+            string cookie = await UnlockAsync(Client(app), "plus", PlusCode);
+            static IEnumerable<JsonElement> Years(JsonDocument body) =>
+                body.RootElement.GetProperty("output").GetProperty("result").GetProperty("runs").EnumerateArray()
+                    .SelectMany(run => run.GetProperty("years").EnumerateArray());
+
+            using var plusResponse = await PostAsync(app, "/api/run", FreeRunRequest(), cookie);
+            using var plus = JsonDocument.Parse(await plusResponse.Content.ReadAsStringAsync());
+            Assert.All(Years(plus), year => Assert.All(FreeRunView.ClassReturnFields, field => Assert.True(year.TryGetProperty(field, out _), field)));
+
+            using var freeResponse = await PostAsync(app, "/api/run", FreeRunRequest());
+            using var free = JsonDocument.Parse(await freeResponse.Content.ReadAsStringAsync());
+            Assert.NotEmpty(Years(free));
+            Assert.All(Years(free), year => Assert.All(FreeRunView.ClassReturnFields, field => Assert.False(year.TryGetProperty(field, out _), field)));
+        }
+
+        [Fact]
+        public async Task TheGameFeature_IsPlusAndPros()
+        {
+            using var app = App();
+            var client = Client(app);
+            string cookie = await UnlockAsync(client, "plus", PlusCode);
+
+            Assert.Contains("game", Strings((await MeAsync(client, cookie)).GetProperty("features")));
+            Assert.DoesNotContain("game", Strings((await MeAsync(client)).GetProperty("features")));
+        }
+
         // --- The Free Optimizer ---
 
         // The Optimal page's request with a Free visitor's values, its accounts already split by the Free shares

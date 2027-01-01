@@ -89,7 +89,18 @@ namespace MonteCarloSimulation.Core
 
             foreach (var retirementYear in timeline)
             {
-                double rate = random is not null ? DrawReturn(parameters, random) : returns[retirementYear.Index];
+                // The report keeps each asset class's return; the draws are the same either way
+                ClassReturns? classes = null;
+                double rate;
+                if (random is null)
+                    rate = returns[retirementYear.Index];
+                else if (years is not null && parameters.AssetMix is { } mix)
+                {
+                    rate = mix.DrawReturn(random, out var drawn);
+                    classes = drawn;
+                }
+                else
+                    rate = DrawReturn(parameters, random);
                 double? lookbackMagi = retirementYear.Index >= MedicareIrmaa.LookbackYears ? magiTwoYearsAgo : null;
 
                 var step = SimulateYear(
@@ -97,7 +108,7 @@ namespace MonteCarloSimulation.Core
                     BridgeNeed(parameters, timeline, retirementYear), lookbackMagi, rate, shares);
                 magiTwoYearsAgo = magiLastYear;
                 magiLastYear = step.Magi;
-                years?.Add(Report(retirementYear, rate, step, accounts, shares));
+                years?.Add(Report(retirementYear, rate, classes, step, accounts, shares));
 
                 // A run fails the instant any bucket (or the total) goes negative, or the eligible buckets
                 // can't cover the year's need - even while age-locked money keeps the total positive.
@@ -266,7 +277,8 @@ namespace MonteCarloSimulation.Core
         }
 
         // The year-by-year report for a year SimulateYear just advanced: `accounts` hold its year-end balances.
-        private static RunYearDetail Report(RetirementYear year, double rate, in YearStep step, Accounts accounts, double[]? shares)
+        private static RunYearDetail Report(
+            RetirementYear year, double rate, ClassReturns? classes, in YearStep step, Accounts accounts, double[]? shares)
         {
             var taxYear = year.TaxYear;
             var plan = step.Plan;
@@ -316,6 +328,9 @@ namespace MonteCarloSimulation.Core
                 CalendarYear = year.CalendarYear,
                 YearFraction = year.Fraction,
                 RateOfReturn = rate,
+                StockReturn = classes?.Stock,
+                BondReturn = classes?.Bond,
+                CashReturn = classes?.Cash,
                 ReturnAmount = returnAmount,
                 Withdrawal = step.Spending,
                 TaxableWithdrawal = taxDeferredWithdrawal,

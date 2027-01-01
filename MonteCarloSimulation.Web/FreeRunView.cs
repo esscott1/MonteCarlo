@@ -12,6 +12,9 @@ namespace MonteCarloSimulation.Web
     // which account paid and the balances stay.
     // "taxDetail": false and "taxDetailYears" tell the page.
     //
+    // And for a visitor without the game feature: the same response without each year's stock, bond and cash returns
+    // (ClassReturnFields), in every year. The two features are independent, so either can be left out alone.
+    //
     // The detail is left out as the response is written, in one pass: a type-info modifier skips those properties. (It
     // used to be serialized into a JsonNode tree, trimmed and serialized again, which cost several times the response.)
     public static class FreeRunView
@@ -37,32 +40,57 @@ namespace MonteCarloSimulation.Web
             nameof(RunYearDetail.WageTax),
         }.Select(JsonNamingPolicy.CamelCase.ConvertName).ToArray();
 
+        // Each year's return per asset class: left out of every year without the game feature
+        public static IReadOnlyList<string> ClassReturnFields { get; } = new[]
+        {
+            nameof(RunYearDetail.StockReturn),
+            nameof(RunYearDetail.BondReturn),
+            nameof(RunYearDetail.CashReturn),
+        }.Select(JsonNamingPolicy.CamelCase.ConvertName).ToArray();
+
         private static readonly string LifetimeIrmaa = JsonNamingPolicy.CamelCase.ConvertName(nameof(RunSummary.LifetimeIrmaaSurcharges));
 
-        public static IResult Result(SimulationParameters parameters, SimulationRunOutput output, JsonSerializerOptions appOptions, int teaserYears) =>
-            Results.Json(new FreeRunResponse(parameters, output, TaxDetail: false, teaserYears), OptionsFor(appOptions, teaserYears));
+        // The response for a visitor missing either feature. teaserYears: how many of each run's first years keep the tax
+        // detail, or null for a visitor with the tax-detail feature (all of it stays, and the response has no flags).
+        public static IResult Result(
+            SimulationParameters parameters, SimulationRunOutput output, JsonSerializerOptions appOptions, int? teaserYears, bool classReturns)
+        {
+            var options = OptionsFor(appOptions, teaserYears, classReturns);
+            return teaserYears is int years
+                ? Results.Json(new FreeRunResponse(parameters, output, TaxDetail: false, years), options)
+                : Results.Json(new TrimmedRunResponse(parameters, output), options);
+        }
 
-        // The options a Free response is written with: the app's plus the modifier. Built once per (app options, teaser
-        // years): options are costly to build, and the teaser setting can change while the app runs.
-        private static readonly ConcurrentDictionary<(JsonSerializerOptions AppOptions, int TeaserYears), JsonSerializerOptions> Options = new();
+        // The options such a response is written with: the app's plus the modifier. Built once per (app options, teaser
+        // years, class returns): options are costly to build, and the teaser setting can change while the app runs.
+        private static readonly ConcurrentDictionary<(JsonSerializerOptions AppOptions, int? TeaserYears, bool ClassReturns), JsonSerializerOptions> Options = new();
 
+        // A Free visitor's: the tax detail after the teaser years and the class returns both left out
         public static JsonSerializerOptions OptionsFor(JsonSerializerOptions appOptions, int teaserYears) =>
-            Options.GetOrAdd((appOptions, teaserYears), key => new JsonSerializerOptions(key.AppOptions)
+            OptionsFor(appOptions, teaserYears, classReturns: false);
+
+        public static JsonSerializerOptions OptionsFor(JsonSerializerOptions appOptions, int? teaserYears, bool classReturns) =>
+            Options.GetOrAdd((appOptions, teaserYears, classReturns), key => new JsonSerializerOptions(key.AppOptions)
             {
                 TypeInfoResolver = (key.AppOptions.TypeInfoResolver ?? new DefaultJsonTypeInfoResolver())
-                    .WithAddedModifier(info => LeaveOutDetail(info, key.TeaserYears))
+                    .WithAddedModifier(info => LeaveOutDetail(info, key.TeaserYears, key.ClassReturns))
             });
 
-        // A year from the teaser on (model year 0 is the retirement year) loses its detail, and a run its lifetime IRMAA
-        private static void LeaveOutDetail(JsonTypeInfo info, int teaserYears)
+        // Without the tax detail, a year from the teaser on (model year 0 is the retirement year) loses it, and a run its
+        // lifetime IRMAA; without the class returns, every year loses them
+        private static void LeaveOutDetail(JsonTypeInfo info, int? teaserYears, bool classReturns)
         {
             if (info.Type == typeof(RunYearDetail))
             {
                 foreach (var property in info.Properties)
-                    if (TaxDetailFields.Contains(property.Name)) // the JSON (camelCase) name
-                        property.ShouldSerialize = (year, _) => ((RunYearDetail)year).Year < teaserYears;
+                {
+                    if (teaserYears is int years && TaxDetailFields.Contains(property.Name)) // the JSON (camelCase) name
+                        property.ShouldSerialize = (year, _) => ((RunYearDetail)year).Year < years;
+                    else if (!classReturns && ClassReturnFields.Contains(property.Name))
+                        property.ShouldSerialize = (_, _) => false;
+                }
             }
-            else if (info.Type == typeof(RunSummary))
+            else if (info.Type == typeof(RunSummary) && teaserYears is not null)
             {
                 foreach (var property in info.Properties)
                     if (property.Name == LifetimeIrmaa)
@@ -70,6 +98,10 @@ namespace MonteCarloSimulation.Web
             }
         }
     }
+
+    // What /api/run sends a visitor with the tax-detail feature but not the game feature: the plain response, written
+    // through FreeRunView's options so the class returns are left out
+    public sealed record TrimmedRunResponse(SimulationParameters Parameters, SimulationRunOutput Output);
 
     // What /api/run sends a visitor without the tax-detail feature: the run's parameters and output (written through
     // FreeRunView's options) and the two flags the page reads

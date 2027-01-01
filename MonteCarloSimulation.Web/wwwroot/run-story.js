@@ -22,6 +22,16 @@ window.RunStory = (() => {
         return { need, wages, ss, annuity, net: wages + ss + annuity, short, share: need > 0 ? short / need : 0 };
     }
 
+    // The runs from the weakest market to the strongest: ranked by how soon they fell short, then by what they ended with.
+    // The summary's two markets and the Game tab's market buttons (game-trip.js) both pick from this order.
+    function ranked(runs) {
+        const severity = (run) => (run.failed ? run.years.length : Number.MAX_SAFE_INTEGER);
+        return [...runs].sort((a, b) => severity(a) - severity(b) || a.endingBalance - b.endingBalance);
+    }
+
+    // The run a share of the way through that order: 0.5 a typical market, 0.1 the weakest 10%
+    const at = (order, share) => order[Math.floor((order.length - 1) * share)];
+
     // A finished run (app.js's view) as facts; { ok: false, message } when it didn't run
     function facts(view) {
         if (view?.kind === 'errors') {
@@ -37,10 +47,9 @@ window.RunStory = (() => {
         // A typical market and the weakest 10%: the runs at the 50th and 10th percentiles, ranked by how soon they fell
         // short, then by what they ended with. One that fell short says when and by how much in that year (as its year
         // table says); the money doesn't run dry, since Social Security and any annuity pay on
-        const severity = (run) => (run.failed ? run.years.length : Number.MAX_SAFE_INTEGER);
-        const ranked = [...o.result.runs].sort((a, b) => severity(a) - severity(b) || a.endingBalance - b.endingBalance);
+        const order = ranked(o.result.runs);
         const shortAt = (share) => {
-            const run = ranked[Math.floor((ranked.length - 1) * share)];
+            const run = at(order, share);
             if (!run?.failed) return { year: null, age: null, short: null, share: null };
             const year = run.years[run.years.length - 1];
             const s = yearShortfall(year);
@@ -117,5 +126,5 @@ window.RunStory = (() => {
         return say(['story.tip.lowerChosen', 'story.tip.inRangeChosen', 'story.tip.moreChosen'][level], { amount: money(f.monthly), min, max });
     }
 
-    return { yearShortfall, facts, survival, markets, tip };
+    return { yearShortfall, ranked, at, facts, survival, markets, tip };
 })();

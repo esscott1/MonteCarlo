@@ -2318,6 +2318,9 @@ initSocialSecurityDefault();
 initEmployment();
 // Every date field's range and message (inputs.js); an annuity row's ranges also depend on the row
 SpendingEvents.init(form);
+// The chart tile's Graph and Game tabs (game.js). The chart is drawn for its box's width, which it lacks while the Game
+// tab shows, so coming back to Graph draws it again.
+Game.init({ formatMoney: formatCurrency, onShowGraph: renderChart });
 Inputs.initDateFields(form, { facts: (input) => { const row = input.closest('.annuity-row'); return row ? annuityDateFacts(row) : {}; } });
 initAnnuity();
 initAnnuityPayments();
