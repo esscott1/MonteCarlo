@@ -1,9 +1,10 @@
 // The Life Phases tab, the same on the Scenario Runner and the Spending Optimizer (#167). Its phases are names with dates,
 // for every visitor; they never change a result or reach the server. Its events (Plus) are dated changes in monthly
-// spending: a mortgage paid off, Medicare starting, or one the visitor names, each in today's dollars or in the actual
-// dollars of its date. Dates and arithmetic are life-phases.js's; text comes from i18n.js (t).
+// spending: a mortgage paid off, Medicare starting, later-life care, or one the visitor names, each in today's dollars or
+// in the actual dollars of its date. Beside each entered date is the visitor's age on it (#189), a second way to enter the
+// same date: it is worked out from the date and the birthdate, and never read, saved or sent. Dates and arithmetic are life-phases.js's; text comes from i18n.js (t).
 //
-// A row's inputs are named by its place: eventDate0, eventChange0, eventName0, eventPremium1, eventCosts1,
+// A row's inputs are named by its place: eventDate0, eventAge0, eventChange0, eventName0, eventPremium1, eventCosts1,
 // eventFutureDollars0. Everything shown follows the form through refresh, which Inputs.refreshDateFields calls.
 window.SpendingEvents = (() => {
     const MAX_EVENTS = 7; // Core's SpendingEvent.MaxEvents
@@ -11,6 +12,7 @@ window.SpendingEvents = (() => {
     const KIND_NAMES = {
         mortgage: () => t('phases.kind.mortgage'),
         medicare: () => t('phases.kind.medicare'),
+        care: () => t('phases.kind.care'),
         other: () => t('phases.kind.other'),
     };
     const AGE_FIELDS = ['slowGoAge', 'laterLifeAge'];
@@ -134,6 +136,44 @@ window.SpendingEvents = (() => {
         flag.hidden = !wrong;
     }
 
+    // --- An event's age, beside its date ---
+
+    const birthdate = () => form.elements['birthdate'].value;
+    const follows = (row) => row.dataset.follows === 'true';
+
+    // The age the row's date gives, written unless the visitor is typing one (`always`: even then). Without a birthdate
+    // there's no age to show or type.
+    function showAge(row, always = false) {
+        const age = input(row, 'Age');
+        if (!age) return;
+        const known = DateFields.isPlausible(birthdate());
+        if (age.disabled === known) age.disabled = !known;
+        if (!always && document.activeElement === age) return;
+        const text = String((known ? LifePhases.nearestAge(birthdate(), input(row, 'Date').value) : null) ?? '');
+        if (age.value !== text) age.value = text;
+    }
+
+    // A typed age's birthday becomes the row's date; anything but a whole number changes nothing
+    function applyAge(row) {
+        const text = input(row, 'Age').value.trim();
+        const date = /^\d{1,3}$/.test(text) ? LifePhases.dateAtAge(birthdate(), Number(text)) : null;
+        if (date) input(row, 'Date').value = date;
+    }
+
+    // A Later-life care event added from the list starts at the tab's Later-life care age, and goes on following it (and
+    // the birthdate) until the visitor types its date or age. Inputs.refreshDateFields calls this first, so the date it
+    // checks is the one the row ends up with.
+    function follow() {
+        if (!form) return;
+        const checked = checkAges(plan());
+        if (checked.ages) ages = checked.ages;
+        const current = plan();
+        rows().filter(follows).forEach((row) => {
+            const date = LifePhases.careDate(current);
+            if (date && document.activeElement !== input(row, 'Age')) Inputs.setDate(input(row, 'Date'), date);
+        });
+    }
+
     function titleOf(event) {
         return event.kind === 'other' && event.name?.trim() ? event.name.trim() : KIND_NAMES[event.kind]();
     }
@@ -147,15 +187,20 @@ window.SpendingEvents = (() => {
             setText(row.querySelector('.event-title'), t('phases.event.title', { n: i + 1, name: titleOf({ kind: kindOf(row), name: name?.value }) }));
             if (name) name.setCustomValidity(name.value !== '' && name.value.trim() === '' ? t('phases.event.nameRequired') : '');
             if (kindOf(row) === 'medicare') refreshMedicare(row, current);
+            showAge(row);
         });
         form.querySelector('#event-none').hidden = all.length > 0;
         form.querySelector('#event-adder').hidden = all.length >= MAX_EVENTS;
-        // Medicare starts once, and only for someone under 65 when the plan starts
+        // Medicare starts once, and only for someone under 65 when the plan starts; later-life care is added once
         const choice = form.querySelector('#event-kind');
-        const medicare = choice.querySelector('option[value="medicare"]');
-        medicare.disabled = all.some((row) => kindOf(row) === 'medicare') || !LifePhases.medicareApplies(current);
-        medicare.hidden = medicare.disabled;
-        if (medicare.disabled && choice.value === 'medicare') choice.value = 'mortgage';
+        const once = (kind, applies) => {
+            const option = choice.querySelector(`option[value="${kind}"]`);
+            option.disabled = all.some((row) => kindOf(row) === kind) || !applies;
+            option.hidden = option.disabled;
+            if (option.disabled && choice.value === kind) choice.value = 'mortgage';
+        };
+        once('medicare', LifePhases.medicareApplies(current));
+        once('care', true);
     }
 
     function refresh() {
@@ -179,6 +224,7 @@ window.SpendingEvents = (() => {
             row.dataset.ownCosts = 'true';
         }
         if (values.futureDollars !== undefined) input(row, 'FutureDollars').checked = values.futureDollars;
+        if (kind === 'care' && values.followsAge) row.dataset.follows = 'true';
         form.querySelector('#event-rows').append(row);
         row.querySelectorAll('.money-input').forEach(Inputs.initMoneyInput);
         refreshEvents();
@@ -227,7 +273,10 @@ window.SpendingEvents = (() => {
             const futureDollars = input(row, 'FutureDollars').checked;
             const text = (field) => Inputs.plainMoney(input(row, field).value);
             if (kind === 'medicare') return { kind, premium: text('Premium'), ...(followsEstimate(row) ? {} : { costs: text('Costs') }), futureDollars };
-            return { kind, ...(kind === 'other' ? { name: input(row, 'Name').value } : {}), date: input(row, 'Date').value, monthlyChange: text('Change'), futureDollars };
+            return {
+                kind, ...(kind === 'other' ? { name: input(row, 'Name').value } : {}), date: input(row, 'Date').value, monthlyChange: text('Change'), futureDollars,
+                ...(kind === 'care' ? { followsAge: follows(row) } : {}),
+            };
         }),
     });
 
@@ -260,8 +309,12 @@ window.SpendingEvents = (() => {
         for (const type of ['input', 'change']) choice.addEventListener(type, (e) => e.stopPropagation());
         add.addEventListener('click', () => {
             if (rows().length >= MAX_EVENTS) return;
-            const row = addRow(choice.value);
+            // One added from the list follows the tab's Later-life care age; one from a file, a link or a hand-off keeps its date
+            const row = addRow(choice.value, choice.value === 'care' ? { followsAge: true } : {});
             Inputs.refreshDateFields(form, { quiet: true });
+            // A date it starts with that's outside the plan says so at once
+            const date = input(row, 'Date');
+            if (date?.validationMessage && date.value) Inputs.refreshDateFields(form, { left: date });
             row.querySelector('input').focus();
         });
         const list = form.querySelector('#event-rows');
@@ -272,6 +325,17 @@ window.SpendingEvents = (() => {
             Inputs.refreshDateFields(form);
             add.focus();
         });
+        // An age sets the date as it's typed (from its second digit: no plan holds an age under 10) and when it's left,
+        // before the form's own listener checks the dates. Either one typed is the visitor's own, so the row stops following.
+        const ageRow = (target) => (target.name?.startsWith('eventAge') ? target.closest('.event-row') : null);
+        list.addEventListener('input', (e) => {
+            const row = e.target.closest('.event-row');
+            if (!row || !/^event(Age|Date)/.test(e.target.name ?? '')) return;
+            delete row.dataset.follows;
+            if (ageRow(e.target) && e.target.value.trim().length > 1) applyAge(row);
+        });
+        list.addEventListener('change', (e) => { const row = ageRow(e.target); if (row) applyAge(row); });
+        list.addEventListener('focusout', (e) => { const row = ageRow(e.target); if (row) showAge(row, true); });
         // Typed costs are the visitor's own; left empty, they go back to the estimate
         const costsRow = (target) => (target.name?.startsWith('eventCosts') ? target.closest('.event-row') : null);
         list.addEventListener('input', (e) => { const row = costsRow(e.target); if (row) row.dataset.ownCosts = 'true'; });
@@ -292,5 +356,5 @@ window.SpendingEvents = (() => {
         });
     }
 
-    return { MAX_EVENTS, FEATURE, init, refresh, read, fill, phaseAges, setPhaseAges, readForFile, fillFromFile, lines, belowZero };
+    return { MAX_EVENTS, FEATURE, init, refresh, follow, read, fill, phaseAges, setPhaseAges, readForFile, fillFromFile, lines, belowZero };
 })();

@@ -1,0 +1,87 @@
+{
+  "format": "financial-freedom-planner-inputs",
+  "version": 3,
+  "page": "optimizer",
+  "saved": "2027-01-15",
+  "inputs": {
+    "shared": {
+      "balancesAsOf": "2027-01-01",
+      "birthdate": "1969-07-07",
+      "filingStatus": "single",
+      "planThroughAge": "95",
+      "assets": {
+        "stockAllocation": "60",
+        "stockReturn": "8",
+        "stockStdDev": "19",
+        "bondAllocation": "30",
+        "bondReturn": "4.5",
+        "bondStdDev": "4",
+        "cashAllocation": "10",
+        "cashReturn": "3.5",
+        "cashStdDev": "1",
+        "stockBondCorrelation": "0.1"
+      },
+      "taxDeferred": "500000",
+      "roth": {
+        "basis": "30000",
+        "gain": "7500"
+      },
+      "brokerage": {
+        "basis": "200000",
+        "gain": "250000"
+      },
+      "allowRothConversions": true,
+      "moneyArriving": [
+        {
+          "amount": "250000",
+          "years": "5",
+          "kind": "afterTax"
+        }
+      ],
+      "job": {
+        "monthlyPay": "5000",
+        "startDate": "2027-01-01",
+        "lastDay": "2030-06-30"
+      },
+      "standardDeduction": "16000",
+      "lifePhases": {
+        "slowGoAge": "72",
+        "laterLifeAge": "88"
+      },
+      "events": [
+        {
+          "kind": "other",
+          "name": "Travel",
+          "date": "2030-01-01",
+          "monthlyChange": "300",
+          "futureDollars": false
+        },
+        {
+          "kind": "medicare",
+          "premium": "0",
+          "futureDollars": false
+        },
+        {
+          "kind": "care",
+          "date": "2054-07-07",
+          "monthlyChange": "1000",
+          "futureDollars": true,
+          "followsAge": true
+        }
+      ]
+    },
+    "optimizer": {
+      "simulatedMarkets": "500",
+      "minimumConfidence": "80",
+      "maximumConfidence": "85",
+      "chooseMix": false,
+      "socialSecurity": {
+        "at62": "2500",
+        "at67": "3600",
+        "at70": "4500"
+      },
+      "considerAnnuities": true,
+      "annuityGender": "male"
+    }
+  }
+}

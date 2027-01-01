@@ -47,6 +47,9 @@ namespace MonteCarloSimulation.Web.Tests
             new() { Kind = "medicare", Date = date ?? new DateOnly(2034, 7, 1), Premium = premium, Costs = costs };
         private static SpendingEventRequest Other(string? name = "Travel", double change = 300) =>
             new() { Kind = "other", Name = name, Date = new DateOnly(2030, 1, 1), MonthlyChange = change };
+        // Later-life care (#189), as the page adds it: from the 85th birthday, in the dollars of that day
+        private static SpendingEventRequest Care(DateOnly? date = null, double change = 1_000) =>
+            new() { Kind = "care", Date = date ?? new DateOnly(2054, 7, 7), MonthlyChange = change, FutureDollars = true };
 
         private JsonSerializerOptions AppJsonOptions => factory.Services.GetRequiredService<IOptions<JsonOptions>>().Value.SerializerOptions;
 
@@ -121,13 +124,41 @@ namespace MonteCarloSimulation.Web.Tests
         }
 
         [Fact]
+        public void LaterLifeCare_IsAnOrdinaryEventToTheEngine_AndAddedOnlyOnce()
+        {
+            var care = Request(Care()).ToParameters().SpendingEvents;
+            Assert.Equal([new Core.SpendingEvent(new DateOnly(2054, 7, 7), 12_000, true)], care);
+            // Exactly what an event the visitor names gives the engine for the same date, amount and dollars
+            var named = new SpendingEventRequest { Kind = "other", Name = "Care", Date = new DateOnly(2054, 7, 7), MonthlyChange = 1_000, FutureDollars = true };
+            Assert.Equal(Request(named).ToParameters().SpendingEvents, care);
+
+            Assert.Empty(Request(Care(), Mortgage(), Medicare()).Validate());
+            Assert.Equal("Later-life care can be added only once.", Request(Care(), Care()).Validate()["spendingEvents"]);
+            // Its date is checked like a mortgage's: the plan ends on March 15, 2065
+            Assert.Empty(Request(Care(new DateOnly(2065, 3, 14))).Validate());
+            Assert.Equal("The event must fall inside the plan.", Request(Care(new DateOnly(2065, 3, 15))).Validate()["spendingEvents[0].date"]);
+            Assert.Equal("Enter the event's date.", Request(new SpendingEventRequest { Kind = "care", MonthlyChange = 1_000 }).Validate()["spendingEvents[0].date"]);
+        }
+
+        [Fact]
+        public async Task LaterLifeCare_Runs_AndTwoAreA400()
+        {
+            await RunAsync(Request(Care(), Mortgage()));
+
+            using var response = await PostAsync("/api/run", Request(Care(), Care()));
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            Assert.Equal("Later-life care can be added only once.", body.RootElement.GetProperty("errors").GetProperty("spendingEvents")[0].GetString());
+        }
+
+        [Fact]
         public void Validate_ChecksEachField()
         {
             void Refused(SpendingEventRequest? row, string field, string message) =>
                 Assert.Equal(message, Request(row!).Validate()[$"spendingEvents[0].{field}"]);
 
-            Refused(null, "kind", "Must be mortgage, medicare or other.");
-            Refused(new() { Kind = "college", Date = new DateOnly(2030, 1, 1) }, "kind", "Must be mortgage, medicare or other.");
+            Refused(null, "kind", "Must be mortgage, medicare, other or care.");
+            Refused(new() { Kind = "college", Date = new DateOnly(2030, 1, 1) }, "kind", "Must be mortgage, medicare, other or care.");
             Refused(new() { Kind = "mortgage", MonthlyChange = -500 }, "date", "Enter the event's date.");
             Refused(Mortgage(change: double.NaN), "monthlyChange", "Must be a number.");
             Refused(Medicare(premium: -1), "premium", "Must be non-negative.");

@@ -122,3 +122,45 @@ test("an event's monthly change: Medicare's is its costs less the premium that e
     assert.equal(LifePhases.monthlyChange({ kind: 'medicare', premium: 0, costs: 432 }), 432);
     assert.equal(LifePhases.monthlyChange({ kind: 'other', monthlyChange: 300 }), 300);
 });
+
+// --- An event's age beside its date (#189) ---
+
+test('an age gives the birthday at that age', () => {
+    assert.equal(LifePhases.dateAtAge('1969-07-07', 72), '2041-07-07');
+    assert.equal(LifePhases.dateAtAge('1968-02-29', 73), '2041-02-28');
+    assert.equal(LifePhases.dateAtAge('1968-02-29', 76), '2044-02-29');
+    for (const [birthdate, age] of [['', 72], ['0069-07-07', 72], ['1969-07-07', 72.5], ['1969-07-07', -1], ['1969-07-07', NaN]]) {
+        assert.equal(LifePhases.dateAtAge(birthdate, age), null, `${birthdate} ${age}`);
+    }
+});
+
+test('a date gives the nearest whole age', () => {
+    const age = (date) => LifePhases.nearestAge('1969-07-07', date);
+    assert.equal(age('2041-07-07'), 72, 'the birthday itself');
+    assert.equal(age('2041-07-06'), 72, 'the day before it');
+    assert.equal(age('2041-07-08'), 72, 'the day after it');
+    assert.equal(age('2041-03-01'), 72, 'nearer the next birthday');
+    assert.equal(age('2040-10-01'), 71, 'nearer the last birthday');
+    assert.equal(age('2041-01-04'), 71, 'just short of halfway');
+    assert.equal(age('2041-01-07'), 72, 'just past halfway');
+});
+
+test('the age a date shows gives back that age', () => {
+    for (const date of ['2041-07-07', '2041-03-01', '2040-10-01', '2054-12-31', '2027-03-15']) {
+        const age = LifePhases.nearestAge('1969-07-07', date);
+        assert.equal(LifePhases.nearestAge('1969-07-07', LifePhases.dateAtAge('1969-07-07', age)), age, date);
+    }
+});
+
+test('there is no age without two plausible dates, the birthdate first', () => {
+    for (const [birthdate, date] of [['', '2041-07-07'], ['1969-07-07', ''], ['1969-07-07', '0041-07-07'], ['1969-07-07', '1969-07-07'], ['1969-07-07', '1960-01-01']]) {
+        assert.equal(LifePhases.nearestAge(birthdate, date), null, `${birthdate} ${date}`);
+    }
+});
+
+test("a Later-life care event starts on the birthday at the tab's age, or with the plan for someone past it", () => {
+    assert.equal(LifePhases.careDate(PLAN), '2054-07-07');
+    assert.equal(LifePhases.careDate({ ...PLAN, laterLifeAge: 88 }), '2057-07-07');
+    assert.equal(LifePhases.careDate({ ...PLAN, birthdate: '1940-07-07' }), '2027-03-15');
+    assert.equal(LifePhases.careDate({ ...PLAN, birthdate: '' }), null);
+});

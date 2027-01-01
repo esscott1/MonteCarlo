@@ -1,6 +1,7 @@
 // Checks the saved inputs file (wwwroot/inputs-file.js; run by ci.yml: node --test): what it writes, what it accepts and
 // what it refuses. The example files are each version as saved on each page; they must open in every later version.
 // Version 1 had spending changes on each page, which version 2's events replaced: they're left out, and the file says so.
+// Version 3 (#189) is version 2 with later-life care among the events.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -16,7 +17,7 @@ const { InputsFile } = context.window;
 const plain = (value) => JSON.parse(JSON.stringify(value));
 const parse = (content) => plain(InputsFile.parse(content));
 
-const example = (page, version = 2) => readFileSync(join(here, `version-${version}-${page}.json`), 'utf8');
+const example = (page, version = 3) => readFileSync(join(here, `version-${version}-${page}.json`), 'utf8');
 const EXAMPLES = { runner: example('runner'), optimizer: example('optimizer') };
 const PAGES = Object.keys(EXAMPLES);
 const data = (page) => JSON.parse(EXAMPLES[page]);
@@ -29,9 +30,15 @@ function changed(page, change) {
 }
 
 for (const page of PAGES) {
-    test(`${page}: the version 2 example opens unchanged`, () => {
+    test(`${page}: the version 3 example opens unchanged`, () => {
         const { page: from, saved, inputs } = data(page);
         assert.deepEqual(parse(EXAMPLES[page]), { file: { page: from, saved, inputs } });
+        assert.equal(inputs.shared.events.at(-1).kind, 'care');
+    });
+
+    test(`${page}: a version 2 file still opens as it was saved`, () => {
+        const { page: from, saved, inputs } = JSON.parse(example(page, 2));
+        assert.deepEqual(parse(example(page, 2)), { file: { page: from, saved, inputs } });
     });
 
     test(`${page}: building from the example's inputs gives the example`, () => {
@@ -118,7 +125,7 @@ test('a file cut short is damaged', () => {
 });
 
 test('a later version is newer; any other wrong version is damaged', () => {
-    for (const version of [3, 99]) assert.deepEqual(parse(changed('runner', (f) => { f.version = version; })), { error: 'newer' });
+    for (const version of [4, 99]) assert.deepEqual(parse(changed('runner', (f) => { f.version = version; })), { error: 'newer' });
     for (const version of [0, -1, 1.5, 2.5, '1', '2', '3', null]) {
         assert.deepEqual(parse(changed('runner', (f) => { f.version = version; })), { error: 'damaged' }, JSON.stringify(version));
     }
@@ -193,4 +200,13 @@ test('too many or too few rows are damaged; the most rows load', () => {
 
 test('Medicare can be in a file once', () => {
     damaged('runner', (f, i) => { i.shared.events.push(i.shared.events[1]); });
+});
+
+test('later-life care can be in a file once, and says whether it still follows the age', () => {
+    const care = (i) => i.shared.events.at(-1);
+    damaged('runner', (f, i) => { i.shared.events.push(care(i)); }, 'two');
+    damaged('runner', (f, i) => { delete care(i).followsAge; }, 'no followsAge');
+    damaged('runner', (f, i) => { care(i).followsAge = 'yes'; }, 'followsAge not a flag');
+    const own = parse(changed('runner', (f, i) => { care(i).followsAge = false; care(i).date = '2055-01-01'; }));
+    assert.deepEqual(own.file.inputs.shared.events.at(-1), { kind: 'care', date: '2055-01-01', monthlyChange: '1000', futureDollars: true, followsAge: false });
 });

@@ -3,9 +3,10 @@ using MonteCarloSimulation.Core;
 namespace MonteCarloSimulation.Web
 {
     // One event of the Life Phases tab (both pages, Plus), which changes monthly spending from its date to the end of the
-    // plan. Kind is "mortgage", "medicare" or "other". Mortgage and other carry MonthlyChange, signed; Medicare carries the
-    // health insurance Premium that ends and the expected Medicare Costs, and its change is costs less premium. All are a
-    // month's, in today's dollars, or in the actual dollars of the date with FutureDollars.
+    // plan. Kind is "mortgage", "medicare", "other" or "care" (later-life care, #189, at most one). Mortgage, other and care
+    // carry MonthlyChange, signed; Medicare carries the health insurance Premium that ends and the expected Medicare Costs,
+    // and its change is costs less premium. All are a month's, in today's dollars, or in the actual dollars of the date with
+    // FutureDollars.
     public class SpendingEventRequest
     {
         public const int MaxNameLength = 40;
@@ -45,14 +46,15 @@ namespace MonteCarloSimulation.Web
                 return;
             }
             if (rows.Count(row => row is { IsMedicare: true }) > 1) errors["spendingEvents"] = "Medicare can start only once.";
+            else if (rows.Count(row => row?.Kind == "care") > 1) errors["spendingEvents"] = "Later-life care can be added only once.";
             bool datesKnown = planValid && years > 0 && planStart.Year + years < 9999;
             for (int i = 0; i < rows.Count; i++)
             {
                 string key = $"spendingEvents[{i}]";
                 var row = rows[i];
-                if (row?.Kind is not ("mortgage" or "medicare" or "other"))
+                if (row?.Kind is not ("mortgage" or "medicare" or "other" or "care"))
                 {
-                    errors[$"{key}.kind"] = "Must be mortgage, medicare or other.";
+                    errors[$"{key}.kind"] = "Must be mortgage, medicare, other or care.";
                     continue;
                 }
                 if (row.IsMedicare)

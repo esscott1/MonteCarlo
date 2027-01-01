@@ -378,6 +378,8 @@ window.Inputs = (() => {
     function dateMessage(form, input, bounds) {
         if (input.validity.badInput) return t('inputs.date.incomplete');
         if (input.value && !window.DateFields.inRange(input.value, bounds)) {
+            // An event is often placed by age, which is easy to type past the plan's last year
+            if (dateKind(input) === 'eventDate' && input.value > bounds.max) return t('inputs.eventBeyondPlan');
             return t('inputs.date.range', { min: formatAsOf(bounds.min), max: formatAsOf(bounds.max) });
         }
         return dateOptionsFor(form).rules[dateKind(input)]?.(input) ?? '';
@@ -465,6 +467,8 @@ window.Inputs = (() => {
         const options = dateOptionsFor(form);
         const how = { left, quiet, language };
         const todayDate = window.DateFields.today();
+        // A Later-life care event's date follows the tab's age: set first, so it's checked like a typed one
+        window.SpendingEvents?.follow();
         for (const input of dateInputs(form)) {
             const bounds = window.DateFields.range(dateKind(input), dateFacts(form, input), todayDate);
             if (input.min !== bounds.min) input.min = bounds.min;
