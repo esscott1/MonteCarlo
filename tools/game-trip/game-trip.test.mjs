@@ -382,3 +382,30 @@ test('a preview meets the wall only when it stands inside the three years', () =
 test('a plan of three years or fewer previews to its finish', () => {
     assert.equal(GameTrip.build(view([lasting(5e5, 3)]), 'p50', { preview: true }).ending.kind, 'finish');
 });
+
+// --- A given run (Play the game, #190) ---
+
+test('tripOf on the picked run is build, for every market and the preview', () => {
+    const income = { socialSecurityIncome: 42000, socialSecurityMonths: 12 };
+    const runs = [
+        carried(5), carried(9, { failure: income, later: () => income, short: [{ year: 8, spent: 36000 }] }),
+        lasting(1e6), lasting(2e6), lasting(3e6), lasting(4e6), failing(20),
+    ];
+    const v = view(runs, { events: [{ kind: 'mortgage', date: '2028-05-01' }] });
+    for (const market of GameTrip.MARKETS) {
+        const run = GameTrip.pick(runs, market);
+        assert.deepEqual(plain(GameTrip.tripOf(v, run, { market })), plain(GameTrip.build(v, market)), market);
+    }
+    const typical = GameTrip.pick(runs, 'p50');
+    assert.deepEqual(plain(GameTrip.tripOf(v, typical, { preview: true, market: 'p50' })), plain(GameTrip.build(v, 'best', { preview: true })));
+});
+
+test('tripOf takes a run that is not among the results, and no run at all', () => {
+    const v = view([lasting(1e6)]);
+    const other = lasting(5e6);
+    const trip = GameTrip.tripOf(v, other, { market: 'p10' });
+    assert.equal(trip.market, 'p10');
+    assert.equal(trip.runIndex, -1);
+    assert.equal(trip.ending.balance, 5e6);
+    assert.equal(GameTrip.tripOf(v, null), null);
+});

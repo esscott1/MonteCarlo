@@ -9,8 +9,9 @@
 // it recovers, to the end of the plan or, when nothing is left and nothing more comes in, into a brick wall. A bar under
 // the scene shows how far along the trip is, and moves it. A visitor without the game feature gets a preview.
 //
-// Time comes from requestAnimationFrame's own timestamps, never from Date (the browser tests hold Date still). With
-// "reduce motion" the trip moves a year at a time with Previous year and Next year instead.
+// trip-player.js plays it (position, play and pause, speed, the progress bar, a year at a time), the same player Play the
+// game uses: time comes from requestAnimationFrame's own timestamps, never from Date (the browser tests hold Date
+// still), and with "reduce motion" the trip moves a year at a time with Previous year and Next year instead.
 window.Game = (() => {
     const FEATURE = 'game';
     const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -18,11 +19,6 @@ window.Game = (() => {
     const HEIGHT = 250;
     const ROAD_TOP = 176;
     const ROAD_HEIGHT = 44;
-    const SECONDS_PER_YEAR = 2;
-    const SPEEDS = [0.5, 1, 2, 4];   // the trip opens at the first
-    const AFTER_LAST_MARKER = 0.45;  // years of road from the last marker to the finish, or to where the preview pulls over
-    const INTO_WALL = 0.5;           // how far into the wall's year the car gets before the wall
-    const MAX_FRAME_MS = 100;        // a frame after the tab was in the background counts as this much at most
     const NAME_LENGTH = 26;
 
     let options = { formatMoney: (value) => String(Math.round(value)), onShowGraph() { } };
@@ -30,13 +26,7 @@ window.Game = (() => {
     let market = 'p50';
     let trip = null;
     let preview = false;
-    let position = 0;                // years driven
-    let state = 'parked';
-    let speed = SPEEDS[0];
-    let dragging = false;            // the visitor holds the progress bar's dot
-    let resumeAfterDrag = false;
-    let frameId = null;
-    let lastStamp = null;
+    let player = null;               // trip-player.js: where the car is, and whether it's driving
     let drawnWidth = 0;
     let world = null, dashes = null;
     let el = {};
@@ -86,13 +76,10 @@ window.Game = (() => {
     // --- The trip's shape ---
 
     const yearCount = () => trip.years.length;
-    // The wall stands in its own year, which has no marker: the car gets part of the way into it
-    const lastMarker = () => (trip.ending.kind === 'wall' ? yearCount() - 1 : yearCount());
-    const endPosition = () => (trip.ending.kind === 'wall' ? yearCount() - 1 + INTO_WALL : yearCount() + AFTER_LAST_MARKER);
-    const atEnd = () => trip !== null && position >= endPosition();
-    const endState = () => ({ finish: 'finished', arrived: 'arrived', wall: 'wall', preview: 'preview-end' }[trip.ending.kind]);
-    // The year the car is in: (i, i + 1] is year i, so at a year's marker its own figures still show
-    const shownIndex = () => clamp(Math.ceil(position - 1e-9) - 1, 0, yearCount() - 1);
+    const lastMarker = () => player.lastMarker();
+    const endPosition = () => player.endPosition();
+    const atEnd = () => player.atEnd();
+    const shownIndex = () => player.shownIndex();
     const carX = () => clamp(drawnWidth * 0.22, 118, 180); // the car is 110 wide and ends here, so it's whole at a phone's width
 
     // --- Drawing ---
@@ -298,6 +285,7 @@ window.Game = (() => {
     function update() {
         const stepping = reducedMotion();
         el.panel.classList.toggle('game-stepping', stepping);
+        const { position, state, speed, dragging } = player;
         el.scene.dataset.state = state;
         el.scene.dataset.market = trip ? trip.market : market;
         el.empty.hidden = trip !== null;
@@ -373,95 +361,11 @@ window.Game = (() => {
         }
     }
 
-    // --- Playing ---
-
-    function stop() {
-        if (frameId !== null) cancelAnimationFrame(frameId);
-        frameId = null;
-        lastStamp = null;
-    }
-
-    function frame(stamp) {
-        frameId = null;
-        if (state !== 'driving' || !trip) return;
-        if (lastStamp !== null) {
-            const elapsed = Math.min(MAX_FRAME_MS, stamp - lastStamp);
-            position = Math.min(endPosition(), position + (elapsed / 1000 / SECONDS_PER_YEAR) * speed);
-        }
-        lastStamp = stamp;
-        if (atEnd()) state = endState();
-        else frameId = requestAnimationFrame(frame);
-        update();
-    }
-
-    function play() {
-        if (!trip || reducedMotion()) return;
-        if (atEnd()) position = 0;
-        state = 'driving';
-        stop();
-        update();
-        frameId = requestAnimationFrame(frame);
-    }
-
-    function pause() {
-        if (state !== 'driving') return;
-        stop();
-        state = 'paused';
-        update();
-    }
-
-    // Reduced motion: a year at a time. The last step goes from the last marker to the trip's end.
-    function step(direction) {
-        if (!trip) return;
-        stop();
-        if (direction > 0) {
-            const next = Math.floor(position + 1e-9) + 1;
-            position = next > lastMarker() || next >= yearCount() ? endPosition() : next;
-        } else {
-            position = atEnd() ? Math.max(0, Math.min(lastMarker(), yearCount() - 1)) : Math.max(0, Math.ceil(position - 1e-9) - 1);
-        }
-        state = atEnd() ? endState() : position === 0 ? 'parked' : 'paused';
-        update();
-    }
-
-    // The progress bar: the trip moved to a point the visitor chose. With reduced motion it lands on a whole year (or the
-    // end); a trip being played goes on from there.
-    function seek(to) {
-        if (!trip) return;
-        let target = clamp(to, 0, endPosition());
-        if (reducedMotion()) {
-            const lastWhole = Math.min(lastMarker(), yearCount() - 1);
-            target = target > (lastWhole + endPosition()) / 2 ? endPosition() : Math.min(Math.round(target), lastWhole);
-        }
-        position = target;
-        if (atEnd()) {
-            stop();
-            state = endState();
-        } else if (state !== 'driving') {
-            state = position === 0 ? 'parked' : 'paused';
-        }
-        update();
-    }
-
-    function resume() {
-        if (!trip || reducedMotion() || atEnd()) return;
-        state = 'driving';
-        stop();
-        update();
-        frameId = requestAnimationFrame(frame);
-    }
-
     // A new trip from the results on screen: for new results, another market or a change of tier
     function rebuild({ restart }) {
         preview = !Paywall.can(FEATURE);
         trip = view ? GameTrip.build(view, market, { preview }) : null;
-        if (restart || !trip) {
-            stop();
-            position = 0;
-            state = 'parked';
-        } else {
-            position = Math.min(position, endPosition());
-        }
+        player.setTrip(trip, { restart });
         drawScene();
         update();
     }
@@ -471,7 +375,7 @@ window.Game = (() => {
         market = button.dataset.market;
         rebuild({ restart: true });
         if (focus) button.focus();
-        play();
+        player.play();
     }
 
     // --- The tile's two tabs ---
@@ -488,13 +392,14 @@ window.Game = (() => {
             drawScene();
             update();
         } else {
-            pause();
+            player.pause();
             options.onShowGraph();
         }
     }
 
     function init(given = {}) {
         options = { ...options, ...given };
+        player = TripPlayer.create({ onChange: update });
         const id = (name) => document.getElementById(name);
         el = {
             tabs: [id('tab-graph'), id('tab-game')], panel: id('panel-game'), note: id('game-note'), markets: id('game-markets'),
@@ -528,49 +433,13 @@ window.Game = (() => {
             });
         });
 
-        el.play.addEventListener('click', () => (state === 'driving' ? pause() : play()));
-        el.speed.addEventListener('click', () => {
-            speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
-            update();
-        });
-        el.previous.addEventListener('click', () => step(-1));
-        el.next.addEventListener('click', () => step(1));
-
+        el.play.addEventListener('click', () => (player.state === 'driving' ? player.pause() : player.play()));
+        el.speed.addEventListener('click', () => player.nextSpeed());
+        el.previous.addEventListener('click', () => player.step(-1));
+        el.next.addEventListener('click', () => player.step(1));
         // The progress bar. Holding its dot pauses the trip, moving it moves the trip, and letting go plays on if it was
         // playing. The arrow keys move a year, Home and End go to the start and the end.
-        el.progress.addEventListener('pointerdown', () => {
-            dragging = true;
-            resumeAfterDrag = state === 'driving';
-            if (resumeAfterDrag) {
-                stop();
-                state = 'paused';
-                update();
-            }
-        });
-        el.progress.addEventListener('input', () => seek(Number(el.progress.value)));
-        const letGo = () => {
-            if (!dragging) return;
-            dragging = false;
-            if (resumeAfterDrag) resume();
-            else update();
-            resumeAfterDrag = false;
-        };
-        el.progress.addEventListener('change', letGo);
-        el.progress.addEventListener('pointerup', letGo);
-        el.progress.addEventListener('pointercancel', letGo);
-        el.progress.addEventListener('keydown', (e) => {
-            if (!trip) return;
-            const move = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
-            if (!move && e.key !== 'Home' && e.key !== 'End') return;
-            e.preventDefault();
-            if (move) step(move);
-            else {
-                stop();
-                position = e.key === 'Home' ? 0 : endPosition();
-                state = atEnd() ? endState() : 'parked';
-                update();
-            }
-        });
+        player.attachProgress(el.progress);
 
         // A finished run replaces the trip; a run that failed validation or the request keeps the last one
         document.addEventListener('runner:result', (e) => {
@@ -582,17 +451,17 @@ window.Game = (() => {
         document.addEventListener('paywall:change', () => rebuild({ restart: true }));
         document.addEventListener('i18n:change', () => {
             rebuild({ restart: false });
-            if (state === 'driving' && frameId === null) frameId = requestAnimationFrame(frame);
+            player.keepRunning();
         });
         window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => {
-            if (state === 'driving') pause();
+            if (player.state === 'driving') player.pause();
             update();
         });
         // Hide chart, a folded inputs section or the other tab leaves the scene no width: the trip waits. A new width
         // is drawn for.
         new ResizeObserver(() => {
             const width = el.scene.clientWidth;
-            if (width === 0) pause();
+            if (width === 0) player.pause();
             else if (width !== drawnWidth) {
                 drawScene();
                 update();
