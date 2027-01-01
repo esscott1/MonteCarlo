@@ -19,14 +19,14 @@
 
 ### Session 2026-12-31
 
-- Q: How should the model treat a mortgage payment before it's paid off, when Monthly Spending includes it and rises with inflation? → A: Hold it flat: it stays at its exact dollars from the plan's start while the rest of spending rises, and all of it leaves at payoff.
+- Q: How should the model treat a mortgage payment before it's paid off, when Monthly Spending includes it and rises with inflation? → A: No special treatment (the owner's review below replaces the first answer, which held it flat before payoff).
 - Q: What should happen to inputs files and shared links made before this feature that contain the old changes? → A: Don't worry about older ones; the app has no outside users yet. Their old changes are not converted.
 - Q: Which phase applies while someone is still working past the age a later phase begins? → A: Age wins: Slow-go years and Later-life care start at their ages even if the person is still working.
 
 ### Owner's review 2026-12-31
 
 - Phases are only names and must not imply spending changes. The phase amounts and percents in the issue's section 2 are dropped.
-- Mortgage paid off removes only what stops being paid: principal and interest. Property tax and insurance continue. The visitor enters that one amount.
+- Monthly Spending includes the mortgage, and the mortgage isn't separate or special. From the payoff date the person no longer pays principal and interest, so they enter that as a change, for example -500 in future dollars. Property tax and insurance continue.
 - Every spending change has a box telling the app whether its amount is in today's dollars or future dollars.
 
 ## User Scenarios & Testing *(mandatory)*
@@ -41,8 +41,8 @@ A Plus visitor to the Scenario Runner adds an event from a menu: a mortgage paid
 
 **Acceptance Scenarios**:
 
-1. **Given** a Monthly Spending of 9,000 that includes a mortgage payment of 2,100, of which 1,600 is principal and interest, **When** the visitor adds Mortgage paid off on 5/1/2036 with 1,600 as the amount they'll stop paying, **Then** In future dollars is already ticked, 1,600 leaves spending from 5/1/2036, and the 500 of tax and insurance stays.
-2. **Given** that event, **When** the plan runs, **Then** the 1,600 doesn't rise with inflation before the payoff, and no part of it is left in spending after it.
+1. **Given** a Monthly Spending of 9,000, **When** the visitor adds Mortgage paid off on 5/1/2036 with a monthly change of -500, **Then** In future dollars is already ticked, and exactly 500 a month comes off that year's spending from 5/1/2036 to the end of the plan.
+2. **Given** that event, **When** the plan runs, **Then** spending before 5/1/2036 is the same as without the event, and the 500 never rises with inflation.
 3. **Given** a visitor under 65 on the Balances as of date, **When** they add Medicare starts, **Then** its date is the first day of their 65th-birthday month and can't be edited, and Expected Medicare costs is pre-filled with the standard Part B premium (202.90 a month for 2026, doubled when married filing jointly).
 4. **Given** a premium that ends of 1,400 and expected Medicare costs of 520, **When** the visitor reads the event, **Then** it shows a net change of -880 a month, which is what the plan uses.
 5. **Given** an Other event of +500 a month from a date, **When** In future dollars is unticked, **Then** the 500 is today's dollars and rises with inflation like spending; **When** it is ticked, **Then** exactly 500 a month is added from the date and never rises.
@@ -145,12 +145,12 @@ The results list each event, and Share scenario carries them.
 **Events**
 
 - **FR-006**: Both pages MUST let a Plus visitor add, edit and remove up to 7 events from a menu of Mortgage paid off, Medicare starts and Other. Each applies from its date to the end of the plan, and its first calendar year is prorated by the days left in it.
-- **FR-007**: Every event MUST have an **In future dollars** box, with a short explanation beside it. Unticked, the amount is in today's dollars and rises with inflation like spending. Ticked, the amount is the actual dollars on the event's date and never rises.
-- **FR-008**: Mortgage paid off MUST take a date and one amount, **Monthly amount you'll stop paying**, with the hint "Principal and interest only. Property tax and insurance continue." In future dollars is ticked by default.
+- **FR-007**: Every event MUST have an **In future dollars** box, with a short explanation beside it. Unticked, the change is in today's dollars and rises with inflation like spending. Ticked, exactly the dollars entered are added to or taken off each month's spending from the event's date, and they never rise. Either way, spending before the event's date doesn't change.
+- **FR-008**: Mortgage paid off MUST take a date and a monthly change, the same fields as Other with the name filled in, with the hint "Enter the principal and interest you'll stop paying, as a minus amount. Property tax and insurance continue." In future dollars is ticked by default. Nothing else about it is special.
 - **FR-009**: Medicare starts MUST be offered once, only when the household is under 65 on the Balances as of date, with its date set to the first day of the 65th-birthday month and not editable. It MUST take Premium that ends and Expected Medicare costs, show the net change (costs less premium) and apply it. One In future dollars box covers both amounts, unticked by default.
 - **FR-010**: Expected Medicare costs MUST be pre-filled with the standard Part B premium for the tax tables' year, doubled when married filing jointly, and be editable, with the hint "Add what you expect to pay for a drug plan and a supplement." The premium MUST be kept with the Medicare surcharge figures so both are updated together.
-- **FR-011**: Other MUST take a name, a date and a monthly amount (plus or minus). In future dollars is unticked by default.
-- **FR-012**: A reduction in future dollars is a fixed bill already inside the spending entered. It MUST be held at its exact dollars from the start of the plan, while the rest of spending rises with inflation, and leave spending entirely on its date, so that no part of it remains afterwards.
+- **FR-011**: Other MUST take a name, a date and a monthly change (plus or minus). In future dollars is unticked by default.
+- **FR-012**: The app MUST treat every event the same way in the plan, whatever its kind: a dated monthly change, in today's or future dollars.
 - **FR-013**: The page MUST state that Medicare costs in today's dollars are inflated at the app's general rate and have often risen faster.
 
 **The model**
