@@ -237,7 +237,7 @@ A Free visitor opens the Game tab and watches the first three years of their own
 - **SC-004**: Each market button plays the run at its place in the results summary's ranking, in 100% of checks; the 50th and 10th percentile trips end as the summary's two market sentences say.
 - **SC-005**: A Free visitor's results hold no per-class return in any year, and their trip never shows a year past the third.
 - **SC-006**: A trip starts within one second of pressing Play or picking a market button, and a 38-year plan plays in about 75 seconds at normal speed.
-- **SC-007**: Running a scenario takes no more than 5% longer than before. A Plus visitor's results, as sent, are no more than 20% larger (three more figures in every year of every run); a Free visitor's are the same size as before.
+- **SC-007**: Running a scenario takes no more than 5% longer than before (measured at 7% for a Plus visitor, which the owner accepted on 2027-01-01; a Free visitor's run is unchanged). A Plus visitor's results, as sent, are no more than 20% larger (three more figures in every year of every run); a Free visitor's are the same size as before.
 - **SC-008**: Every new text appears in both languages, and none is left in the other language after switching.
 - **SC-009**: A visitor can reach every control, and read every year's figures, with the keyboard alone.
 
