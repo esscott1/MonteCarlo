@@ -340,6 +340,36 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.False(HasId(html, "scenario-options"));
         }
 
+        // Saved inputs (#174): both pages have the same row above the foldable inputs, inside the form, with the privacy line
+        // describing both buttons. The file input has no name, so a chosen file is never part of a request.
+        [Theory]
+        [InlineData("/index.html", "run-form", "app.js")]
+        [InlineData("/optimal.html", "optimal-form", "optimal.js")]
+        public async Task BothPages_SaveAndUploadInputs_AboveTheInputs(string path, string formId, string pageScript)
+        {
+            string html = await GetAsync(path);
+
+            var row = Regex.Match(html, @"<div class=""saved-inputs"">(.*?)</div>", RegexOptions.Singleline);
+            Assert.True(row.Success);
+            int form = html.IndexOf($@"<form id=""{formId}""", StringComparison.Ordinal);
+            int inputs = html.IndexOf(@"<details id=""inputs-section""", StringComparison.Ordinal);
+            Assert.True(form >= 0 && form < row.Index && row.Index < inputs);
+            foreach (string button in new[] { "save", "upload" })
+            {
+                Assert.Contains($@"<button type=""button"" id=""inputs-{button}"" class=""secondary-button"" aria-describedby=""inputs-file-privacy"" data-i18n=""inputs.file.{button}"">", row.Value);
+            }
+            Assert.Contains(@"<p id=""inputs-file-privacy""", row.Value);
+            Assert.Contains(@"id=""inputs-file-note"" role=""status""", row.Value);
+            string fileInput = Regex.Match(row.Value, @"<input type=""file""[^>]*>").Value;
+            Assert.NotEmpty(fileInput);
+            Assert.DoesNotContain("name=", fileInput);
+
+            var scripts = new[] { "inputs.js", "paywall.js", "inputs-file.js", "saved-inputs.js", pageScript }
+                .Select(script => html.IndexOf($"<script src=\"{script}\"></script>", StringComparison.Ordinal)).ToList();
+            Assert.True(scripts[0] >= 0);
+            Assert.Equal(scripts.Order(), scripts);
+        }
+
         // Hide chart (#136): one button above the two tiles hides the chart so the inputs take the whole width; the Optimal page has none
         [Fact]
         public async Task ScenarioRunner_ChartCanBeHidden_SoTheInputsTakeTheWidth()

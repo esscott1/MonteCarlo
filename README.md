@@ -93,6 +93,13 @@ enough simulated markets, never disagreeing with Optimize, and what one more yea
 contributions, state tax and health costs before Medicare
 ([StopWorkSolver.cs](MonteCarloSimulation.Optimizer/StopWorkSolver.cs)).
 
+**Save inputs** and **Upload inputs**, above the inputs on both pages and on every tier, keep a plan as a file: Save
+downloads the inputs as entered, with no run needed, and Upload puts them back without running anything, with an Undo. The
+file is made and read in the browser and never sent to the server; it's readable JSON holding the birthdate and balances,
+not encrypted ([the format](specs/029-save-load-inputs/contracts/inputs-file.md)). Either page opens the other's file:
+the inputs both have carry over, and a note names the rest. A Free visitor opening a file with paid inputs keeps the Free
+values, and is told which were left.
+
 After a run, **Share scenario** (beside Run, and in the results summary) copies a link to the Scenario runner holding
 that run's inputs: only the numbers and dates, packed into the link itself, so nothing is stored and no names are
 involved ([scenario-link.js](MonteCarloSimulation.Web/wwwroot/scenario-link.js)). Opening the link fills the inputs and

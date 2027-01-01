@@ -705,6 +705,122 @@ window.Inputs = (() => {
         update(); // a restored form (back button) may already say Married
     }
 
+    // --- Saved inputs (#174): the inputs both pages have, as the saved file's `shared` part (inputs-file.js). Values are
+    // the fields' own text, money without its commas, so an empty or out-of-range field comes back just as it was. ---
+
+    const plainMoney = (value) => value.replace(/,/g, '');
+    // Two field values that mean the same: "8,000" and "8000", "8" and "8.0"
+    const sameValue = (a, b) => a === b || (a !== '' && b !== '' && parseNumber(a) === parseNumber(b));
+    const ASSET_FIELDS = [...MIX_FIELDS, 'stockBondCorrelation'];
+
+    function readShared(form) {
+        const el = form.elements;
+        const money = (name) => plainMoney(el[name].value);
+        // The total too for a Free visitor, who enters only that
+        const account = ({ total, basis, gain }) => ({
+            basis: money(basis), gain: money(gain), ...(splitsTotals() ? { total: money(total) } : {}),
+        });
+        return {
+            balancesAsOf: el['retirementDate'].value,
+            birthdate: el['birthdate'].value,
+            filingStatus: el['filingStatus'].value === 'married' ? 'married' : 'single',
+            planThroughAge: planAgeInput(form).value,
+            assets: Object.fromEntries(ASSET_FIELDS.map((name) => [name, el[name].value])),
+            taxDeferred: money('initialTaxableBalance'),
+            roth: account(ACCOUNTS[0]),
+            brokerage: account(ACCOUNTS[1]),
+            allowRothConversions: el['enableRothConversions'].checked,
+            moneyArriving: arrivalRows(form).map((row) => ({
+                amount: plainMoney(arrivalInput(row, 'Amount').value),
+                years: arrivalInput(row, 'Years').value,
+                kind: arrivalInput(row, 'Kind').value === 'taxDeferred' ? 'taxDeferred' : 'afterTax',
+            })),
+            job: {
+                monthlyPay: plainMoney(employmentInput(form, 'MonthlyGross').value),
+                startDate: employmentInput(form, 'StartDate').value,
+                lastDay: employmentInput(form, 'EndDate').value,
+            },
+            standardDeduction: money('annualStandardDeduction'),
+        };
+    }
+
+    // One account from a file. Plus has the split itself; a Free visitor has the total, split by the Free shares. Returns
+    // whether the file's own split was lost.
+    function fillAccount(form, { total, basis, gain }, saved) {
+        const el = form.elements;
+        const set = (name, value) => { el[name].value = formatWithCommas(value); };
+        const number = (value) => parseNumber(value) || 0;
+        set(basis, saved.basis);
+        set(gain, saved.gain);
+        if (!splitsTotals()) return false;
+        const empty = saved.basis === '' && saved.gain === '';
+        set(total, saved.total ?? (empty ? '' : String(cents(number(saved.basis) + number(saved.gain)))));
+        splitTotals(form);
+        return number(el[basis].value) !== number(saved.basis) || number(el[gain].value) !== number(saved.gain);
+    }
+
+    // The money-arriving rows as saved. A visitor without the feature keeps the one locked row; returns whether the file
+    // had money arriving that it couldn't hold.
+    function fillArrivals(form, saved, allowed) {
+        const rows = arrivalRows(form);
+        if (!allowed) return saved.some((arrival) => parseNumber(arrival.amount) > 0);
+        while (rows.length > saved.length) rows.pop().remove();
+        while (rows.length < saved.length) rows.push(addArrivalRow(form));
+        rows.forEach((row, i) => {
+            arrivalInput(row, 'Amount').value = formatWithCommas(saved[i].amount);
+            arrivalInput(row, 'Years').value = saved[i].years;
+            arrivalInput(row, 'Kind').value = saved[i].kind;
+        });
+        renumberArrivals(form);
+        return false;
+    }
+
+    // Fills the shared inputs from a saved file, leaving those `can(feature)` says the visitor can't change, and returns
+    // the kinds left whose value in the file differs from the field's. In data-model.md's order: the filing status moves
+    // the standard deduction. The page fills its own inputs next, then calls refreshFilled once.
+    function fillShared(form, shared, can) {
+        const el = form.elements;
+        const left = [];
+        el['retirementDate'].value = shared.balancesAsOf;
+        el['birthdate'].value = shared.birthdate;
+        planAgeInput(form).value = shared.planThroughAge;
+
+        setFilingStatus(form, shared.filingStatus);
+        const deduction = el['annualStandardDeduction'];
+        if (can('standard-deduction')) deduction.value = formatWithCommas(shared.standardDeduction);
+        else if (!sameValue(deduction.value, shared.standardDeduction)) left.push('standardDeduction');
+
+        el['initialTaxableBalance'].value = formatWithCommas(shared.taxDeferred);
+        const split = [fillAccount(form, ACCOUNTS[0], shared.roth), fillAccount(form, ACCOUNTS[1], shared.brokerage)];
+        if (split.includes(true)) left.push('accountSplit');
+        const conversions = el['enableRothConversions'];
+        if (can('roth-conversions')) conversions.checked = shared.allowRothConversions;
+        else if (conversions.checked !== shared.allowRothConversions) left.push('rothConversions');
+
+        ASSET_FIELDS.forEach((name) => {
+            if (ALLOCATIONS.includes(name) || can('custom-returns')) el[name].value = shared.assets[name];
+            else if (!sameValue(el[name].value, shared.assets[name]) && !left.includes('assetReturns')) left.push('assetReturns');
+        });
+
+        if (fillArrivals(form, shared.moneyArriving, can('inheritance'))) left.push('moneyArriving');
+
+        employmentInput(form, 'MonthlyGross').value = formatWithCommas(shared.job.monthlyPay);
+        const start = employmentInput(form, 'StartDate');
+        start.value = shared.job.startDate;
+        // The visitor's own, so it no longer follows the plan start
+        start.dataset.chosen = 'true';
+        employmentInput(form, 'EndDate').value = shared.job.lastDay;
+        return left;
+    }
+
+    // The lines, ranges and messages that follow the fields, after a fill that fires no events
+    function refreshFilled(form) {
+        updateAllocation(form);
+        updateBalanceTotals(form);
+        checkArrivalYears(form);
+        refreshDateFields(form);
+    }
+
     // Fits each text and number field on the input tabs to its default value plus two more digits: 110% of that text's
     // width in the field's own font, plus its padding and borders (and the arrows, on a number field). A field the page
     // fills in itself, or one whose default is only a starting 0 (a money-arriving amount, whose added rows start at 0),
@@ -851,6 +967,11 @@ window.Inputs = (() => {
         initEmployment,
         readEmployment,
         setEmployment,
+        readShared,
+        fillShared,
+        refreshFilled,
+        plainMoney,
+        sameValue,
         setDate,
         addDateRule,
         initDateFields,

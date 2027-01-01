@@ -59,6 +59,15 @@
             </fieldset>
         </div>
 
+        <!-- The inputs as a file the visitor keeps, and back from one: made and read in the browser (saved-inputs.js) -->
+        <div class="saved-inputs">
+            <button type="button" id="inputs-save" class="secondary-button" aria-describedby="inputs-file-privacy" data-i18n="inputs.file.save">Save inputs</button>
+            <button type="button" id="inputs-upload" class="secondary-button" aria-describedby="inputs-file-privacy" data-i18n="inputs.file.upload">Upload inputs</button>
+            <input type="file" id="inputs-file" accept=".json,application/json" hidden>
+            <p id="inputs-file-privacy" class="saved-inputs-privacy" data-i18n="inputs.file.privacy">The file holds your birthdate and balances and isn't encrypted. Keep it somewhere private.</p>
+            <p class="saved-inputs-note"><span id="inputs-file-note" role="status"></span> <button type="button" id="inputs-undo" class="link-button" hidden></button></p>
+        </div>
+
         <details id="inputs-section" class="inputs-section" open>
         <summary data-i18n="runner.yourInputs">Your inputs</summary>
         <div class="inputs-layout">
@@ -347,6 +356,8 @@
     <script src="date-fields.js"></script>
     <script src="inputs.js"></script>
     <script src="paywall.js"></script>
+    <script src="inputs-file.js"></script>
+    <script src="saved-inputs.js"></script>
     <script src="graduated-plan.js"></script>
     <script src="optimal.js"></script>
 </body>
