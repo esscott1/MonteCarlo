@@ -166,6 +166,62 @@ namespace MonteCarloSimulation.Web.Tests
                 && b.GetProperty("middle").GetDouble() <= b.GetProperty("upper").GetDouble()));
         }
 
+        // Issue #187: a run that falls short carries on to the end of the plan. Its years still end with the first short
+        // year; the rest are its laterYears, and shortYears says which fell short and what each spent.
+        [Fact]
+        public async Task ARunThatFallsShort_ListsItsLaterYears_AndWhichFellShort()
+        {
+            var request = DefaultRequest();
+            request.Withdrawal = 400_000;
+            request.Iterations = 8;
+            using var response = await PostAsync(request);
+
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var runs = body.RootElement.GetProperty("output").GetProperty("result").GetProperty("runs").EnumerateArray().ToList();
+            Assert.All(runs, run =>
+            {
+                Assert.True(run.GetProperty("failed").GetBoolean());
+                var years = run.GetProperty("years").EnumerateArray().ToList();
+                var later = run.GetProperty("laterYears").EnumerateArray().ToList();
+                var shortYears = run.GetProperty("shortYears").EnumerateArray().ToList();
+                int failureYear = run.GetProperty("failureYear").GetInt32();
+
+                Assert.Equal(40, years.Count + later.Count);
+                Assert.Equal(failureYear, years[^1].GetProperty("year").GetInt32());
+                Assert.Equal(failureYear, shortYears[0].GetProperty("year").GetInt32());
+                Assert.Equal(2066, later[^1].GetProperty("calendarYear").GetInt32());
+                // The later years are whole years like any other, class returns included
+                Assert.All(later, year => Assert.Equal(JsonValueKind.Number, year.GetProperty("stockReturn").ValueKind));
+                var all = years.Concat(later).ToList();
+                Assert.All(shortYears, entry =>
+                {
+                    var year = all[entry.GetProperty("year").GetInt32()];
+                    Assert.InRange(entry.GetProperty("spent").GetDouble(), 0, year.GetProperty("withdrawal").GetDouble());
+                    Assert.Equal(0, year.GetProperty("rothConversionAmount").GetDouble());
+                });
+                // The run is summed up from its years to the first short one
+                Assert.Equal(years[^1].GetProperty("balance").GetDouble(), run.GetProperty("endingBalance").GetDouble());
+            });
+            // The chart still counts such a run as $0 from its first short year
+            var bands = body.RootElement.GetProperty("output").GetProperty("balanceBands").EnumerateArray().ToList();
+            Assert.Equal(0, bands[^1].GetProperty("upper").GetDouble());
+        }
+
+        [Fact]
+        public async Task ARunThatLasts_HasNoLaterYears()
+        {
+            var request = DefaultRequest();
+            request.Withdrawal = 12_000;
+            using var response = await PostAsync(request);
+
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            Assert.All(body.RootElement.GetProperty("output").GetProperty("result").GetProperty("runs").EnumerateArray(), run =>
+            {
+                Assert.Equal(0, run.GetProperty("laterYears").GetArrayLength());
+                Assert.Equal(0, run.GetProperty("shortYears").GetArrayLength());
+            });
+        }
+
         [Fact]
         public async Task EveryYear_ReportsItsRequiredMinimumDistribution()
         {

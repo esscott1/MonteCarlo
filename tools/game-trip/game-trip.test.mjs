@@ -18,7 +18,7 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
 
 // A year as /api/run reports it, with only what the trip reads. Born July 7, 1969: 57 in 2027.
 const year = (calendarYear, values = {}) => ({
-    calendarYear, ageInYear: calendarYear - 1969 - 0.5, yearFraction: 1, withdrawal: 120000, irmaaSurcharge: 0, balance: 2e6,
+    year: calendarYear - 2027, calendarYear, ageInYear: calendarYear - 1969 - 0.5, yearFraction: 1, withdrawal: 120000, irmaaSurcharge: 0, balance: 2e6,
     socialSecurityIncome: 0, socialSecurityTax: 0, annuityIncome: 0, annuityTax: 0, wageIncome: 0, ordinaryTaxAmount: 0,
     moneyArrivedAfterTax: 0, moneyArrivedTaxDeferred: 0, ageEligible: true, stockReturn: 0.1, bondReturn: 0.02, cashReturn: 0.03,
     ...values,
@@ -29,6 +29,14 @@ const lasting = (endingBalance, length = 38, each = () => ({})) => ({
 const failing = (length, lastValues = {}) => ({
     failed: true, endingBalance: 0,
     years: Array.from({ length }, (_, i) => year(2027 + i, i === length - 1 ? { balance: 0, ...lastValues } : {})),
+});
+// A run that fell short in its year `length` and carried on to the end of a 38-year plan. later(i) gives the values of
+// the year with model index i; short lists what each short year spent (the failure year's by default).
+const carried = (length, { failure = {}, later = () => ({}), short = null, plan = 38 } = {}) => ({
+    failed: true, endingBalance: 0,
+    years: Array.from({ length }, (_, i) => year(2027 + i, i === length - 1 ? { balance: 0, ...failure } : {})),
+    laterYears: Array.from({ length: plan - length }, (_, i) => year(2027 + length + i, { balance: 0, ...later(length + i) })),
+    shortYears: short ?? [{ year: length - 1, spent: 0 }],
 });
 const view = (runs, change = {}) => ({
     kind: 'results',
@@ -77,9 +85,11 @@ test('the 50th and 10th percentile trips are the markets the summary describes',
     const runs = [...Array.from({ length: 4 }, (_, i) => failing(10 + i)), ...Array.from({ length: 6 }, (_, i) => lasting(1e6 + i * 1e5))];
     const facts = RunStory.facts(view(runs));
     const weak = GameTrip.build(view(runs), 'p10');
-    assert.equal(weak.ending.kind, 'shortfall');
-    assert.equal(weak.ending.year, facts.lowerShortYear);
-    assert.equal(weak.ending.short, facts.lowerShort);
+    // Built by hand, without later years: its one year short is the summary's, by the summary's amount
+    const short = weak.years.filter((y) => y.rough);
+    assert.equal(short.length, 1);
+    assert.equal(short[0].calendarYear, facts.lowerShortYear);
+    assert.equal(short[0].desired - short[0].spent, facts.lowerShort);
     const typical = GameTrip.build(view(runs), 'p50');
     assert.equal(facts.medianShortYear, null);
     assert.equal(typical.ending.kind, 'finish');
@@ -100,7 +110,7 @@ test('a lasting run: a year per mile, spending on plan, and a finish with the en
     assert.equal(trip.runIndex, 0);
     const first = trip.years[0];
     assert.equal(first.calendarYear, 2027);
-    assert.equal(first.age, 57);
+    assert.equal(first.age, 58);   // the age reached in 2027, born in 1969
     assert.equal(first.spent, 120000);
     assert.equal(first.desired, 120000);
     assert.equal(first.monthlySpent, 10000);
@@ -136,51 +146,126 @@ test('a desired spend of 0 is 0 against 0', () => {
     assert.equal(trip.years[0].rough, false);
 });
 
-test('each source that recharges the gauge is named', () => {
+test('each source that recharges the gauge, with one payment before tax', () => {
     const sources = [
-        {}, { socialSecurityIncome: 30000 }, { annuityIncome: 12000 }, { wageIncome: 90000 }, { moneyArrivedAfterTax: 1e6 },
-        { moneyArrivedTaxDeferred: 5e5 }, { socialSecurityIncome: 1, annuityIncome: 1, wageIncome: 1, moneyArrivedAfterTax: 1 },
+        {},
+        { socialSecurityIncome: 42000, socialSecurityMonths: 12 },
+        { socialSecurityIncome: 17500, socialSecurityMonths: 5 },                    // a partial first year
+        { annuityIncome: 27600, annuityPayments: 12 },
+        { annuityIncome: 42000, annuityPayments: 12, annuityIncomeEach: [27600, 14400], annuityPaymentsEach: [12, 6] },
+        { annuityIncome: 27600, annuityPayments: 12, annuityIncomeEach: [27600, 0], annuityPaymentsEach: [12, 0] },
+        { wageIncome: 90000, wageMonths: 9 },
+        { moneyArrivedAfterTax: 1e6 },
+        { moneyArrivedAfterTax: 1e6, moneyArrivedTaxDeferred: 5e5 },
     ];
     const trip = GameTrip.build(view([lasting(1, sources.length, (i) => sources[i])]), 'p50');
     assert.deepEqual(plain(trip.years.map((y) => y.recharge)), [
-        [], ['socialSecurity'], ['annuity'], ['pay'], ['moneyArriving'], ['moneyArriving'],
-        ['socialSecurity', 'annuity', 'pay', 'moneyArriving'],
+        [],
+        [{ key: 'socialSecurity', amount: 3500 }],
+        [{ key: 'socialSecurity', amount: 3500 }],
+        [{ key: 'annuity', amount: 2300 }],
+        [{ key: 'annuity', amount: 4700 }],                                           // several annuities as one: 2,300 + 2,400
+        [{ key: 'annuity', amount: 2300 }],
+        [{ key: 'pay', amount: 10000 }],
+        [{ key: 'moneyArriving', amount: 1e6 }],
+        [{ key: 'moneyArriving', amount: 1.5e6 }],
     ]);
 });
 
-// --- A shortfall ---
+test('the sources keep their order: Social Security, annuity, pay, money arriving', () => {
+    const all = { socialSecurityIncome: 12, socialSecurityMonths: 12, annuityIncome: 12, annuityPayments: 12, wageIncome: 12, wageMonths: 12, moneyArrivedAfterTax: 1 };
+    const trip = GameTrip.build(view([lasting(1, 2, () => all)]), 'p50');
+    assert.deepEqual(plain(trip.years[0].recharge.map((s) => s.key)), ['socialSecurity', 'annuity', 'pay', 'moneyArriving']);
+});
 
-test('a run that falls short ends in that year, rough, with the year table\'s shortfall', () => {
-    const run = failing(14, { socialSecurityIncome: 36000, socialSecurityTax: 6000 });
-    const trip = GameTrip.build(view([run]), 'p50');
-    const s = RunStory.yearShortfall(run.years[13]);
-    assert.equal(trip.years.length, 14);
-    const last = trip.years[13];
-    assert.equal(last.rough, true);
-    assert.equal(trip.years[12].rough, false);
-    assert.equal(last.desired, 120000);
-    assert.equal(last.spent, 120000 - s.short);
-    assert.equal(last.spent, 30000);
-    assert.equal(last.monthlySpent, 2500);
-    assert.deepEqual(plain(trip.ending), {
-        kind: 'shortfall', year: 2040, age: 70, short: 90000, share: 0.75, stillReceived: 30000, locked: false,
+test('the age on a marker is the age reached in its calendar year', () => {
+    const trip = GameTrip.build(view([lasting(1, 38)], { parameters: { birthdate: '1972-12-31' } }), 'p50');
+    assert.equal(trip.years.find((y) => y.calendarYear === 2035).age, 63);
+    // The preview shows it too
+    assert.equal(GameTrip.build(view([lasting(1, 38)]), 'p50', { preview: true }).years[0].age, 58);
+});
+
+// --- Falling short, and driving on ---
+
+test('a run that falls short drives on to the end of the plan, rough only in its short years', () => {
+    // Short in 2040 (income only), back on plan from 2041 once more money can be reached, short again in 2050
+    const run = carried(14, {
+        failure: { socialSecurityIncome: 36000, socialSecurityMonths: 12 },
+        later: (i) => ({ balance: i === 37 ? 250000 : 400000 }),
+        short: [{ year: 13, spent: 30000 }, { year: 23, spent: 90000 }],
     });
+    const trip = GameTrip.build(view([run]), 'p50');
+    assert.equal(trip.years.length, 38);
+    assert.deepEqual(trip.years.filter((y) => y.rough).map((y) => y.calendarYear), [2040, 2050]);
+    const first = trip.years[13];
+    assert.equal(first.desired, 120000);
+    assert.equal(first.spent, 30000);
+    assert.equal(first.monthlySpent, 2500);
+    assert.equal(trip.years[14].rough, false);
+    assert.equal(trip.years[14].spent, 120000);
+    assert.equal(trip.years[23].monthlySpent, 7500);
+    assert.deepEqual(plain(trip.ending), { kind: 'arrived', year: 2065, age: 95, balance: 250000, shortYears: 2 });
 });
 
-test('a shortfall in the first year is a one-year trip', () => {
-    const trip = GameTrip.build(view([failing(1)]), 'p50');
+test('an empty portfolio with income still coming drives on without a wall', () => {
+    const income = { socialSecurityIncome: 42000, socialSecurityMonths: 12 };
+    const run = carried(20, {
+        failure: income, later: () => income,
+        short: Array.from({ length: 19 }, (_, i) => ({ year: 19 + i, spent: 36000 })),
+    });
+    const trip = GameTrip.build(view([run]), 'p50');
+    assert.equal(trip.years.length, 38);
+    assert.equal(trip.years.filter((y) => y.rough).length, 19);
+    assert.deepEqual(plain(trip.ending), { kind: 'arrived', year: 2065, age: 95, balance: 0, shortYears: 19 });
+});
+
+test('the wall stands in the first year from which nothing is left and nothing more comes in', () => {
+    // 2036 spends the last of the money; from 2037 there's nothing
+    const run = carried(10, { short: Array.from({ length: 29 }, (_, i) => ({ year: 9 + i, spent: i === 0 ? 50000 : 0 })) });
+    const trip = GameTrip.build(view([run]), 'p50');
+    assert.equal(trip.years.length, 11);
+    assert.equal(trip.years[9].rough, true);
+    assert.equal(trip.years[9].spent, 50000);
+    assert.deepEqual(plain(trip.ending), { kind: 'wall', year: 2037, age: 68 });
+});
+
+test('a year at $0 with money still to arrive is driven, and the wall waits', () => {
+    const run = carried(10, {
+        later: (i) => (i === 14 ? { moneyArrivedAfterTax: 300000, balance: 300000 } : i > 14 && i < 17 ? { balance: 100000 } : {}),
+        short: Array.from({ length: 29 }, (_, i) => ({ year: 9 + i, spent: 0 })).filter((s) => s.year < 15 || s.year > 16),
+    });
+    const trip = GameTrip.build(view([run]), 'p50');
+    // Nothing in 2036-2040, money arrives in 2041, spent in 2042-2043, nothing again from 2044
+    assert.equal(trip.ending.kind, 'wall');
+    assert.equal(trip.ending.year, 2044);
+    assert.equal(trip.years.length, 18);
+    assert.deepEqual(trip.years.slice(9, 18).map((y) => y.rough), [true, true, true, true, true, true, false, false, true]);
+});
+
+test('a first year with nothing at all is the wall', () => {
+    const trip = GameTrip.build(view([carried(1, { short: Array.from({ length: 38 }, (_, i) => ({ year: i, spent: 0 })) })]), 'p50');
     assert.equal(trip.years.length, 1);
-    assert.equal(trip.years[0].rough, true);
-    assert.equal(trip.years[0].spent, 0);
-    assert.equal(trip.ending.kind, 'shortfall');
-    assert.equal(trip.ending.stillReceived, 0);
+    assert.deepEqual(plain(trip.ending), { kind: 'wall', year: 2027, age: 58 });
 });
 
-test('money locked before 59 and a half is said so', () => {
-    const locked = GameTrip.build(view([failing(2, { balance: 900000, ageEligible: false })]), 'p50');
-    assert.equal(locked.ending.locked, true);
-    assert.equal(locked.years[1].charge, 0.45);
-    assert.equal(GameTrip.build(view([failing(2, { balance: 0, ageEligible: false })]), 'p50').ending.locked, false);
+test('money locked before 59 and a half: short while locked, then back on plan', () => {
+    const run = carried(2, {
+        failure: { balance: 900000, ageEligible: false },
+        later: () => ({ balance: 800000 }),
+        short: [{ year: 1, spent: 20000 }, { year: 2, spent: 60000 }],
+    });
+    const trip = GameTrip.build(view([run]), 'p50');
+    assert.equal(trip.years[1].charge, 0.45);
+    assert.deepEqual(trip.years.slice(0, 5).map((y) => y.rough), [false, true, true, false, false]);
+    assert.equal(trip.ending.kind, 'arrived');
+    assert.equal(trip.ending.shortYears, 2);
+});
+
+test('a short year never shows more than its plan, or less than 0', () => {
+    const run = carried(3, { later: () => ({ balance: 5 }), short: [{ year: 2, spent: 130000 }, { year: 3, spent: -4 }] });
+    const trip = GameTrip.build(view([run]), 'p50');
+    assert.equal(trip.years[2].spent, 120000);
+    assert.equal(trip.years[3].spent, 0);
 });
 
 // --- Returns ---
@@ -246,16 +331,25 @@ test('a sign dated before the plan\'s first year stands at the start', () => {
     assert.deepEqual(plain(trip.years[0].signs.filter((s) => s.type === 'event')), [{ type: 'event', kind: 'medicare', name: '' }]);
 });
 
-test('a run that ends before a phase or event has no sign for it', () => {
-    const trip = GameTrip.build(view([failing(6)], { events: [{ kind: 'mortgage', date: '2036-05-01' }] }), 'p50');
+test('a trip that ends at the wall has no sign for a phase or event after it', () => {
+    const run = carried(5, { short: Array.from({ length: 34 }, (_, i) => ({ year: 4 + i, spent: 0 })) });
+    const trip = GameTrip.build(view([run], { events: [{ kind: 'mortgage', date: '2036-05-01' }] }), 'p50');
+    assert.equal(trip.ending.kind, 'wall');
     assert.deepEqual(signsByYear(trip), { 2027: [{ type: 'phase', key: 'goGo' }] });
+});
+
+test('a run that drives on keeps the signs of its later years', () => {
+    const income = { socialSecurityIncome: 42000, socialSecurityMonths: 12 };
+    const run = carried(5, { failure: income, later: () => income });
+    const trip = GameTrip.build(view([run], { events: [{ kind: 'mortgage', date: '2036-05-01' }] }), 'p50');
+    assert.deepEqual(Object.keys(signsByYear(trip)), ['2027', '2036', '2045', '2055']);
 });
 
 // --- The preview ---
 
 test('the preview is three years of the 50th percentile, without returns or event signs', () => {
     assert.equal(GameTrip.PREVIEW_YEARS, 3);
-    const runs = [failing(5), lasting(1e6), lasting(2e6)];
+    const runs = [carried(5), lasting(1e6), lasting(2e6)];
     const events = [{ kind: 'mortgage', date: '2028-05-01' }];
     const trip = GameTrip.build(view(runs, { events }), 'worst', { preview: true });
     assert.equal(trip.market, 'p50');
@@ -266,12 +360,23 @@ test('the preview is three years of the 50th percentile, without returns or even
     assert.deepEqual(signsByYear(trip), { 2027: [{ type: 'phase', key: 'goGo' }] });
 });
 
-test('a preview run that falls short within three years ends there', () => {
-    const trip = GameTrip.build(view([failing(2)]), 'p50', { preview: true });
-    assert.equal(trip.years.length, 2);
-    assert.equal(trip.ending.kind, 'shortfall');
-    // Falling short in the fourth year is past the preview
-    assert.equal(GameTrip.build(view([failing(4)]), 'p50', { preview: true }).ending.kind, 'preview');
+test('a preview run that falls short inside its three years drives on to the signpost', () => {
+    const income = { socialSecurityIncome: 42000, socialSecurityMonths: 12 };
+    const run = carried(2, { failure: income, later: () => income, short: [{ year: 1, spent: 36000 }, { year: 2, spent: 36000 }] });
+    const trip = GameTrip.build(view([run]), 'p50', { preview: true });
+    assert.equal(trip.years.length, 3);
+    assert.deepEqual(trip.years.map((y) => y.rough), [false, true, true]);
+    assert.equal(trip.ending.kind, 'preview');
+});
+
+test('a preview meets the wall only when it stands inside the three years', () => {
+    const nothing = (from) => Array.from({ length: 38 - from }, (_, i) => ({ year: from + i, spent: 0 }));
+    const inside = GameTrip.build(view([carried(2, { short: nothing(1) })]), 'p50', { preview: true });
+    assert.deepEqual(plain(inside.ending), { kind: 'wall', year: 2028, age: 59 });
+    assert.equal(inside.years.length, 2);
+    const past = GameTrip.build(view([carried(4, { short: nothing(3) })]), 'p50', { preview: true });
+    assert.equal(past.ending.kind, 'preview');
+    assert.equal(past.years.length, 3);
 });
 
 test('a plan of three years or fewer previews to its finish', () => {

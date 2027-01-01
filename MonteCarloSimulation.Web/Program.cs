@@ -113,7 +113,7 @@ app.MapPost("/api/run", async (
     FreeTier.SplitAccounts(request, access, freeDefaults.CurrentValue);
 
     var parameters = request.ToParameters();
-    var output = MonteCarloEngine.Run(parameters);
+    var output = MonteCarloEngine.Run(parameters, carryOn: true);
     bool taxDetail = access.Can(Features.TaxDetail), classReturns = access.Can(Features.Game);
     return taxDetail && classReturns
         ? Results.Ok(new RunResponse(parameters, output))

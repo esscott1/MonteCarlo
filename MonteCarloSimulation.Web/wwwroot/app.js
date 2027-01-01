@@ -820,13 +820,27 @@ function stillReceivedText(yd) {
 
 const yearAgeLabel = (yd) => t('runner.yearAge', { year: yd.calendarYear, age: Math.floor(yd.ageInYear + 0.005) });
 
-// failed: the run failed, so the table ends with what its last year still paid (stillReceivedText)
-function renderRunDetailTable(yearDetails, conversionsEnabled, taxDetail, failed = false) {
-    const rows = yearDetails.map((yd) => {
+// A year that fell short of its plan (issue #187), at the top of its Withdrawal cell: how far short, in dollars and as a
+// share of the planned spending. A year short of something else (the tax on an annuity purchase) spent its plan.
+function shortLine(yd, spent) {
+    const short = yd.withdrawal - spent;
+    const text = short >= 0.5
+        ? t('runner.shortLine', { amount: formatCurrency(short), percent: Math.round((short / yd.withdrawal) * 100) })
+        : t('runner.shortLine.other');
+    return `<div class="short-line">${text}</div>`;
+}
+
+// failed: the run failed, so after its years the table says what its first short year still paid (stillReceivedText).
+// run: the failed run, which carries on past that year - its laterYears follow, every year in its shortYears has an orange
+// row and its short line, and the table ends by saying the chart and the averages count the run as $0 from that year.
+function renderRunDetailTable(yearDetails, conversionsEnabled, taxDetail, failed = false, run = null) {
+    const spentIn = new Map((run?.shortYears ?? []).map((entry) => [entry.year, entry.spent]));
+    const rows = yearDetails.concat(run?.laterYears ?? []).map((yd) => {
+        const short = spentIn.has(yd.year);
         return `
-        <tr>
+        <tr${short ? ' class="short-year"' : ''}>
             <td>${yearWithAge(yd)}</td>
-            <td>${withdrawalBreakdown(yd)}</td>
+            <td>${short ? shortLine(yd, spentIn.get(yd.year)) : ''}${withdrawalBreakdown(yd)}</td>
             ${taxCell(yd, conversionsEnabled, taxDetail)}
             <td>${formatCurrency(yd.returnAmount)} (${formatPercent(yd.rateOfReturn)}) ${yd.returnAmount > yd.withdrawal ? '&uarr;' : '&darr;'}</td>
             <td>${balanceBreakdown(yd)}</td>
@@ -837,13 +851,16 @@ function renderRunDetailTable(yearDetails, conversionsEnabled, taxDetail, failed
     const closing = failed && last
         ? `<tr class="run-income-row"><td colspan="5"><strong>${yearAgeLabel(last)}:</strong> ${stillReceivedText(last)}</td></tr>`
         : '';
+    const countedZero = failed && last && (run?.laterYears?.length ?? 0) > 0
+        ? `<tr class="run-income-row counted-zero-note"><td colspan="5">${t('runner.countedZero', { year: last.calendarYear })}</td></tr>`
+        : '';
 
     return `${taxDetail ? '' : taxDetailNote()}
         <table class="run-table">
             <thead>
                 <tr>${['year', 'withdrawal', 'taxes', 'return', 'totalBalance'].map((key) => `<th>${t(`runner.table.${key}`)}${key === 'taxes' ? ' <span class="paid-badge" data-feature="tax-detail" hidden></span>' : ''}</th>`).join('')}</tr>
             </thead>
-            <tbody>${rows}${closing}</tbody>
+            <tbody>${rows}${closing}${countedZero}</tbody>
         </table>
     `;
 }
@@ -1218,7 +1235,7 @@ function initRunToggles() {
         if (!expanded && !detailRow.dataset.built) {
             const run = view.output.result.runs[Number(button.dataset.run)];
             const cell = detailRow.firstElementChild;
-            cell.innerHTML = renderRunDetailTable(run.years, view.parameters.enableRothConversions, view.taxDetail, run.failed);
+            cell.innerHTML = renderRunDetailTable(run.years, view.parameters.enableRothConversions, view.taxDetail, run.failed, run);
             Paywall.decorate(cell);
             detailRow.dataset.built = 'true';
         }
