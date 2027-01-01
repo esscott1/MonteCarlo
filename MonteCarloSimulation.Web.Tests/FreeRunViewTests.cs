@@ -37,6 +37,8 @@ namespace MonteCarloSimulation.Web.Tests
             {
                 if (teaserYears is not null) run!.AsObject().Remove(lifetimeIrmaa);
                 foreach (var year in run["years"]!.AsArray()) Strip(year!.AsObject());
+                // (since issue #187, a run that fell short also lists the years after it)
+                foreach (var year in run["laterYears"]!.AsArray()) Strip(year!.AsObject());
             }
             if (result["lastSuccessfulRun"] is JsonArray last)
             {
@@ -93,7 +95,7 @@ namespace MonteCarloSimulation.Web.Tests
         public void TheFreeResponse_IsByteForByteWhatTheOldWayWrote(double withdrawal, bool conversions, FilingStatus filing, bool job = false)
         {
             var parameters = Parameters(withdrawal, conversions, filing, job);
-            var output = MonteCarloEngine.Run(parameters);
+            var output = MonteCarloEngine.Run(parameters, carryOn: true);
 
             foreach (int teaserYears in new[] { 0, 1, 3, 100 })
                 Assert.Equal(Reference(parameters, output, AppOptions, teaserYears), Direct(parameters, output, teaserYears));
@@ -107,7 +109,7 @@ namespace MonteCarloSimulation.Web.Tests
         public void EachCombinationOfTheTwoFeatures_MatchesTheReference(double withdrawal)
         {
             var parameters = Parameters(withdrawal, true, FilingStatus.Single);
-            var output = MonteCarloEngine.Run(parameters);
+            var output = MonteCarloEngine.Run(parameters, carryOn: true);
             byte[] Written(int? teaserYears, bool classReturns) => teaserYears is int years
                 ? JsonSerializer.SerializeToUtf8Bytes(
                     new FreeRunResponse(parameters, output, TaxDetail: false, years), FreeRunView.OptionsFor(AppOptions, years, classReturns))
@@ -121,11 +123,34 @@ namespace MonteCarloSimulation.Web.Tests
                 JsonSerializer.SerializeToUtf8Bytes(new Response(parameters, output), AppOptions), Written(null, true));
         }
 
+        // Issue #187: the years after a run's first short year follow the same rules as the rest
+        [Fact]
+        public void AFreeVisitorsLaterYears_LoseTheTaxDetailAndTheClassReturns_LikeTheRest()
+        {
+            var parameters = Parameters(900_000, true, FilingStatus.Single);
+            var output = MonteCarloEngine.Run(parameters, carryOn: true);
+            using var json = JsonDocument.Parse(Direct(parameters, output, 3));
+
+            int later = 0;
+            foreach (var run in json.RootElement.GetProperty("output").GetProperty("result").GetProperty("runs").EnumerateArray())
+            {
+                foreach (var year in run.GetProperty("laterYears").EnumerateArray())
+                {
+                    later++;
+                    bool teaser = year.GetProperty("year").GetInt32() < 3;
+                    Assert.All(FreeRunView.TaxDetailFields, field => Assert.Equal(teaser, year.TryGetProperty(field, out _)));
+                    Assert.All(FreeRunView.ClassReturnFields, field => Assert.False(year.TryGetProperty(field, out _), field));
+                }
+                Assert.True(run.GetProperty("shortYears").GetArrayLength() > 0);
+            }
+            Assert.True(later > 100);
+        }
+
         [Fact]
         public void WithoutTheGameFeature_NoYearHasAClassReturn_AndWithIt_EveryYearDoes()
         {
             var parameters = Parameters(110_000, true, FilingStatus.Single);
-            var output = MonteCarloEngine.Run(parameters);
+            var output = MonteCarloEngine.Run(parameters, carryOn: true);
             IEnumerable<JsonElement> Years(JsonDocument json)
             {
                 var result = json.RootElement.GetProperty("output");
@@ -153,7 +178,7 @@ namespace MonteCarloSimulation.Web.Tests
         public void EachTeaserSetting_GetsItsOwnOptions()
         {
             var parameters = Parameters(80_000, true, FilingStatus.Single);
-            var output = MonteCarloEngine.Run(parameters);
+            var output = MonteCarloEngine.Run(parameters, carryOn: true);
             int YearsWithDetail(int teaserYears)
             {
                 using var json = JsonDocument.Parse(Direct(parameters, output, teaserYears));
@@ -174,7 +199,7 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.DoesNotContain("rothContribution", FreeRunView.TaxDetailFields);
             Assert.DoesNotContain("rothContributionFromBrokerage", FreeRunView.TaxDetailFields);
             var parameters = Parameters(110_000, true, FilingStatus.Single, job: true);
-            var output = MonteCarloEngine.Run(parameters);
+            var output = MonteCarloEngine.Run(parameters, carryOn: true);
 
             using var json = JsonDocument.Parse(Direct(parameters, output, 0));
             var years = json.RootElement.GetProperty("output").GetProperty("result").GetProperty("runs")[0].GetProperty("years");
@@ -189,7 +214,7 @@ namespace MonteCarloSimulation.Web.Tests
         public void TheAppsOwnOptions_StillWriteEveryField()
         {
             var parameters = Parameters(80_000, true, FilingStatus.Single);
-            var output = MonteCarloEngine.Run(parameters);
+            var output = MonteCarloEngine.Run(parameters, carryOn: true);
             _ = Direct(parameters, output, 3);
 
             using var json = JsonDocument.Parse(JsonSerializer.SerializeToUtf8Bytes(new Response(parameters, output), AppOptions));
