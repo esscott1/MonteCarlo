@@ -305,7 +305,9 @@ namespace MonteCarloSimulation.Web.Tests
             string html = await GetAsync("/index.html");
 
             // Seven tabs, in order, each controlling its panel (Annuity last); the first is selected
-            var tabs = Regex.Matches(html, @"role=""tab"" id=""(tab-\w+)"" aria-controls=""(panel-\w+)"" aria-selected=""(\w+)""");
+            // (the chart tile's own two tabs, Graph and Game, come after the inputs tile: #185, below)
+            string inputsTile = html[..html.IndexOf(@"<section class=""graph-tile""", StringComparison.Ordinal)];
+            var tabs = Regex.Matches(inputsTile, @"role=""tab"" id=""(tab-\w+)"" aria-controls=""(panel-\w+)"" aria-selected=""(\w+)""");
             Assert.Equal(new[] { "tab-demographics", "tab-assets", "tab-money", "tab-income", "tab-employment", "tab-phases", "tab-annuity" }, tabs.Select(m => m.Groups[1].Value));
             Assert.Equal(new[] { "true", "false", "false", "false", "false", "false", "false" }, tabs.Select(m => m.Groups[3].Value));
             // The Annuity tab is Plus: a pill in its label, only to look at (the tab is already
@@ -360,6 +362,41 @@ namespace MonteCarloSimulation.Web.Tests
             int chartScript = html.IndexOf("<script src=\"chart.js\"></script>");
             Assert.True(chartScript >= 0 && html.IndexOf("<script src=\"app.js\"></script>") > chartScript);
             Assert.False(HasId(html, "scenario-options"));
+        }
+
+        // The Game tab (#185): the chart tile has two tabs of its own, Graph first and chosen on every load, Game beside it
+        // with the game feature's pill; the Game panel starts hidden, with the five market buttons (the 50th percentile the
+        // one a Free visitor keeps), the scene, both gauges and the controls; game-trip.js and game.js load after
+        // run-story.js (whose ranking picks the run) and before app.js (which starts the game)
+        [Fact]
+        public async Task ScenarioRunner_ChartTile_HasGraphAndGameTabs()
+        {
+            string html = await GetAsync("/index.html");
+            string tile = Regex.Match(html, @"<section class=""graph-tile"" id=""chart-tile""(.*?)</section>", RegexOptions.Singleline).Groups[1].Value;
+
+            var tabs = Regex.Matches(tile, @"role=""tab"" id=""(tab-\w+)"" aria-controls=""(panel-\w+)"" aria-selected=""(\w+)""");
+            Assert.Equal(new[] { "tab-graph", "tab-game" }, tabs.Select(m => m.Groups[1].Value));
+            Assert.Equal(new[] { "panel-graph", "panel-game" }, tabs.Select(m => m.Groups[2].Value));
+            Assert.Equal(new[] { "true", "false" }, tabs.Select(m => m.Groups[3].Value));
+            Assert.Matches(@"id=""tab-game""[^>]*><span data-i18n=""game.tab.game"">[^<]*</span> <span class=""paid-badge tab-badge"" data-feature=""game"" data-display-only hidden></span></button>", tile);
+
+            // The chart stays on the Graph panel; the Game panel is hidden until its tab is chosen
+            string graph = Regex.Match(tile, @"id=""panel-graph""(.*?)id=""panel-game""", RegexOptions.Singleline).Groups[1].Value;
+            Assert.Contains(@"id=""balance-chart""", graph);
+            Assert.Matches(@"<div class=""tile-panel game-panel"" role=""tabpanel"" id=""panel-game"" aria-labelledby=""tab-game"" hidden>", tile);
+
+            // Five markets in order; every one but the 50th percentile needs the game feature
+            var markets = Regex.Matches(tile, @"<button[^>]*data-market=""(\w+)""[^>]*>");
+            Assert.Equal(new[] { "worst", "p10", "p50", "p90", "best" }, markets.Select(m => m.Groups[1].Value));
+            foreach (Match market in markets)
+                Assert.Equal(market.Groups[1].Value != "p50", market.Value.Contains(@"data-requires=""game"""));
+
+            Assert.All(new[] { "game-scene", "game-charge", "game-speedometer", "game-previous", "game-play", "game-next", "game-speed", "game-status" },
+                id => Assert.True(HasId(tile, id), id));
+
+            int story = html.IndexOf("<script src=\"run-story.js\"></script>"), trip = html.IndexOf("<script src=\"game-trip.js\"></script>"),
+                game = html.IndexOf("<script src=\"game.js\"></script>"), app = html.IndexOf("<script src=\"app.js\"></script>");
+            Assert.True(story >= 0 && story < trip && trip < game && game < app);
         }
 
         // Saved inputs (#174): both pages have the same row above the foldable inputs, inside the form, with the privacy line
@@ -597,7 +634,7 @@ namespace MonteCarloSimulation.Web.Tests
             var setting = Regex.Matches(css, @"@media \(prefers-color-scheme: dark\) \{\s*:root(\S*) \{([^}]*)\}\s*\}");
             var toggle = Regex.Matches(css, @"\n:root\[data-theme=""dark""\] \{([^}]*)\}");
 
-            Assert.Equal(2, setting.Count);
+            Assert.Equal(3, setting.Count); // the page, the tier pills and the Game tab's scene (#185)
             Assert.Equal(setting.Count, toggle.Count);
             for (int i = 0; i < setting.Count; i++)
             {
