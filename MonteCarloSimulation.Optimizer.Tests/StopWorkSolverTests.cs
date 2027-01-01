@@ -1,9 +1,14 @@
+using System.Collections.Concurrent;
 using MonteCarloSimulation.Core;
 
 namespace MonteCarloSimulation.Optimizer.Tests
 {
     // The stop-work solver (StopWorkSolver) against the thing it must never disagree with: Optimize, run here for every number
     // of years of work by hand.
+    //
+    // Two sets. The full comparisons use 167 markets, the count the site always uses, and take minutes, so they are marked
+    // slow and run every night. Each names the fast test, on FastPaths markets, that checks the same behaviour on every pull
+    // request and deploy.
     public class StopWorkSolverTests
     {
         private static readonly AssetMix Mix = new()
@@ -41,11 +46,14 @@ namespace MonteCarloSimulation.Optimizer.Tests
         private static readonly AnnuityPurchaseOptions Purchases =
             new(612, "2026-10-01", ConsiderCola: true, ConsiderAfterTax: true, ArrivalRates: [735]);
 
-        private static OptimizationInputs Inputs(SimulationParameters template, AnnuityPurchaseOptions? purchase) => new()
+        // The site's count, and the fast tests'
+        private const int SitePaths = 167, FastPaths = 40;
+
+        private static OptimizationInputs Inputs(SimulationParameters template, AnnuityPurchaseOptions? purchase, int paths = SitePaths) => new()
         {
             Template = template,
             SocialSecurity = SocialSecurityCurve.FromClaim(template.Birthdate, new DateOnly(2031, 7, 7), 2_750),
-            Paths = 167,
+            Paths = paths,
             Purchase = purchase
         };
 
@@ -68,7 +76,17 @@ namespace MonteCarloSimulation.Optimizer.Tests
             125879.4414870244, 122757.86839778986, 120549.99536548117, 118911.19625247568
         ];
 
+        [Fact]
+        public void AimAt_TheDefaultMidpoint_IsTheSameAsLeavingItOut()
+        {
+            var inputs = Inputs(Household(years: 40), Purchases, FastPaths);
+
+            Assert.Equal(Json(SpendingOptimizer.Optimize(inputs).Optimum), Json(SpendingOptimizer.Optimize(With(inputs, aimAt: 0.825)).Optimum));
+        }
+
+        // Fast: AimAt_TheDefaultMidpoint_IsTheSameAsLeavingItOut
         [Theory]
+        [Trait("Category", "Slow")]
         [InlineData(null)]
         [InlineData(0.825)]
         public void AimAt_LeftOutOrAtTheDefaultMidpoint_ChangesNoResult(double? aimAt)
@@ -84,7 +102,7 @@ namespace MonteCarloSimulation.Optimizer.Tests
         [Fact]
         public void AimAt_ReadsTheSpendARangeWithThatMidpointWould()
         {
-            var inputs = Inputs(Household(), Purchases);
+            var inputs = Inputs(Household(), Purchases, FastPaths);
 
             var aimed = SpendingOptimizer.Optimize(With(inputs, aimAt: 0.90)).Optimum;
             var range = SpendingOptimizer.Optimize(With(inputs, survival: new SurvivalRange(85, 95))).Optimum;
@@ -95,7 +113,7 @@ namespace MonteCarloSimulation.Optimizer.Tests
         [Fact]
         public void OptimizePlan_IsOptimizesPlan_WithTheTemplateHoldingItsPurchases()
         {
-            var inputs = Inputs(Household(), Purchases);
+            var inputs = Inputs(Household(), Purchases, FastPaths);
 
             var plan = SpendingOptimizer.OptimizePlan(inputs, CancellationToken.None);
 
@@ -117,12 +135,24 @@ namespace MonteCarloSimulation.Optimizer.Tests
             return template;
         }
 
-        // The monthly spend Optimize allows for every number of years, as the runner's page rounds it
-        private static double[] AllowedByYears(OptimizationInputs inputs, double target = 82.5) =>
-            Enumerable.Range(0, inputs.Template.Years + 1)
-                .Select(n => SpendingOptimizer.Optimize(With(inputs, WorkingFor(inputs.Template, n), aimAt: target == 82.5 ? null : target / 100)).Optimum)
-                .Select(o => Math.Floor(o.Recommended.SpendAtMidpoint / 12 + 0.5))
-                .ToArray();
+        // What Optimize allowed for each question asked of it, so tests that need the same figure run it once. The key is
+        // everything the answer depends on (the Social Security curve is always Inputs' own), and Optimize is repeatable.
+        private static readonly ConcurrentDictionary<string, Lazy<double>> AllowedSoFar = new();
+
+        // The monthly spend Optimize allows with n years of work, as the runner's page rounds it
+        private static double Allowed(OptimizationInputs inputs, int n, double target = 82.5)
+        {
+            var template = WorkingFor(inputs.Template, n);
+            return AllowedSoFar.GetOrAdd(Json(new { template, inputs.Purchase, inputs.Paths, target }), _ => new(() =>
+            {
+                var optimum = SpendingOptimizer.Optimize(With(inputs, template, aimAt: target == 82.5 ? null : target / 100)).Optimum;
+                return Math.Floor(optimum.Recommended.SpendAtMidpoint / 12 + 0.5);
+            })).Value;
+        }
+
+        // The same for every number of years, or from 0 to the last one asked for
+        private static double[] AllowedByYears(OptimizationInputs inputs, double target = 82.5, int? last = null) =>
+            Enumerable.Range(0, (last ?? inputs.Template.Years) + 1).Select(n => Allowed(inputs, n, target)).ToArray();
 
         // Spends on both sides of the boundaries between years: what each of these numbers of years just allows, and a
         // dollar more
@@ -143,7 +173,35 @@ namespace MonteCarloSimulation.Optimizer.Tests
             Assert.True(wrong.Count == 0, string.Join("; ", wrong) + " | allowed " + string.Join(",", allowed));
         }
 
+        // The fast check: a spend only this many years of work allow needs exactly that many, so an answer a year off either way
+        // fails. It asks at one boundary, because on this few markets the solver can call a spend out of reach that
+        // Optimize just allows (Optimize reads the spend off each market's break-even, and a market can keep a higher spend yet
+        // fail a lower one); at 167 markets the slow tests compare every boundary they name.
+        private static void AssertAgreesAtOneBoundary(OptimizationInputs inputs, int years = 3, double target = 82.5)
+        {
+            var allowed = AllowedByYears(inputs, target, last: years);
+
+            Assert.Equal(years, Array.FindIndex(allowed, a => a >= allowed[years]));
+            AssertAgrees(inputs, allowed, [allowed[years]], target);
+        }
+
+        [Theory]
+        [InlineData("main")]
+        [MemberData(nameof(Variants))]
+        public void Solve_IsTheFewestYearsOptimizeAllows_AtOneBoundary(string name) =>
+            // The younger household's first three years of work allow no more than none
+            AssertAgreesAtOneBoundary(Variant(name, FastPaths), years: name == "too young to buy" ? 4 : 3);
+
+        [Theory]
+        [InlineData(50)]
+        [InlineData(90)]
+        [InlineData(99)]
+        public void Solve_AtAnotherTarget_IsTheFewestYearsOptimizeAllows_AtOneBoundary(double target) =>
+            AssertAgreesAtOneBoundary(Variant("main", FastPaths), target: target);
+
+        // Fast: Solve_IsTheFewestYearsOptimizeAllows_AtOneBoundary
         [Fact]
+        [Trait("Category", "Slow")]
         public void Solve_IsTheFewestYearsOptimizeAllows_OnBothSidesOfEachBoundary()
         {
             var inputs = Inputs(Household(), Purchases);
@@ -173,7 +231,8 @@ namespace MonteCarloSimulation.Optimizer.Tests
             return t;
         }
 
-        private static OptimizationInputs Variant(string name)
+        // "main" is the short household unchanged
+        private static OptimizationInputs Variant(string name, int paths = SitePaths)
         {
             var t = ShortHousehold();
             var options = Purchases;
@@ -216,10 +275,12 @@ namespace MonteCarloSimulation.Optimizer.Tests
                     t.Employment = new Employment(10_000, new DateOnly(2020, 1, 15), new DateOnly(2027, 6, 1));
                     break;
             }
-            return Inputs(t, options);
+            return Inputs(t, options, paths);
         }
 
+        // Fast: Solve_IsTheFewestYearsOptimizeAllows_AtOneBoundary
         [Theory]
+        [Trait("Category", "Slow")]
         [MemberData(nameof(Variants))]
         public void Solve_IsTheFewestYearsOptimizeAllows_ForOtherHouseholds(string name)
         {
@@ -232,7 +293,7 @@ namespace MonteCarloSimulation.Optimizer.Tests
         [Fact]
         public void Solve_DescribesTheAnsweringPlan_AsOptimizeFindsIt()
         {
-            var inputs = Inputs(Household(), Purchases);
+            var inputs = Inputs(Household(), Purchases, FastPaths);
             var optimum = SpendingOptimizer.Optimize(With(inputs, WorkingFor(inputs.Template, 3))).Optimum;
             double spend = Math.Floor(optimum.Recommended.SpendAtMidpoint / 12 + 0.5);
 
@@ -255,9 +316,25 @@ namespace MonteCarloSimulation.Optimizer.Tests
             Assert.Equal(["401k", "stateTax", "preMedicareHealthcare"], answer.NotModeled);
         }
 
+        // Optimize's spend for this household working 1 year is kept by 31 of the 40 markets, two short of 82.5%
+        [Fact]
+        public void Solve_ReportsTheSurvivalOptimizeVerified_EvenUnderTheTarget()
+        {
+            var inputs = Variant("mid-year start", FastPaths);
+            var optimum = SpendingOptimizer.Optimize(With(inputs, WorkingFor(inputs.Template, 1))).Optimum;
+            Assert.Equal(31.0 / FastPaths, optimum.VerifiedSurvivalRate);
+
+            var answer = StopWorkSolver.Solve(new StopWorkQuestion(inputs, Math.Floor(optimum.Recommended.SpendAtMidpoint / 12 + 0.5)));
+
+            Assert.Equal(1, answer.WorkYears);
+            Assert.Equal(optimum.VerifiedSurvivalRate, answer.Survival);
+        }
+
+        // Fast: Solve_ReportsTheSurvivalOptimizeVerified_EvenUnderTheTarget
         // Optimize's spend for this household working 4 years is kept by 137 of the 167 markets, one short of 82.5%: the
         // answer still agrees with Optimize, and says what was counted
         [Fact]
+        [Trait("Category", "Slow")]
         public void Solve_ReportsTheSurvivalCounted_EvenJustUnderTheTarget()
         {
             var inputs = Inputs(Household(years: 40), Purchases);
@@ -273,7 +350,7 @@ namespace MonteCarloSimulation.Optimizer.Tests
         [Fact]
         public void Solve_NamesThePlannedAnnuityItReplaces()
         {
-            var inputs = Variant("one replaced");
+            var inputs = Variant("one replaced", FastPaths);
             Assert.NotNull(SpendingOptimizer.Optimize(With(inputs, WorkingFor(inputs.Template, 0))).Optimum.ReplacedPurchases);
 
             Assert.Equal([0], StopWorkSolver.Solve(new StopWorkQuestion(inputs, 1_000)).ReplacedPlannedAnnuities);
@@ -282,7 +359,7 @@ namespace MonteCarloSimulation.Optimizer.Tests
         [Fact]
         public void Solve_GivesTheSameAnswerAgain_WhateverTheJobsEnteredEnd()
         {
-            var inputs = Inputs(Household(), Purchases);
+            var inputs = Inputs(Household(), Purchases, FastPaths);
             var template = Household();
             template.Employment = template.Employment! with { End = DateOnly.MaxValue };
 
@@ -321,7 +398,7 @@ namespace MonteCarloSimulation.Optimizer.Tests
         [InlineData(0)] // no job, but the spend is affordable anyway
         public void Solve_AnAffordableSpend_CanStopNow(double monthlyGross)
         {
-            var answer = StopWorkSolver.Solve(new StopWorkQuestion(Inputs(Household(monthlyGross: monthlyGross), Purchases), 5_000));
+            var answer = StopWorkSolver.Solve(new StopWorkQuestion(Inputs(Household(monthlyGross: monthlyGross), Purchases, FastPaths), 5_000));
 
             Assert.Equal(StopWorkOutcome.StopNow, answer.Outcome);
             Assert.Equal(0, answer.WorkYears);
@@ -334,7 +411,7 @@ namespace MonteCarloSimulation.Optimizer.Tests
         [Fact]
         public void Solve_WithoutAJob_SaysSo_WhenTheSpendIsNotAffordable()
         {
-            var answer = StopWorkSolver.Solve(new StopWorkQuestion(Inputs(Household(monthlyGross: 0), Purchases), 50_000));
+            var answer = StopWorkSolver.Solve(new StopWorkQuestion(Inputs(Household(monthlyGross: 0), Purchases, FastPaths), 50_000));
 
             Assert.Equal(StopWorkOutcome.NoJob, answer.Outcome);
             AssertNoPlan(answer);
@@ -364,7 +441,7 @@ namespace MonteCarloSimulation.Optimizer.Tests
             var household = Household();
             household.MoneyArrivals = [];
             var options = purchases ? Purchases with { ArrivalRates = null } : null;
-            var inputs = Inputs(household, options);
+            var inputs = Inputs(household, options, FastPaths);
             var plans = new List<Func<SimulationParameters, SimulationParameters>> { t => t };
             if (options is not null)
             {
@@ -394,7 +471,9 @@ namespace MonteCarloSimulation.Optimizer.Tests
 
         // --- Another target or spend ---
 
+        // Fast: Solve_AtAnotherTarget_IsTheFewestYearsOptimizeAllows_AtOneBoundary
         [Theory]
+        [Trait("Category", "Slow")]
         [InlineData(50)]
         [InlineData(90)]
         [InlineData(99)]
@@ -407,12 +486,26 @@ namespace MonteCarloSimulation.Optimizer.Tests
         }
 
         [Fact]
+        public void Solve_MoreCertaintyOrMoreSpending_NeverNeedsFewerYears_OnFewerMarkets()
+        {
+            var inputs = Variant("main", FastPaths);
+
+            AssertNeverNeedsFewerYears(inputs, [Allowed(inputs, 0), Allowed(inputs, 3)], [50, 82.5, 99]);
+        }
+
+        // Fast: Solve_MoreCertaintyOrMoreSpending_NeverNeedsFewerYears_OnFewerMarkets
+        [Fact]
+        [Trait("Category", "Slow")]
         public void Solve_MoreCertaintyOrMoreSpending_NeverNeedsFewerYears()
         {
             var inputs = Inputs(ShortHousehold(), Purchases);
             var allowed = AllowedByYears(inputs);
-            double[] spends = [allowed[0], allowed[3], allowed[6] + 1];
-            double[] targets = [50, 82.5, 90, 99];
+
+            AssertNeverNeedsFewerYears(inputs, [allowed[0], allowed[3], allowed[6] + 1], [50, 82.5, 90, 99]);
+        }
+
+        private static void AssertNeverNeedsFewerYears(OptimizationInputs inputs, double[] spends, double[] targets)
+        {
             // Not reachable counts as more than the whole plan
             int[][] years = spends.Select(spend => targets.Select(target =>
                 StopWorkSolver.Solve(new StopWorkQuestion(inputs, spend, target)).WorkYears ?? int.MaxValue).ToArray()).ToArray();
@@ -423,28 +516,38 @@ namespace MonteCarloSimulation.Optimizer.Tests
 
         // --- One more year ---
 
+        // On the years the fast boundary checks run anyway
         [Theory]
+        [InlineData(0, 82.5)]
+        [InlineData(2, 90)]
+        public void OneMoreYear_IsOptimizesSpendForBoth_OnFewerMarkets(int workYears, double target) =>
+            AssertOneMoreYear(Variant("main", FastPaths), workYears, target);
+
+        // Fast: OneMoreYear_IsOptimizesSpendForBoth_OnFewerMarkets
+        [Theory]
+        [Trait("Category", "Slow")]
         [InlineData(0, 82.5)]
         [InlineData(4, 82.5)]
         [InlineData(4, 90)]
-        public void OneMoreYear_IsOptimizesSpendForBoth(int workYears, double target)
+        public void OneMoreYear_IsOptimizesSpendForBoth(int workYears, double target) =>
+            AssertOneMoreYear(Inputs(Household(), Purchases), workYears, target);
+
+        private static void AssertOneMoreYear(OptimizationInputs inputs, int workYears, double target)
         {
-            var inputs = Inputs(Household(), Purchases);
-            double Allowed(int n) => Math.Floor(SpendingOptimizer.Optimize(
-                With(inputs, WorkingFor(inputs.Template, n), aimAt: target / 100)).Optimum.Recommended.SpendAtMidpoint / 12 + 0.5);
+            double now = Allowed(inputs, workYears, target), later = Allowed(inputs, workYears + 1, target);
 
             var answer = StopWorkSolver.CompareOneMoreYear(inputs, workYears, target);
 
             Assert.Equal((OneMoreYearOutcome.Compared, target, workYears), (answer.Outcome, answer.SurvivalTarget, answer.WorkYears));
-            Assert.Equal(Allowed(workYears), answer.MonthlySpend);
-            Assert.Equal(Allowed(workYears + 1), answer.MonthlySpendOneMoreYear);
-            Assert.Equal(Allowed(workYears + 1) - Allowed(workYears), answer.Difference);
+            Assert.Equal(now, answer.MonthlySpend);
+            Assert.Equal(later, answer.MonthlySpendOneMoreYear);
+            Assert.Equal(later - now, answer.Difference);
         }
 
         [Fact]
         public void OneMoreYear_AtTheHorizon_NoLongerFits()
         {
-            var answer = StopWorkSolver.CompareOneMoreYear(Inputs(Household(), Purchases), 12);
+            var answer = StopWorkSolver.CompareOneMoreYear(Inputs(Household(), Purchases, FastPaths), 12);
 
             Assert.Equal(OneMoreYearOutcome.NoLongerFits, answer.Outcome);
             Assert.True(answer.MonthlySpend > 0);
@@ -457,7 +560,7 @@ namespace MonteCarloSimulation.Optimizer.Tests
         [InlineData(12)]
         public void OneMoreYear_WithoutAJob_SaysSo(int workYears)
         {
-            var answer = StopWorkSolver.CompareOneMoreYear(Inputs(Household(monthlyGross: 0), Purchases), workYears);
+            var answer = StopWorkSolver.CompareOneMoreYear(Inputs(Household(monthlyGross: 0), Purchases, FastPaths), workYears);
 
             Assert.Equal(OneMoreYearOutcome.NoJob, answer.Outcome);
             Assert.Null(answer.MonthlySpend);
