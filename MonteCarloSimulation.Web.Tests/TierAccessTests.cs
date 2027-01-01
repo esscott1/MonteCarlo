@@ -532,46 +532,42 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.False(twoErrors.TryGetProperty("annuities[0].cola", out _));
         }
 
-        // Graduated withdrawals (#146) are Plus: every row is refused on each of the Scenario runner's endpoints
+        // The Life Phases tab's events (#167) are Plus: each one is refused on every endpoint that takes them
+        private static List<SpendingEventRequest> TwoEvents() =>
+        [
+            new() { Kind = "mortgage", Date = new DateOnly(2036, 5, 1), MonthlyChange = -500, FutureDollars = true },
+            new() { Kind = "other", Name = "Travel", Date = new DateOnly(2030, 1, 1), MonthlyChange = 300 }
+        ];
+
         [Fact]
-        public async Task AFreeVisitor_SendingGraduatedWithdrawals_GetsA403OnEachRow()
+        public async Task AFreeVisitor_SendingSpendingEvents_GetsA403OnEachOne()
         {
             using var app = App();
-            var request = FreeRunRequest();
-            request.WithdrawalChanges = [new WithdrawalChangeRequest { Year = 5, Amount = 70_000 }, new WithdrawalChangeRequest { Year = 15, Amount = 50_000 }];
-
-            foreach (var path in new[] { "/api/run", "/api/run/optimize", "/api/run/optimize-social-security" })
+            async Task Refused<T>(string path, T request)
             {
                 var errors = await ErrorsAsync(await PostAsync(app, path, request), HttpStatusCode.Forbidden);
-                Assert.Equal("Life Phases is a Plus feature.", errors.GetProperty("withdrawalChanges[0]")[0].GetString());
-                Assert.Equal("Life Phases is a Plus feature.", errors.GetProperty("withdrawalChanges[1]")[0].GetString());
+                Assert.Equal("Life Phases events are a Plus feature.", errors.GetProperty("spendingEvents[0]")[0].GetString());
+                Assert.Equal("Life Phases events are a Plus feature.", errors.GetProperty("spendingEvents[1]")[0].GetString());
             }
+            var request = FreeRunRequest();
+            request.SpendingEvents = TwoEvents();
+            foreach (var path in new[] { "/api/run", "/api/run/optimize", "/api/run/optimize-social-security" }) await Refused(path, request);
+            var optimal = FreeOptimalRequest();
+            optimal.SpendingEvents = TwoEvents();
+            await Refused("/api/optimal", optimal);
 
-            // Without rows the run isn't refused for them
+            // Without any the run isn't refused for them
             using var plain = await PostAsync(app, "/api/run", FreeRunRequest());
             Assert.Equal(HttpStatusCode.OK, plain.StatusCode);
         }
 
-        // The Optimal page's withdrawal changes (#156) are Plus too
         [Fact]
-        public async Task AFreeVisitor_SendingOptimalWithdrawalChanges_GetsA403OnEachRow()
-        {
-            using var app = App();
-            var request = FreeOptimalRequest();
-            request.WithdrawalChanges = [new WithdrawalChangeRequest { Year = 8, Amount = -12_000 }];
-
-            var errors = await ErrorsAsync(await PostAsync(app, "/api/optimal", request), HttpStatusCode.Forbidden);
-
-            Assert.Equal("Life Phases is a Plus feature.", errors.GetProperty("withdrawalChanges[0]")[0].GetString());
-        }
-
-        [Fact]
-        public async Task APlusVisitor_MaySendGraduatedWithdrawals()
+        public async Task APlusVisitor_MaySendSpendingEvents()
         {
             using var app = App();
             string cookie = await UnlockAsync(Client(app), "plus", PlusCode);
             var request = FreeRunRequest();
-            request.WithdrawalChanges = [new WithdrawalChangeRequest { Year = 5, Amount = 70_000 }];
+            request.SpendingEvents = TwoEvents();
 
             using var response = await PostAsync(app, "/api/run", request, cookie);
 

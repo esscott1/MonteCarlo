@@ -41,10 +41,9 @@ namespace MonteCarloSimulation.Web
         // The Asset Classes tab's "Let the Optimizer choose the mix" (Plus: optimizer-full): the Optimizer also chooses the
         // stocks/bonds/cash allocation, starting from (and compared with) the one sent. Omitted means false.
         public bool OptimizeMix { get; set; }
-        // The Graduated Withdrawals tab (Plus): 0-5 changes, each an annual signed change to the spending from its year
-        // (WithdrawalChangeRequest's shape, its amount a change, not a total), building on each other in year order
-        // (WithdrawalOffsets). The spend found is the starting amount.
-        public List<WithdrawalChangeRequest> WithdrawalChanges { get; set; } = [];
+        // The Life Phases tab's events (Plus): 0-7 dated changes in spending (SpendingEventRequest), at their own dollars
+        // whatever spend is tried. The spend found is the starting amount.
+        public List<SpendingEventRequest> SpendingEvents { get; set; } = [];
 
         public bool AnnuitantIsFemale => string.Equals(AnnuitySex?.Trim(), "female", StringComparison.OrdinalIgnoreCase);
 
@@ -66,7 +65,7 @@ namespace MonteCarloSimulation.Web
             if (InitialBrokerageUnrealizedGain < 0) errors["initialBrokerageUnrealizedGain"] = "Must be non-negative.";
             MoneyArrivalRequest.Validate(MoneyArrivals, RetirementDate, Years, retirementValid && Years is > 0 and <= 100, errors);
             EmploymentRequest.Validate(Employment, RetirementDate, Years, retirementValid && Years is > 0 and <= 100, errors);
-            WithdrawalChangeRequest.Validate(WithdrawalChanges, RetirementDate, Years, retirementValid && Years is > 0 and <= 100, errors, allowNegative: true);
+            SpendingEventRequest.Validate(SpendingEvents, Birthdate, RetirementDate, Years, retirementValid && Years is > 0 and <= 100, errors);
             if (SocialSecurityAt62 < 0 || SocialSecurityAt67 < 0 || SocialSecurityAt70 < 0)
                 errors["socialSecurity"] = "Social Security amounts must be non-negative.";
             else if (SocialSecurityAt62 > SocialSecurityAt67 || SocialSecurityAt67 > SocialSecurityAt70)
@@ -148,6 +147,7 @@ namespace MonteCarloSimulation.Web
                 InitialBrokerageBasis = InitialBrokerageBasis,
                 InitialBrokerageUnrealizedGain = InitialBrokerageUnrealizedGain,
                 MoneyArrivals = MoneyArrivalRequest.ToArrivals(MoneyArrivals),
+                SpendingEvents = SpendingEventRequest.ToEvents(SpendingEvents),
                 Employment = EmploymentRequest.ToEmployment(Employment),
                 FilingStatus = FilingStatusInput.Of(this),
                 AnnualStandardDeduction = AnnualStandardDeduction,
@@ -157,8 +157,6 @@ namespace MonteCarloSimulation.Web
                 AssetMix = mix,
                 ScenarioDescription = MixDescription()
             };
-            // The Graduated Withdrawals tab's changes, kept at their exact dollars by every spend tried
-            if (WithdrawalChanges.Count > 0) WithdrawalOffsets.Apply(template, WithdrawalChangeRequest.ToChanges(WithdrawalChanges));
             return new OptimizationInputs
             {
                 Template = template,
