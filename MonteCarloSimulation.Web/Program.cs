@@ -73,6 +73,11 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy(VisitsEndpoints.RateLimitPolicy, context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromHours(1) }));
+    // Play the game's advisor checks the plan after each answer (RunCheckEndpoint)
+    int runChecks = builder.Configuration.GetValue("RunCheck:PerHour", RunCheckEndpoint.DefaultPerHour);
+    options.AddPolicy(RunCheckEndpoint.RateLimitPolicy, context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = runChecks, Window = TimeSpan.FromHours(1) }));
 });
 
 var app = builder.Build();
@@ -101,15 +106,8 @@ app.MapPost("/api/run", async (
     IOptionsMonitor<FreeDefaultsOptions> freeDefaults,
     IOptions<JsonOptions> jsonOptions) =>
 {
-    var validationErrors = request.Validate();
-    if (validationErrors.Count > 0)
-        return Results.ValidationProblem(validationErrors.ToDictionary(e => e.Key, e => new[] { e.Value }));
-
-    var access = await features.ForAsync(context);
-    var locked = FreeTier.LockedInputs(request, access, freeDefaults.CurrentValue);
-    foreach (var (key, message) in FreeTier.LockedAnnuity(request, access)) locked[key] = message;
-    foreach (var (key, message) in FreeTier.LockedSpendingEvents(request.SpendingEvents, access)) locked[key] = message;
-    if (locked.Count > 0) return FreeTier.Refused(locked);
+    var (refusal, access) = await RunCheckEndpoint.CheckAsync(request, context, features, freeDefaults.CurrentValue);
+    if (refusal is not null) return refusal;
     FreeTier.SplitAccounts(request, access, freeDefaults.CurrentValue);
 
     var parameters = request.ToParameters();
@@ -121,6 +119,8 @@ app.MapPost("/api/run", async (
             parameters, output, jsonOptions.Value.SerializerOptions,
             taxDetail ? null : freeDefaults.CurrentValue.TaxDetailTeaserYears, classReturns);
 });
+
+app.MapRunCheck();
 
 // The Optimal page: the annual spending that survives 80-85% of market paths per investment scenario, and the
 // Social Security claiming age that allows the most. CPU-heavy (seconds), fully separate from /api/run, so results
