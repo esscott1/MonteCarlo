@@ -3261,3 +3261,612 @@ a.gordon-choice {
     white-space: normal;
     font-size: 0.85rem;
 }
+
+/* The splash page's third tile, Play the game (#190): the link fills its wrapper, the badge sits in its corner */
+.splash-tile-wrap {
+    position: relative;
+    display: grid;
+}
+
+.splash-tile-wrap .splash-tile-title {
+    padding-right: 4.5rem;
+}
+
+.splash-tile-badge {
+    position: absolute;
+    top: 1.1rem;
+    right: 1rem;
+}
+
+/* Its flyout opens upward, so it never covers the tile it sits on */
+.splash-tile-badge .paid-tip {
+    top: auto;
+    bottom: 1.8em;
+}
+
+/* Play the game (play.html): the bank and the drive. Scenes use the Game tab's sky, road and wall colours and these. */
+:root {
+    --play-dash: #17212e;
+    --play-dash-text: #edf2f8;
+    --play-dash-muted: #aebbc9;
+    --play-dash-line: #3c4a5c;
+    --play-hood: #2563eb;
+    --play-hood-line: #8ab7ff;
+    --play-sign: #166534;
+    --play-sign-text: #ffffff;
+    --play-warning: #f5b81f;
+    --play-warning-text: #17212e;
+    --play-returns: #ffffff;
+    --play-returns-text: #17212e;
+    --play-pothole: #1d2430;
+    --play-stone: #f5f7fa;
+    --play-stone-trim: #dbe2e9;
+    --play-stone-line: #9aa5b1;
+    --play-pavement: #cfd6de;
+    --play-path: #e9edf2;
+    --play-tree: #7fae6e;
+    --play-trunk: #7a5a3a;
+    --play-skin: #c68d5f;
+    --play-hair: #3b2a1a;
+    --play-charge-high: #2e9d5b;
+    --play-charge-middle: #f5b81f;
+    --play-charge-low: #e5484d;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --play-dash: #0b1220;
+        --play-dash-text: #e5e7eb;
+        --play-dash-muted: #9ca3af;
+        --play-dash-line: #334155;
+        --play-hood: #1d4ed8;
+        --play-hood-line: #60a5fa;
+        --play-sign: #14532d;
+        --play-sign-text: #f1f5f9;
+        --play-warning: #d9a514;
+        --play-warning-text: #0b1220;
+        --play-returns: #e2e8f0;
+        --play-returns-text: #0f172a;
+        --play-pothole: #05080f;
+        --play-stone: #475569;
+        --play-stone-trim: #64748b;
+        --play-stone-line: #94a3b8;
+        --play-pavement: #273244;
+        --play-path: #3b475a;
+        --play-tree: #2f5d3a;
+        --play-trunk: #5b4630;
+        --play-skin: #b07d55;
+        --play-hair: #2a1d12;
+        --play-charge-high: #3fb872;
+        --play-charge-middle: #e0a91b;
+        --play-charge-low: #f2686c;
+    }
+}
+
+/* The same, when the header's toggle chose dark (theme.js) */
+:root[data-theme="dark"] {
+    --play-dash: #0b1220;
+    --play-dash-text: #e5e7eb;
+    --play-dash-muted: #9ca3af;
+    --play-dash-line: #334155;
+    --play-hood: #1d4ed8;
+    --play-hood-line: #60a5fa;
+    --play-sign: #14532d;
+    --play-sign-text: #f1f5f9;
+    --play-warning: #d9a514;
+    --play-warning-text: #0b1220;
+    --play-returns: #e2e8f0;
+    --play-returns-text: #0f172a;
+    --play-pothole: #05080f;
+    --play-stone: #475569;
+    --play-stone-trim: #64748b;
+    --play-stone-line: #94a3b8;
+    --play-pavement: #273244;
+    --play-path: #3b475a;
+    --play-tree: #2f5d3a;
+    --play-trunk: #5b4630;
+    --play-skin: #b07d55;
+    --play-hair: #2a1d12;
+    --play-charge-high: #3fb872;
+    --play-charge-middle: #e0a91b;
+    --play-charge-low: #f2686c;
+}
+
+.play-step {
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+.play-note {
+    margin: 0 0 0.6rem;
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+}
+
+.play-note:empty {
+    margin: 0;
+}
+
+.play-note.refused {
+    color: var(--danger);
+}
+
+.play-svg {
+    display: block;
+    width: 100%;
+}
+
+.play-svg text {
+    font-family: Arial, Helvetica, sans-serif;
+}
+
+.play-frame,
+.road-cockpit {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--game-sky);
+}
+
+.play-bank-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem 1.5rem;
+    margin-top: 0.9rem;
+}
+
+.play-bank-words {
+    flex: 1 1 22rem;
+    min-width: 0;
+}
+
+.play-bank-words h2 {
+    margin: 0;
+    font-size: 1.2rem;
+}
+
+.play-bank-words p {
+    margin: 0.25rem 0 0;
+    color: var(--muted);
+}
+
+.play-bank-words .play-preview-note {
+    color: var(--text);
+    font-weight: 600;
+}
+
+.play-bank-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    flex: 0 1 24rem;
+}
+
+.play-primary {
+    min-height: 2.75rem;
+    padding: 0 1.1rem;
+    border: 1px solid var(--button);
+    border-radius: 6px;
+    background: var(--button);
+    color: var(--button-text);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.play-primary:hover,
+.play-primary:focus-visible {
+    filter: brightness(1.1);
+}
+
+.play-primary:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+/* The bank's outside (play-scenes.js) */
+.play-sky { fill: var(--game-sky); }
+.play-sun { fill: var(--game-sun); }
+.play-far-hills { fill: var(--game-hills); }
+.play-pavement { fill: var(--play-pavement); }
+.play-grass { fill: var(--game-ground); }
+.play-bay { fill: none; stroke: var(--play-stone); stroke-width: 4; }
+.play-path { fill: var(--play-path); }
+.play-trunk { fill: var(--play-trunk); }
+.play-tree { fill: var(--play-tree); }
+.play-tree-light { opacity: 0.85; }
+.play-wall,
+.play-column { fill: var(--play-stone); stroke: var(--play-stone-line); stroke-width: 2; }
+.play-roof,
+.play-trim,
+.play-step-stone { fill: var(--play-stone-trim); }
+.play-roof,
+.play-step-stone { stroke: var(--play-stone-line); stroke-width: 2; }
+.play-dark { fill: var(--play-dash); }
+.play-window,
+.play-glass { fill: var(--game-sky); }
+.play-window { stroke: var(--play-stone-line); stroke-width: 2; }
+.play-door-gap { stroke: var(--play-dash-line); stroke-width: 2; }
+.play-svg .play-bank-name { font-size: 40px; font-weight: 700; letter-spacing: 6px; fill: var(--play-dash-text); }
+.play-svg .play-bank-word { font-size: 16px; font-weight: 700; letter-spacing: 6px; fill: var(--play-returns-text); }
+.play-car-body,
+.play-coat { fill: var(--play-hood); }
+.play-lamp { fill: var(--game-sun); }
+.play-shadow { fill: var(--play-stone-line); opacity: 0.7; }
+.play-leg { fill: none; stroke: var(--play-dash); stroke-width: 15; stroke-linecap: round; }
+.play-shoe { fill: none; stroke: var(--play-dash); stroke-width: 9; stroke-linecap: round; }
+.play-arm { fill: none; stroke: var(--play-hood); stroke-width: 12; stroke-linecap: round; filter: brightness(0.85); }
+.play-skin { fill: var(--play-skin); }
+.play-hair { fill: var(--play-hair); }
+.play-case { fill: var(--play-warning); stroke: var(--play-dash); stroke-width: 1.5; }
+.play-footsteps { fill: none; stroke: var(--muted); stroke-width: 3; stroke-dasharray: 4 12; stroke-linecap: round; }
+
+/* The driver walks to the door, gently; still when the visitor asked for no motion */
+@media (prefers-reduced-motion: no-preference) {
+    .play-walker {
+        animation: play-walk 1.2s ease-in-out infinite alternate;
+    }
+}
+
+@keyframes play-walk {
+    from { transform: translate(0, 0); }
+    to { transform: translate(10px, -3px); }
+}
+
+/* The road */
+.play-hidden-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.road-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 1rem;
+    margin-bottom: 0.5rem;
+}
+
+.road-top .road-markets {
+    margin-bottom: 0;
+}
+
+.road-note {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+.road-cockpit {
+    background: var(--play-dash);
+}
+
+.road-view {
+    position: relative;
+}
+
+/* The windshield (drive.js) */
+.drive-sky { fill: var(--game-sky); }
+.drive-sun { fill: var(--game-sun); }
+.drive-hills { fill: var(--game-hills); }
+.drive-ground { fill: var(--game-ground); }
+.drive-road { fill: var(--game-road); }
+.drive-edge { fill: none; stroke: var(--game-dash); stroke-width: 3; }
+.drive-dash { fill: var(--game-dash); }
+.drive-pothole { fill: var(--play-pothole); }
+.drive-post { fill: var(--muted); }
+.drive-board { stroke: var(--play-sign-text); stroke-width: 3; fill: var(--play-sign); }
+.drive-sign text { fill: var(--play-sign-text); }
+.drive-returns .drive-board { fill: var(--play-returns); stroke: var(--play-returns-text); stroke-width: 2; }
+.drive-returns text { fill: var(--play-returns-text); }
+.play-svg .drive-returns text.negative { fill: var(--game-negative); }
+.drive-rough-sign .drive-board { fill: var(--play-warning); stroke: var(--play-warning-text); stroke-width: 2; }
+.drive-rough-sign text { fill: var(--play-warning-text); }
+.drive-plus .drive-board { fill: var(--button); }
+.drive-plus text { fill: var(--button-text); }
+.drive-bricks { fill: var(--game-wall); }
+.drive-mortar { fill: none; stroke: var(--game-mortar); stroke-width: 2; }
+.drive-crash { fill: none; stroke: var(--play-warning); stroke-width: 7; stroke-linecap: round; display: none; }
+.drive-flag-dark { fill: var(--play-returns-text); }
+.drive-flag-light { fill: var(--play-returns); }
+.drive-hood { fill: var(--play-hood); }
+.drive-hood-line { fill: none; stroke: var(--play-hood-line); stroke-width: 3; }
+.drive-pillar { fill: var(--play-dash); }
+.drive-smoke { display: none; }
+.drive-smoke circle { fill: var(--game-smoke); opacity: 0.6; }
+
+#road-scene[data-rough="true"] .drive-smoke,
+#road-scene[data-state="wall"] .drive-smoke,
+#road-scene[data-state="wall"] .drive-crash {
+    display: inline;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    #road-scene[data-rough="true"][data-state="driving"] .drive-world {
+        animation: drive-shake 0.28s linear infinite;
+    }
+
+    #road-scene[data-rough="true"] .drive-smoke circle,
+    #road-scene[data-state="wall"] .drive-smoke circle {
+        animation: drive-smoke 1.6s ease-out infinite;
+    }
+
+    .drive-smoke circle:nth-child(2) { animation-delay: 0.3s; }
+    .drive-smoke circle:nth-child(3) { animation-delay: 0.6s; }
+    .drive-smoke circle:nth-child(4) { animation-delay: 0.9s; }
+    .drive-smoke circle:nth-child(5) { animation-delay: 1.2s; }
+}
+
+@keyframes drive-shake {
+    0% { transform: translate(0, 0); }
+    25% { transform: translate(1px, -2px); }
+    50% { transform: translate(-1px, 1px); }
+    75% { transform: translate(1px, 2px); }
+    100% { transform: translate(0, 0); }
+}
+
+@keyframes drive-smoke {
+    0% { opacity: 0.75; transform: translateY(8px); }
+    100% { opacity: 0.1; transform: translateY(-14px); }
+}
+
+/* The rear-view mirror, hung from the windshield's top edge */
+.road-mirror {
+    position: absolute;
+    top: 3%;
+    left: 50%;
+    transform: translateX(-50%);
+    display: grid;
+    justify-items: center;
+    max-width: 70%;
+    padding: 0.2rem 0.8rem 0.3rem;
+    border: 0.3rem solid var(--play-dash);
+    border-radius: 10px;
+    background: var(--game-sky);
+    color: var(--text);
+    text-align: center;
+    line-height: 1.25;
+}
+
+.road-mirror[hidden] {
+    display: none;
+}
+
+.road-mirror-label {
+    font-size: 0.72rem;
+    color: var(--muted);
+}
+
+.road-mirror-text {
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+
+/* How the trip ended, over the windshield */
+.road-ending {
+    position: absolute;
+    left: 50%;
+    top: 24%;
+    transform: translateX(-50%);
+    width: min(34rem, 86%);
+    box-sizing: border-box;
+    padding: 0.8rem 1rem;
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    text-align: center;
+}
+
+.road-ending[hidden] {
+    display: none;
+}
+
+.road-ending[data-sign="finish"] { border-color: var(--positive); }
+.road-ending[data-sign="arrived"] { border-color: var(--play-warning); }
+.road-ending[data-sign="wall"] { border-color: var(--danger); }
+.road-ending[data-sign="plus"] { border-color: var(--button); }
+
+.road-ending p {
+    margin: 0;
+}
+
+.road-ending-text {
+    font-weight: 700;
+}
+
+.road-ending-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.4rem;
+    margin: 0.6rem 0 0.4rem;
+}
+
+.road-ending-actions .play-primary {
+    min-height: 0;
+    padding: 0.4rem 0.8rem;
+}
+
+.road-ending-actions a.secondary-button {
+    text-decoration: none;
+}
+
+.road-ending-hint {
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+/* The dashboard under the windshield */
+.road-dash {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 0.5rem 1rem;
+    padding: 0.7rem 1rem 0.8rem;
+    background: var(--play-dash);
+    color: var(--play-dash-text);
+}
+
+.road-dash[hidden] {
+    display: none;
+}
+
+.road-dash p {
+    margin: 0;
+}
+
+.road-gauge {
+    flex: 1 1 12rem;
+    min-width: 0;
+}
+
+.road-spend {
+    text-align: right;
+}
+
+.road-year {
+    flex: 0 1 auto;
+    align-self: center;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--play-dash-muted);
+}
+
+.road-gauge-main {
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+
+.road-gauge-sub {
+    font-size: 0.82rem;
+    color: var(--play-dash-muted);
+}
+
+.road-battery {
+    width: min(100%, 12rem);
+    height: 1.6rem;
+    border: 2px solid var(--play-dash-text);
+    border-radius: 5px;
+    padding: 2px;
+    box-sizing: border-box;
+    margin-bottom: 0.25rem;
+}
+
+.road-battery-fill {
+    height: 100%;
+    border-radius: 3px;
+    background: var(--play-charge-high);
+}
+
+.road-charge[data-level="middle"] .road-battery-fill { background: var(--play-charge-middle); }
+.road-charge[data-level="low"] .road-battery-fill { background: var(--play-charge-low); }
+
+.road-charge.recharging .road-recharge {
+    color: var(--play-charge-high);
+    font-weight: 600;
+}
+
+.road-dial {
+    width: 8rem;
+    display: block;
+    margin-left: auto;
+}
+
+.road-dial-arc {
+    fill: none;
+    stroke: var(--play-dash-line);
+    stroke-width: 7;
+    stroke-linecap: round;
+}
+
+.road-dial-desired {
+    stroke: var(--play-hood-line);
+    stroke-width: 4;
+}
+
+.road-dial-needle {
+    stroke: var(--play-charge-low);
+    stroke-width: 3;
+    stroke-linecap: round;
+}
+
+.road-dial-hub {
+    fill: var(--play-dash-text);
+}
+
+.road-spend.short .road-gauge-main,
+.road-dash .road-short {
+    color: var(--play-charge-low);
+    font-weight: 700;
+}
+
+.road-controls {
+    margin-top: 0.4rem;
+}
+
+.road-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.4rem;
+    margin-top: 0.4rem;
+}
+
+.road-ahead,
+.road-status {
+    margin: 0.5rem 0 0;
+    font-size: 0.9rem;
+}
+
+.road-ahead {
+    color: var(--muted);
+}
+
+.road-ahead:empty {
+    margin: 0;
+}
+
+/* A phone: the gauges side by side, smaller */
+@media (max-width: 600px) {
+    .road-dash {
+        padding: 0.5rem 0.6rem 0.6rem;
+    }
+
+    .road-gauge {
+        flex-basis: 8rem;
+    }
+
+    .road-year {
+        order: -1;
+        flex-basis: 100%;
+        text-align: center;
+    }
+
+    .road-dial {
+        width: 5.5rem;
+    }
+
+    .road-gauge-main {
+        font-size: 1rem;
+    }
+
+    .road-mirror-text {
+        font-size: 0.75rem;
+    }
+
+    .road-ending {
+        top: 8%;
+        width: 94%;
+        padding: 0.5rem 0.6rem;
+        font-size: 0.9rem;
+    }
+}

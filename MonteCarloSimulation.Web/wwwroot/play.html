@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title data-i18n="play.pageTitle">Play the game</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="theme.js"></script>
+    <script src="visit.js" defer></script>
+    <!-- A visitor who chose Spanish sees nothing until i18n.js has applied it, so English never flashes -->
+    <style>html.i18n-pending body { visibility: hidden; }</style>
+    <script>try { if (localStorage.getItem('lang') === 'es') document.documentElement.classList.add('i18n-pending'); } catch { }</script>
+</head>
+<body class="wide play-page">
+    <div class="page-header">
+        <a href="/" class="icon-button" aria-label="Back to home" data-i18n-aria-label="nav.backHome">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M19 12H5" />
+                <path d="M12 19l-7-7 7-7" />
+            </svg>
+        </a>
+        <h1 data-i18n="play.heading">Play the game</h1>
+        <span class="play-step" id="play-step"></span>
+
+        <button type="button" class="lang-toggle" lang="es" aria-label="Ver en español">Español</button>
+        <button type="button" class="theme-toggle" aria-label="Switch to dark mode">☾ Dark</button>
+        <p class="page-description" data-i18n="play.description">Drive your plan down the road, a mile for each year: what you spend, what the markets do and the milestones on the way.</p>
+    </div>
+
+    <!-- Play the game (#190; specs/036-play-the-game): the bank, where the plan is set, then the road (play.js).
+         Nothing is kept but the plan, in this tab's session. -->
+    <main id="play" data-step="bank">
+        <!-- The uploaded file's note, why a file was refused, or why the plan couldn't be run -->
+        <p class="play-note" id="play-note" role="status" aria-live="polite"></p>
+
+        <section class="play-bank" id="play-bank" aria-labelledby="play-bank-title">
+            <div class="play-frame">
+                <svg class="play-svg" id="bank-scene" viewBox="0 0 1280 600" role="img" aria-label="A car parked outside the e-Virtuant bank, and its driver walking to the door." data-i18n-aria-label="play.bank.aria"></svg>
+            </div>
+            <div class="play-bank-foot">
+                <div class="play-bank-words">
+                    <h2 id="play-bank-title" data-i18n="play.bank.title">You park outside e-Virtuant.</h2>
+                    <p data-i18n="play.bank.text">Bring the inputs you saved on the Scenario runner and drive them: every year of your plan comes at you through the windshield.</p>
+                    <p class="play-preview-note" id="play-preview-note" hidden></p>
+                </div>
+                <div class="play-bank-actions">
+                    <button type="button" class="play-primary" id="play-upload" aria-describedby="play-privacy" data-i18n="play.bank.upload">Upload saved inputs (.json)</button>
+                    <input type="file" id="play-file" accept=".json,application/json" hidden>
+                    <button type="button" class="secondary-button" id="play-retry" data-i18n="play.retry" hidden>Try again</button>
+                    <p class="saved-inputs-privacy" id="play-privacy" data-i18n="play.bank.privacy">The file is read in your browser. Only the plan's numbers are sent, to run it, and nothing is stored.</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="play-road" id="play-road" aria-labelledby="play-road-title" hidden>
+            <h2 class="play-hidden-title" id="play-road-title" tabindex="-1" data-i18n="play.road.title">The road</h2>
+            <div class="road-top">
+                <div class="game-markets road-markets" id="road-markets" role="radiogroup" aria-label="Market" data-i18n-aria-label="game.markets.label">
+                    <button type="button" role="radio" aria-checked="false" tabindex="-1" data-market="worst" data-requires="game" data-i18n="game.market.worst">Worst case</button>
+                    <button type="button" role="radio" aria-checked="false" tabindex="-1" data-market="p10" data-requires="game" data-i18n="game.market.p10">10th percentile</button>
+                    <button type="button" role="radio" aria-checked="true" data-market="p50" data-i18n="game.market.p50">50th percentile</button>
+                    <button type="button" role="radio" aria-checked="false" tabindex="-1" data-market="p90" data-requires="game" data-i18n="game.market.p90">90th percentile</button>
+                    <button type="button" role="radio" aria-checked="false" tabindex="-1" data-market="best" data-requires="game" data-i18n="game.market.best">Best case</button>
+                    <span class="paid-badge" data-feature="game" hidden></span>
+                </div>
+                <p class="road-note" id="road-note"></p>
+            </div>
+
+            <div class="road-cockpit" id="road-cockpit">
+                <div class="road-view">
+                    <svg class="play-svg" id="road-scene" data-state="parked" data-rough="false" role="img" aria-label="The road ahead through the windshield, a mile for each year of the plan." data-i18n-aria-label="play.road.aria"></svg>
+                    <!-- The year just passed -->
+                    <div class="road-mirror" id="road-mirror" hidden>
+                        <span class="road-mirror-label" data-i18n="play.mirror.label">Behind you</span>
+                        <span class="road-mirror-text" id="road-mirror-text"></span>
+                    </div>
+                    <div class="road-ending" id="road-ending" hidden>
+                        <p class="road-ending-text" id="road-ending-text"></p>
+                        <div class="road-ending-actions" id="road-ending-actions">
+                            <button type="button" class="play-primary" id="road-again" data-i18n="play.ending.again">Drive again</button>
+                            <button type="button" class="secondary-button" id="road-save" data-i18n="play.ending.save">Save this plan</button>
+                            <a class="secondary-button" id="road-open-runner" href="index.html" data-i18n="play.ending.openRunner">Open in the Scenario runner</a>
+                            <button type="button" class="secondary-button" id="road-new-plan" data-i18n="play.ending.newPlan">Start a new plan</button>
+                        </div>
+                        <p class="road-ending-hint" id="road-ending-hint" data-i18n="play.ending.hint">Or pick another market above to drive the same plan through it.</p>
+                    </div>
+                </div>
+
+                <div class="road-dash" id="road-dash">
+                    <div class="road-gauge road-charge" id="road-charge">
+                        <div class="road-battery" aria-hidden="true"><div class="road-battery-fill" id="road-charge-fill"></div></div>
+                        <p class="road-gauge-main" id="road-charge-text"></p>
+                        <p class="road-gauge-sub" id="road-charge-balance"></p>
+                        <p class="road-gauge-sub road-recharge" id="road-recharge" hidden></p>
+                    </div>
+                    <p class="road-year" id="road-year"></p>
+                    <div class="road-gauge road-spend" id="road-spend">
+                        <svg class="road-dial" viewBox="0 0 100 58" aria-hidden="true">
+                            <path class="road-dial-arc" d="M8 50 A42 42 0 0 1 92 50"/>
+                            <line class="road-dial-desired" id="road-desired-mark" x1="50" y1="4" x2="50" y2="16"/>
+                            <line class="road-dial-needle" id="road-needle" x1="50" y1="50" x2="50" y2="14"/>
+                            <circle class="road-dial-hub" cx="50" cy="50" r="4"/>
+                        </svg>
+                        <p class="road-gauge-main" id="road-spent-text"></p>
+                        <p class="road-gauge-sub" id="road-desired-text"></p>
+                        <p class="road-gauge-sub road-short" id="road-short" hidden></p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="road-controls" id="road-controls">
+                <input type="range" class="game-progress" id="road-progress" min="0" max="1" step="any" value="0" aria-label="Trip progress" data-i18n-aria-label="game.progress" disabled>
+                <div class="road-buttons">
+                    <button type="button" class="secondary-button" id="road-previous" data-i18n="game.previous" hidden>Previous year</button>
+                    <button type="button" class="secondary-button" id="road-play" disabled></button>
+                    <button type="button" class="secondary-button" id="road-next" data-i18n="game.next" hidden>Next year</button>
+                    <button type="button" class="secondary-button" id="road-speed"></button>
+                </div>
+            </div>
+            <p class="road-ahead" id="road-ahead"></p>
+            <p class="road-status" id="road-status" aria-live="polite"></p>
+        </section>
+    </main>
+
+    <script src="i18n.js"></script>
+    <script src="date-fields.js"></script>
+    <script src="life-phases.js"></script>
+    <script src="inputs-file.js"></script>
+    <script src="annuity-payment.js"></script>
+    <script src="scenario-link.js"></script>
+    <script src="run-story.js"></script>
+    <script src="game-trip.js"></script>
+    <script src="trip-player.js"></script>
+    <script src="plan-request.js"></script>
+    <script src="paywall.js"></script>
+    <script src="play-scenes.js"></script>
+    <script src="drive.js"></script>
+    <script src="play.js"></script>
+</body>
+</html>
