@@ -1,0 +1,132 @@
+name: Tests
+
+# The one definition of the tests that guard a merge and a deploy, called by ci.yml (every pull request) and
+# deploy-azure.yml (every deploy), so the two can't drift apart. Four groups run side by side, and the calling job
+# succeeds only when every group did.
+#
+# The .NET groups leave out the slow set, tests marked [Trait("Category", "Slow")], which nightly.yml runs every day with
+# everything else. A group that finds no tests fails: dotnet test needs TreatNoTestsAsError for that, the Node tests the
+# ls before them, and Playwright does it by itself.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_TEST_ARGS: --configuration Release --filter Category!=Slow
+  NO_TESTS_FAILS: RunConfiguration.TreatNoTestsAsError=true
+
+jobs:
+  dotnet-engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      # Each group restores different packages, so each keeps its own
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-engine-${{ hashFiles('**/*.csproj') }}
+
+      # A step per project, each running even when an earlier one failed, so one run shows every failure
+      - name: Core tests
+        run: dotnet test MonteCarloSimulation.Core.Tests $DOTNET_TEST_ARGS -- $NO_TESTS_FAILS
+
+      - name: Strategy Lab tests
+        if: ${{ !cancelled() }}
+        run: dotnet test MonteCarloSimulation.StrategyLab.Tests $DOTNET_TEST_ARGS -- $NO_TESTS_FAILS
+
+      - name: Optimizer tests
+        if: ${{ !cancelled() }}
+        run: dotnet test MonteCarloSimulation.Optimizer.Tests $DOTNET_TEST_ARGS -- $NO_TESTS_FAILS
+
+  dotnet-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-web-${{ hashFiles('**/*.csproj') }}
+
+      - name: Web tests
+        run: dotnet test MonteCarloSimulation.Web.Tests $DOTNET_TEST_ARGS -- $NO_TESTS_FAILS
+
+  # The Node tests: the workflows' own scripts (label routing, the checks that keep handlers off master), the
+  # English/Spanish text (complete, consistent, review sheet up to date) and the pages' scripts that need no browser
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Check that there are tests to run
+        run: ls .github/scripts/*.test.mjs && ls tools/*/*.test.mjs
+
+      - name: Script tests
+        run: node --test ".github/scripts/*.test.mjs" "tools/*/*.test.mjs"
+
+  # The browser tests (tests/browser, Playwright in Chromium): the suite publishes the web app, starts it on its own port
+  # with temporary data files and a Plus code made for the run, and drives the pages. CI is set, so a missing layout
+  # baseline fails instead of being written.
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-browser-${{ hashFiles('**/*.csproj') }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: tests/browser/package-lock.json
+
+      - name: Install the browser tests' packages
+        working-directory: tests/browser
+        run: npm ci
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('tests/browser/package-lock.json') }}
+
+      - name: Install Chromium for the browser tests
+        working-directory: tests/browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser tests
+        working-directory: tests/browser
+        run: npx playwright test
+
+      # The HTML report, every test's screenshots and a failed test's trace, kept whether the tests passed or not
+      - name: Keep the browser test results
+        if: always() && hashFiles('tests/browser/playwright-report/**') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-test-results
+          path: |
+            tests/browser/playwright-report/
+            tests/browser/test-results/
+          retention-days: 14
+          if-no-files-found: ignore
