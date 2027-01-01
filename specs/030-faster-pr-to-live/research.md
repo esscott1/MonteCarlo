@@ -124,3 +124,67 @@ Waiting for `start` guarantees that pending can never overwrite the result. Only
 **Decision**: `cron: '17 9 * * *'` (2:17 or 3:17 AM Mountain, off the busy top of the hour) and `workflow_dispatch`. It writes TRX files, and `failed-tests.mjs` turns them into the run's summary. Run time is about today's 10 minutes.
 
 GitHub emails the person who last changed the schedule when a scheduled run fails, and turns schedules off in a public repository after 60 days without activity. `CLAUDE.md` says both.
+
+## R11. Results
+
+Measured 2026-12-31 on the finished branch, on GitHub's runners unless it says otherwise.
+
+| | Before | Target | After |
+|---|---|---|---|
+| PR check | about 13 min | 5 min | 3 min 51 s (cold cache), 4 min 2 s (warm) |
+| `Optimizer.Tests` in it | 6 min 58 s | 90 s | 62 s and 83 s, build included |
+| Deploy | about 9 min | 6 min | 3 min 38 s rehearsed, without the publishing step; the real figure comes with the first deploy |
+| Nightly run | none | none | 8 min |
+
+The browser group is now the longest, about 3 min 40 s. The package cache makes no visible difference.
+
+**What changed from the plan**
+
+- The younger household's fast check uses the 4-year boundary: its first three years of work allow no more than none, so 3 years couldn't show an answer a year too low. All three other targets hold at 3 years on 40 markets.
+- The shared store is keyed by everything Optimize's answer depends on, not by a household's name, so two tests can't share a figure by mistake.
+- Every test meant to stay fast passes unchanged on 40 markets.
+- `StopWorkEndpointTests` and `GraduatedWithdrawalsTests` send no request twice, so they didn't change.
+- The nightly summary is also printed in the run's log.
+
+**Protection**: with the solver made to answer a year more, 17 of the 34 fast solver tests fail; a year fewer, 15 fail. Every test name from before is still there, in the fast set or the slow one. The full .NET suite (1,030 tests) takes about 5 minutes locally.
+
+**Rehearsals**: a broken test in each group in turn failed that group, `test` and the agent's status, and the publishing job was skipped. The other groups, and the later projects in the same group, still ran. Two pushes nine seconds apart deployed one after the other, both reaching the publishing step. The nightly rehearsal failed and named the broken test.
+
+**Slowest tests, local seconds**
+
+| `Optimizer.Tests` before | s | after (fast set) | s |
+|---|---|---|---|
+| `OnBothSidesOfEachBoundary` | 21.5 | `AtOneBoundary("three planned")` | 4.1 |
+| `ForOtherHouseholds("one planned")` | 14.6 | `AtOneBoundary("several arrivals")` | 3.9 |
+| `ForOtherHouseholds("three planned")` | 13.8 | `AtOneBoundary("one planned")` | 3.7 |
+| `ForOtherHouseholds("graduated")` | 12.4 | `KeptPlannedPurchases_AreBoughtInFull_…` | 3.4 |
+| `ForOtherHouseholds("several arrivals")` | 10.3 | `AtOneBoundary("one replaced")` | 3.0 |
+| `ForOtherHouseholds("one replaced")` | 8.4 | `ChoosingTheMix_NeverRecommendsLess_…` | 2.7 |
+| `MoreCertaintyOrMoreSpending_…` | 8.1 | `WithAfterTaxMoneyWeighed_…` | 2.4 |
+| `ForOtherHouseholds("job starts later")` | 5.9 | `Optimize_WithSavingsLater_…` | 2.4 |
+| `AtAnotherTarget(50)` | 5.2 | `AtAnotherTarget_…_AtOneBoundary(50)` | 2.1 |
+| `ForOtherHouseholds("mid-year start")` | 4.8 | `Optimize_OnAGraduatedPlan_…` | 2.1 |
+
+| `Web.Tests` before | s | after | s |
+|---|---|---|---|
+| `AScenarioWithThreeAnnuities_…` | 37.3 | `AScenarioWithThreeAnnuities_…` | 25.8 |
+| `ValidRequest_…(167)` | 28.0 | `ValidRequest_…(null)` | 11.9 |
+| `Optimize_WithRows_Streams` | 24.7 | `ValidRequest_…(167)` | 11.8 |
+| `SavingsLater_…` | 15.4 | `Ticked_…` | 10.7 |
+| `AFreeVisitorsSurvivalRange_…` | 11.6 | `ARowOnThePlanStartDate_…` | 9.7 |
+| `ValidRequest_…(null)` | 9.8 | `Optimize_ReportsReplacedPurchases_…` | 9.6 |
+| `Ticked_…` | 9.7 | `Optimize_WithRows_Streams` | 9.2 |
+| `StopWork Years_…` | 9.4 | `StopWork Years_…` | 8.8 |
+| `ARowOnThePlanStartDate_…` | 9.1 | `StopWork OneMoreYear_…` | 7.7 |
+| `Optimize_ReportsReplacedPurchases_…` | 8.8 | `AFreeVisitorsSurvivalRange_…` | 7.6 |
+
+**Each slow test and its fast one** (all in `StopWorkSolverTests`)
+
+| Slow, 167 markets | Fast, 40 markets |
+|---|---|
+| `Solve_IsTheFewestYearsOptimizeAllows_OnBothSidesOfEachBoundary`, `…_ForOtherHouseholds` | `Solve_IsTheFewestYearsOptimizeAllows_AtOneBoundary` |
+| `Solve_AtAnotherTarget_IsTheFewestYearsOptimizeAllowsAimedThere` | `Solve_AtAnotherTarget_IsTheFewestYearsOptimizeAllows_AtOneBoundary` |
+| `Solve_MoreCertaintyOrMoreSpending_NeverNeedsFewerYears` | `…_OnFewerMarkets` |
+| `AimAt_LeftOutOrAtTheDefaultMidpoint_ChangesNoResult` | `AimAt_TheDefaultMidpoint_IsTheSameAsLeavingItOut` |
+| `Solve_ReportsTheSurvivalCounted_EvenJustUnderTheTarget` | `Solve_ReportsTheSurvivalOptimizeVerified_EvenUnderTheTarget` |
+| `OneMoreYear_IsOptimizesSpendForBoth` | `…_OnFewerMarkets` |
