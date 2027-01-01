@@ -59,6 +59,11 @@ namespace MonteCarloSimulation.Web.Tests
             return await response.Content.ReadAsStringAsync();
         }
 
+        // The stream without changes, sent once for both tests that read it (tests in a class run one at a time)
+        private static string? withoutChanges;
+
+        private async Task<string> WithoutChangesAsync() => withoutChanges ??= await StreamAsync(Request());
+
         private static List<JsonElement> Events(string stream) =>
             stream.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => JsonDocument.Parse(line).RootElement.Clone()).ToList();
 
@@ -113,7 +118,7 @@ namespace MonteCarloSimulation.Web.Tests
         public async Task SavingsLater_StreamAResult_ThatStartsNoLower()
         {
             var with = Events(await StreamAsync(Request(Row(8, -1_000), Row(18, -1_000))));
-            var without = Events(await StreamAsync(Request()));
+            var without = Events(await WithoutChangesAsync());
 
             Assert.Equal(new[] { "start", "progress" }, with.Take(2).Select(e => e.GetProperty("type").GetString()));
             Assert.Equal("done", with[^1].GetProperty("type").GetString());
@@ -129,7 +134,7 @@ namespace MonteCarloSimulation.Web.Tests
                 JsonSerializer.Serialize(request, AppJsonOptions).Replace(",\"withdrawalChanges\":[]", ""), Encoding.UTF8, "application/json");
             using var response = await factory.CreateClient().PostAsync("/api/optimal", omitted);
 
-            Assert.Equal(await StreamAsync(request), await response.Content.ReadAsStringAsync());
+            Assert.Equal(await WithoutChangesAsync(), await response.Content.ReadAsStringAsync());
         }
     }
 }

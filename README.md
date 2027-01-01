@@ -147,7 +147,7 @@ The one human approval is **merging the pull request**. Jira only records each r
 
    For `agent-translation-update` (Spanish corrections from the [Translations page](#reviewing-and-correcting-the-spanish)), [agent-translation-update.yml](.github/workflows/agent-translation-update.yml) uses no AI: on a branch `translations/<issue key>-es`, [apply-translation-update.mjs](.github/scripts/apply-translation-update.mjs) decodes the edits the app encoded in the story (a `translation-update:v1:` block), checks every one again against `es.json`, changes only those keys' lines, regenerates the review sheet, and the workflow commits.
 7. **The workflow checks the work and opens the pull request** ([agent-finish](.github/actions/agent-finish/action.yml)). [check-handler-work.sh](.github/scripts/check-handler-work.sh) refuses to push unless the handler is still on its feature branch, the local `master` didn't move, everything is committed, and every changed file is in the handler's scope (for title changes, `MonteCarloSimulation.Web/wwwroot/*.html`), with nothing under `.github/`. The branch is pushed by an explicit refspec, so the push can only ever create that branch, and the PR is opened against `master`, titled `<issue key> <summary>`. The workflow then comments the PR link on the Jira story and moves the story to **In Review** ([jira-report.sh](.github/scripts/jira-report.sh)); if the run fails, it comments the run's link instead. [ci.yml](.github/workflows/ci.yml) runs the tests on the PR: the workflow starts it on the branch itself, because a PR opened with the built-in `GITHUB_TOKEN` doesn't run other workflows without a manual approval, and the run reports its result on the PR as the **CI / test (started by the agent workflow)** status. *Uses:* `GITHUB_TOKEN` (automatic), and `JIRA_EMAIL` and `JIRA_API_TOKEN` (GitHub secrets).
-8. **A person reviews and merges** — the only approval. Merging to `master` runs the deploy workflow below, which tests and publishes the site. *Uses:* `AZURE_WEBAPP_PUBLISH_PROFILE` (GitHub secret).
+8. **A person reviews and merges** — the only approval. Merging to `master` runs the deploy workflow below, which runs the pull request's tests again on the merged code and then publishes the site. *Uses:* `AZURE_WEBAPP_PUBLISH_PROFILE` (GitHub secret).
 
 ### Story types
 
@@ -280,12 +280,16 @@ instead.
 
 ## Deployment
 
-Every pull request runs the full test suite through [.github/workflows/ci.yml](.github/workflows/ci.yml), so it shows a pass/fail check before it's merged. That includes the pull requests opened by the change-request agent.
+The tests that guard the site are defined once, in [.github/workflows/tests.yml](.github/workflows/tests.yml), as four groups that run at the same time: the engine (Core, Strategy Lab and Optimizer), the web app, the Node scripts and the browser tests.
 
-The web app deploys to Azure via [.github/workflows/deploy-azure.yml](.github/workflows/deploy-azure.yml), triggered on every push to `master` that touches `MonteCarloSimulation.Web/**`, `MonteCarloSimulation.Core/**`, or the workflow file itself:
+Every pull request runs them through [.github/workflows/ci.yml](.github/workflows/ci.yml), whose final `test` job passes only when all four groups pass. That includes the pull requests opened by the change-request agent.
 
-1. Checks out the code and sets up .NET 10.
-2. Runs `dotnet test MonteCarlo.sln --configuration Release` — tests must pass before anything is published.
+A few long comparisons, marked `[Trait("Category", "Slow")]`, are left out of that check. [.github/workflows/nightly.yml](.github/workflows/nightly.yml) runs every .NET test each night, those included, and names any that fail in its summary. Locally, `dotnet test MonteCarlo.sln` runs everything, and adding `--filter "Category!=Slow"` runs the fast set.
+
+The web app deploys to Azure via [.github/workflows/deploy-azure.yml](.github/workflows/deploy-azure.yml), triggered on every push to `master` that touches `MonteCarloSimulation.Web/**`, `MonteCarloSimulation.Core/**`, `MonteCarloSimulation.Optimizer/**`, the workflow file itself or the shared tests. Deploys run one at a time, and the newest merge is always the last one published. Each one:
+
+1. Runs the same four groups of tests on the merged code. Nothing is published unless all of them pass.
+2. Checks out the code and sets up .NET 10.
 3. Publishes `MonteCarloSimulation.Web` in Release configuration.
 4. Deploys the published output via `azure/webapps-deploy@v3` to the Azure Web App `montecarlo-otsconsulting`, authenticating with a publish profile stored in the `AZURE_WEBAPP_PUBLISH_PROFILE` GitHub secret.
 

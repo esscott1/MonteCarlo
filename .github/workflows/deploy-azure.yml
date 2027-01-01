@@ -6,13 +6,26 @@ on:
     paths:
       - 'MonteCarloSimulation.Web/**'
       - 'MonteCarloSimulation.Core/**'
+      - 'MonteCarloSimulation.Optimizer/**'
       - '.github/workflows/deploy-azure.yml'
+      - '.github/workflows/tests.yml'
 
 permissions:
   contents: read
 
+# One deploy at a time. A running one is never cancelled, and of those waiting GitHub keeps only the newest, so the newest
+# merge is always the last one published.
+concurrency:
+  group: deploy-azure
+  cancel-in-progress: false
+
 jobs:
+  # The pull request's own tests, on the merged commit: nothing is published unless every group passes
+  tests:
+    uses: ./.github/workflows/tests.yml
+
   build-and-deploy:
+    needs: tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -20,9 +33,6 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
-
-      - name: Restore & test
-        run: dotnet test MonteCarlo.sln --configuration Release
 
       - name: Publish
         run: dotnet publish MonteCarloSimulation.Web/MonteCarloSimulation.Web.csproj -c Release -o ./publish

@@ -1,7 +1,8 @@
 name: CI
 
-# Runs the full test suite on every pull request, so each PR shows a pass/fail check before it's merged. The deploy
-# workflow runs the same tests again after merge.
+# Runs the fast tests (tests.yml) on every pull request, so each PR shows a pass/fail check before it's merged. The final
+# job, `test`, is the one result to look at: it passes only when all four groups of tests did. The deploy workflow runs the
+# same tests again after the merge, and nightly.yml the slow ones too.
 #
 # A pull request opened by a workflow with its built-in GITHUB_TOKEN - as the agent workflows do - doesn't run this
 # workflow on its own: GitHub either skips pull_request or holds it as "action required" until someone approves it.
@@ -13,85 +14,53 @@ on:
 
 permissions:
   contents: read
-  # For the commit status a dispatched run reports
-  statuses: write
 
 # A new push to the same PR (or a new run on the same branch) cancels the run it supersedes
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+env:
+  GH_TOKEN: ${{ github.token }}
+  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+  STATUS_CONTEXT: CI / test (started by the agent workflow)
+
 jobs:
-  test:
+  # The tests don't wait for this; `test` does, so "pending" can never overwrite the result
+  start:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    env:
-      GH_TOKEN: ${{ github.token }}
-      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-      STATUS_CONTEXT: CI / test (started by the agent workflow)
+    permissions:
+      statuses: write
     steps:
       - name: Report a pending status on the commit
-        if: github.event_name == 'workflow_dispatch'
         run: >-
           gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state=pending -f context="$STATUS_CONTEXT"
           -f target_url="$RUN_URL" -f description="Running the tests" --silent
 
-      - uses: actions/checkout@v7
+  tests:
+    uses: ./.github/workflows/tests.yml
 
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: '10.0.x'
-
-      - name: Test
-        run: dotnet test MonteCarlo.sln --configuration Release
-
-      # Node tests: the agent workflows' scripts (label routing, the checks that keep handlers off master) and the
-      # English/Spanish text (complete, consistent, review sheet up to date), and the Scenario runner's shared links
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: tests/browser/package-lock.json
-
-      - name: Test the agent workflow scripts, the translations and the shared links
-        run: node --test ".github/scripts/*.test.mjs" "tools/*/*.test.mjs"
-
-      # Browser tests (tests/browser, Playwright in Chromium): the suite publishes the web app, starts it on its own
-      # port with temporary data files and a Plus code made for the run, and drives the pages. CI is set, so a missing
-      # layout baseline fails instead of being written.
-      - name: Install the browser tests' packages
-        working-directory: tests/browser
-        run: npm ci
-
-      - uses: actions/cache@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('tests/browser/package-lock.json') }}
-
-      - name: Install Chromium for the browser tests
-        working-directory: tests/browser
-        run: npx playwright install --with-deps chromium
-
-      - name: Browser tests
-        working-directory: tests/browser
-        run: npx playwright test
-
-      # The HTML report, every test's screenshots and a failed test's trace, kept whether the tests passed or not
-      - name: Keep the browser test results
-        if: always() && hashFiles('tests/browser/playwright-report/**') != ''
-        uses: actions/upload-artifact@v7
-        with:
-          name: browser-test-results
-          path: |
-            tests/browser/playwright-report/
-            tests/browser/test-results/
-          retention-days: 14
-          if-no-files-found: ignore
-
-      # Runs even when a test step failed or the run was cancelled, so the status never stays pending
+  # Runs even when a group failed or the run was cancelled, so the status never stays pending and a skipped or cancelled
+  # group never counts as a pass
+  test:
+    needs: [start, tests]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: write
+    env:
+      STATE: ${{ needs.tests.result == 'success' && 'success' || 'failure' }}
+    steps:
       - name: Report the result on the commit
-        if: always() && github.event_name == 'workflow_dispatch'
-        env:
-          STATE: ${{ job.status == 'success' && 'success' || 'failure' }}
+        if: github.event_name == 'workflow_dispatch'
         run: >-
           gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state="$STATE" -f context="$STATUS_CONTEXT"
           -f target_url="$RUN_URL" -f description="Tests: $STATE" --silent
+
+      # Runs even when the status couldn't be reported
+      - name: Pass only when every group passed
+        if: always()
+        run: |
+          echo "The four groups of tests: $STATE"
+          [ "$STATE" = success ]
