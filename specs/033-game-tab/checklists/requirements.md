@@ -32,4 +32,4 @@
 ## Notes
 
 - The owner's six answers of 2027-01-01 are recorded under Clarifications.
-- The Assumptions section holds the defaults chosen where the issue and the answers were silent; the owner reviews them at the spec gate.
+- The owner confirmed the defaults on 2027-01-01 (Clarifications, Session 2027-01-01), adding event signs and the preview's closing sign.
