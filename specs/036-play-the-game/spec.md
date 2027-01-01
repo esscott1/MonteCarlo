@@ -6,7 +6,7 @@
 
 **Created**: 2027-01-01
 
-**Status**: Draft
+**Status**: Approved by the owner 2027-01-01
 
 **Input**: The owner's confirmed summary of 2027-01-01, with the owner's answers of the same day. Where this differs from the issue's text, this spec rules.
 
@@ -164,7 +164,7 @@ A Plus player sees an annuity station at the next exit. Pulling in pauses the tr
 
 **Acceptance Scenarios**:
 
-1. **Given** a Plus player at an age annuities are priced for, holding fewer than three, **When** a year arrives, **Then** an annuity station sign shows at the next exit.
+1. **Given** a Plus player aged 55 to 80 (the ages the planner's own annuity purchases are priced for), holding fewer than three, **When** a year arrives, **Then** an annuity station sign shows at the next exit.
 2. **Given** the player pulls in, **When** the station opens, **Then** the trip pauses and the station shows the monthly income per amount invested at the player's age that year, says the rate is today's, and lets the player choose the amount and whether Tax Deferred or after-tax money pays, within what those balances hold.
 3. **Given** the player buys, **When** they drive on, **Then** the price leaves the balance, the income starts, it is named in the recharge line from then on, and the purchase is listed among the decisions.
 4. **Given** the player pulls in and buys nothing, **When** they leave, **Then** the trip carries on unchanged.
@@ -237,7 +237,7 @@ A Plus player sees an annuity station at the next exit. Pulling in pauses the tr
 - **FR-031**: The player MUST be able to lower or raise the desired monthly spend by a fixed step, never below $0.
 - **FR-032**: While a job pays, each year MUST offer the off-ramp; taking it ends the job at the end of that year. At the plan's last day of work the player MUST be able to keep working. After stopping, each year before age 70 MUST offer going back to the same job at its pay, risen with inflation.
 - **FR-033**: From the year the player turns 62 until they claim, each year MUST offer the Social Security turn, showing the benefit for claiming now and for waiting a year, worked out from the plan's claim as the planner's Social Security optimization reads a claim; at 70 the turn is taken. The sign MUST warn about claiming under 67 while working.
-- **FR-034**: While the player is at an age annuities are priced for and holds fewer than three, each year MUST offer the annuity station: the trip pauses, the station shows today's rate for the player's age that year and says it is today's, and the player chooses an amount and the money that pays, within the planner's rules for annuities (including the rule about rising payments before 59½).
+- **FR-034**: While the player is aged 55 to 80 and holds fewer than three annuities, each year MUST offer the annuity station: the trip pauses, the station shows today's rate for the player's age that year and says it is today's, and the player chooses an amount and the money that pays, within the planner's rules for annuities (including the rule about rising payments before 59½).
 - **FR-035**: The plan's own dates (last day of work, Social Security start, planned annuities, spending events, money arriving) MUST play out as planned unless a decision changes them.
 - **FR-036**: The ending MUST list each decision with its year and compare how the trip ended with how the plan as set up would have ended in the same market.
 - **FR-037**: Choosing another market, or "Start over", MUST drive the plan as set up, without the decisions, after asking when there are any.
@@ -274,7 +274,7 @@ A Plus player sees an annuity station at the next exit. Pulling in pauses the tr
 
 ## Assumptions
 
-- **Phases.** Three pull requests are expected, all under issue #190: the tile, upload, drive and preview; Thomas; the decisions. The plan may split the decisions further. Until a later phase ships, its signs and buttons (the annuity station, the − and + buttons, "Go inside") are not shown, unlike the mockups.
+- **Phases.** Three pull requests are expected, all under issue #190: the tile, upload, drive and preview; Thomas; the decisions. The plan may split the decisions further. Until a later phase ships, its signs and buttons (the annuity station, the − and + buttons, "Go inside") are not shown, unlike the mockups, and until Thomas ships a Spending Optimizer file is refused with a line saying to save from the Scenario runner. The first two end "Part of #190"; the last closes the issue.
 - **Thomas is scripted**, not an AI: fixed questions, answers read by the planner's own rules. Nothing typed is sent anywhere to be understood.
 - **The essentials and the defaults to verify** are the lists in FR-008 and story 3's scenario 4; the plan fixes the exact wording and order, grouped by the Scenario runner's tabs as the mockup's tab strip shows. The mockup's "Question 1 of 8" is a placeholder count.
 - **Adding to the plan with Thomas.** When the player says a default doesn't apply, Thomas takes the simple correction (none, or one different value). Up to three amounts of money arriving, up to seven spending events and up to three planned annuities can be entered with him; a player wanting more detail than he asks for saves the plan and edits it in the Scenario runner.
