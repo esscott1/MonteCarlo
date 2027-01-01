@@ -16,7 +16,7 @@
 |---|---|
 | `spendingEvents` | at most 7; at most one `medicare` |
 | `spendingEvents[i].kind` | one of the three |
-| `spendingEvents[i].date` | from the plan's start to the day before it ends; for `medicare`, the first of the 65th-birthday month, and under 65 at the plan's start |
+| `spendingEvents[i].date` | from the plan's start to the day before it ends; for `medicare`, the first of the 65th-birthday month, and under 65 at the plan's start (that first of the month may be just before a plan that starts later in it) |
 | `spendingEvents[i].name` | `other`: 1 to 40 characters |
 | `spendingEvents[i].monthlyChange` | a finite number (`mortgage`, `other`) |
 | `spendingEvents[i].premium`, `.costs` | 0 or more (`medicare`) |
