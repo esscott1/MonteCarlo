@@ -1,5 +1,5 @@
 // The Life Phases tab's dates and arithmetic, for both pages (#167): which named phases a plan has, when Medicare starts,
-// and what it's estimated to cost. Phases are only names: nothing here changes a result. No DOM and no text;
+// what it's estimated to cost, and an event's age beside its date (#189). Phases are only names: nothing here changes a result. No DOM and no text;
 // spending-events.js shows it. Loaded after date-fields.js. tools/life-phases/life-phases.test.mjs pins it.
 window.LifePhases = (() => {
     const { isPlausible, addYears, addDays, wholeAge } = window.DateFields;
@@ -68,5 +68,33 @@ window.LifePhases = (() => {
     // An event's change in monthly spending, signed: Medicare's is its costs less the premium that ends
     const monthlyChange = (event) => (event.kind === 'medicare' ? event.costs - event.premium : event.monthlyChange);
 
-    return { DEFAULT_AGES, januaryAtAge, ageRange, phases, medicareDate, medicareApplies, medicareEstimate, monthlyChange };
+    // --- An event's age, beside its date (#189): a second way to enter the same date, never stored or sent ---
+
+    const dayNumber = (date) => Date.UTC(...date.split('-').map((part, i) => Number(part) - (i === 1 ? 1 : 0)));
+
+    // The birthday at an age (February 29 as February 28 in other years), or null without a plausible birthdate or a
+    // whole age
+    const dateAtAge = (birthdate, age) => (isPlausible(birthdate) && Number.isInteger(age) && age >= 0 ? addYears(birthdate, age) : null);
+
+    // The age on a date to the nearest whole year: the birthdays had by then, and one more when the next is nearer than
+    // the last. Null as wholeAge.
+    function nearestAge(birthdate, date) {
+        const had = wholeAge(birthdate, date);
+        if (had === null) return null;
+        const sinceLast = dayNumber(date) - dayNumber(addYears(birthdate, had));
+        const untilNext = dayNumber(addYears(birthdate, had + 1)) - dayNumber(date);
+        return untilNext < sinceLast ? had + 1 : had;
+    }
+
+    // The date a Later-life care event starts with: the birthday at the tab's Later-life care age, or the day the plan
+    // starts for someone already past it. Null without a plausible birthdate.
+    function careDate({ birthdate, planStart, laterLifeAge }) {
+        const birthday = dateAtAge(birthdate, laterLifeAge);
+        return birthday !== null && isPlausible(planStart) && birthday < planStart ? planStart : birthday;
+    }
+
+    return {
+        DEFAULT_AGES, januaryAtAge, ageRange, phases, medicareDate, medicareApplies, medicareEstimate, monthlyChange,
+        dateAtAge, nearestAge, careDate,
+    };
 })();

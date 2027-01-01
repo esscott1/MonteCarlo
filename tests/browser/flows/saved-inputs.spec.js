@@ -80,7 +80,7 @@ for (const cfg of PAGES) {
 
             const { name, content, data } = await save(page);
             expect(name).toBe(`financial-freedom-${cfg.page}-inputs-${SAVED_DAY}.json`);
-            expect(data).toMatchObject({ format: 'financial-freedom-planner-inputs', version: 2, page: cfg.page, saved: SAVED_DAY });
+            expect(data).toMatchObject({ format: 'financial-freedom-planner-inputs', version: 3, page: cfg.page, saved: SAVED_DAY });
             expect(Object.keys(data.inputs)).toEqual(['shared', cfg.page]);
 
             await cfg.open(page);
@@ -277,6 +277,45 @@ test('optimizer: the file holds the visitor\'s mix and no annuity the Optimizer 
     expect((await save(page)).data).toEqual(data);
 });
 
+// --- Later-life care (#189, version 3): a file keeps whether its date still follows the tab's age ---
+
+for (const cfg of PAGES) {
+    test(`${cfg.page}: a Later-life care event comes back still following the Later-life care age`, async ({ plusPage: page }) => {
+        await cfg.open(page);
+        await openTab(page, 'tab-phases');
+        await page.locator('#event-kind').selectOption('care');
+        await page.locator('#event-add').click();
+        await expect(field(page, 'eventDate0')).toHaveValue('2054-07-07');
+        const { name, content, data } = await save(page);
+        expect(data.inputs.shared.events).toEqual([{ kind: 'care', date: '2054-07-07', monthlyChange: '1000', futureDollars: true, followsAge: true }]);
+
+        await cfg.open(page);
+        await load(page, name, content);
+        await openTab(page, 'tab-phases');
+        await expect(field(page, 'eventAge0')).toHaveValue('85');
+        await setField(page, 'laterLifeAge', '88');
+        await expect(field(page, 'eventDate0')).toHaveValue('2057-07-07');
+
+        // Once its own age is typed it stays, and the file says so
+        await setField(page, 'eventAge0', '86');
+        const own = await save(page);
+        expect(own.data.inputs.shared.events[0]).toMatchObject({ date: '2055-07-07', followsAge: false });
+        await cfg.open(page);
+        await load(page, own.name, own.content);
+        await openTab(page, 'tab-phases');
+        await setField(page, 'laterLifeAge', '90');
+        await expect(field(page, 'eventDate0')).toHaveValue('2055-07-07');
+    });
+
+    test(`${cfg.page}: a version 3 example file opens with its Later-life care event`, async ({ plusPage: page }) => {
+        await cfg.open(page);
+        await load(page, 'plan.json', example(cfg.page, 3));
+        await openTab(page, 'tab-phases');
+        await expect(page.locator('#event-rows .event-row[data-kind="care"]')).toHaveCount(1);
+        await expect(page.locator('#event-kind option[value="care"]')).toBeDisabled();
+    });
+}
+
 // --- A file from before the events (version 1) ---
 
 for (const cfg of PAGES) {
@@ -308,7 +347,7 @@ for (const cfg of PAGES) {
             ['big.json', Buffer.alloc(1024 * 1024 + 1, ' '), 'notInputs'],
             ['cut.json', good.slice(0, good.length / 2), 'damaged'],
             ['missing.json', JSON.stringify({ ...example(cfg.page), inputs: {} }), 'damaged'],
-            ['later.json', JSON.stringify({ ...example(cfg.page), version: 3 }), 'newer'],
+            ['later.json', JSON.stringify({ ...example(cfg.page), version: 4 }), 'newer'],
             ['<img src=x onerror=alert(1)>.json', '[]', 'notInputs'],
         ];
         for (const [name, content, reason] of bad) {

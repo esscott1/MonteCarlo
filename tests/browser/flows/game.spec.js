@@ -372,6 +372,8 @@ test.describe('a year at a time', () => {
         await set(page, 'eventName2', 'New roof loan ends, at last');
         await set(page, 'eventDate2', '2040-03-01');
         await set(page, 'eventChange2', '-300');
+        // Later-life care (#189) starts on the 85th birthday, in 2054
+        await add('care');
         await runAndWait(page);
         await openGame(page);
         await marketButton(page, 'best').click();
@@ -381,8 +383,9 @@ test.describe('a year at a time', () => {
         // Born July 7, 1969: working to 2031, slow-go from 72 (2042), later-life care from 85 (2055), Medicare at 65 (2034)
         expect(placed).toEqual([
             '2027 phase working', '2032 phase goGo', '2034 event medicare', '2036 event mortgage', '2040 event other',
-            '2042 phase slowGo', '2055 phase laterLife',
+            '2042 phase slowGo', '2054 event care', '2055 phase laterLife',
         ]);
+        await expect(page.locator('#game-scene [data-kind="care"]')).toContainText(text('en', 'phases.kind.care'));
         await expect(page.locator('#game-scene [data-sign="phase"][data-key="goGo"]')).toContainText(text('en', 'game.phase.goGo'));
         await expect(page.locator('#game-scene [data-kind="mortgage"]')).toContainText(text('en', 'phases.kind.mortgage'));
         // A long name is shortened on the sign and whole in its title

@@ -70,7 +70,7 @@ const oldRows = { ...rows, annuities: [rows.annuities[1]] };
 
 const toBase64Url = (text) => btoa(text).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 // Rebuilds a hash of a version from its values, so a test can damage one
-const hashOf = (values, version = 5) => `s=${version}.${toBase64Url(values.join('~'))}`;
+const hashOf = (values, version = 6) => `s=${version}.${toBase64Url(values.join('~'))}`;
 const valuesOf = (hash) => atob(hash.slice(4).replaceAll('-', '+').replaceAll('_', '/')).split('~');
 
 // The version-1 link of the page's defaults, made before version 2 (pinned: its order never changes)
@@ -89,6 +89,8 @@ const PINNED_V4_OLD = 's=4.NDB-MjB-ODAwMH4xOTY5MDcwN34yMDI3MDEwMX5zfjEwMDAwMDB-M
 const PINNED_V4 = 's=4.NDB-MjB-ODAwMH4xOTY5MDcwN34yMDI3MDEwMX5zfjEwMDAwMDB-MTUwMDB-NTAwMH4xMDAwMDB-MzAwMDAwfjF-Mjc1MH4yMDMxMDcwN34xNjAwMH42MH4zMH4xMH44fjE5fjQuNX40fjMuNX4xfjAuMX4yfjEwMDAwMDB-MTB-YX4zNTAwMDB-NH50fjJ-MjYwMH40MDAwMDB-c35-MX4wfjJ-dH4yMDI3MDEwMX4xODAwLjV-MjUwMDAwfmR-MjAyOTAzMTV-MH4xfjJ-YX4yMDI4MDYwMX45NTAwfjIwMjcwMTAxfjIwMzEwNjMwfjJ-NjUwMH4xNX44MDAwfjU';
 // The version-5 link of rows with a job, ages 72 and 88 and the events (pinned: its order never changes)
 const PINNED_V5 = 's=5.NDB-MjB-ODAwMH4xOTY5MDcwN34yMDI3MDEwMX5zfjEwMDAwMDB-MTUwMDB-NTAwMH4xMDAwMDB-MzAwMDAwfjF-Mjc1MH4yMDMxMDcwN34xNjAwMH42MH4zMH4xMH44fjE5fjQuNX40fjMuNX4xfjAuMX4yfjEwMDAwMDB-MTB-YX4zNTAwMDB-NH50fjJ-MjYwMH40MDAwMDB-c35-MX4wfjJ-dH4yMDI3MDEwMX4xODAwLjV-MjUwMDAwfmR-MjAyOTAzMTV-MH4xfjJ-YX4yMDI4MDYwMX45NTAwfjIwMjcwMTAxfjIwMzEwNjMwfjcyfjg4fjN-bX4yMDM2MDUwMX4xfi01MDB-ZH4yMDM0MDcwMX4wfjE0MDB-NDMyfm9-MjAzMDAxMDF-MH4zMDAuNX5BJUMzJUIxbyUyMCU3RSUyMHZpYWplcyUyMCVFMiU5QyU4OCVFRiVCOCU4Rg';
+// The version-6 link of rows with a job, ages 72 and 88, the events and later-life care (pinned: its order never changes)
+const PINNED_V6 = 's=6.NDB-MjB-ODAwMH4xOTY5MDcwN34yMDI3MDEwMX5zfjEwMDAwMDB-MTUwMDB-NTAwMH4xMDAwMDB-MzAwMDAwfjF-Mjc1MH4yMDMxMDcwN34xNjAwMH42MH4zMH4xMH44fjE5fjQuNX40fjMuNX4xfjAuMX4yfjEwMDAwMDB-MTB-YX4zNTAwMDB-NH50fjJ-MjYwMH40MDAwMDB-c35-MX4wfjJ-dH4yMDI3MDEwMX4xODAwLjV-MjUwMDAwfmR-MjAyOTAzMTV-MH4xfjJ-YX4yMDI4MDYwMX45NTAwfjIwMjcwMTAxfjIwMzEwNjMwfjcyfjg4fjR-bX4yMDM2MDUwMX4xfi01MDB-ZH4yMDM0MDcwMX4wfjE0MDB-NDMyfm9-MjAzMDAxMDF-MH4zMDAuNX5BJUMzJUIxbyUyMCU3RSUyMHZpYWplcyUyMCVFMiU5QyU4OCVFRiVCOCU4Rn5jfjIwNTQwNzA3fjF-MTAwMA';
 // Version 1 with its annuity: the flag set and the annuity's values after it
 const v1WithAnnuity = (annuityValues) => hashOf([...valuesOf(PINNED_V1).slice(0, -1), '1', ...annuityValues], 1);
 
@@ -117,8 +119,8 @@ test('a request survives the round trip, with 0 to 3 arrivals and 0 to 3 annuiti
     }
 });
 
-test('a link writes version 5', () => {
-    assert.match(encode(pageDefaults), /^s=5\.[A-Za-z0-9_-]+$/);
+test('a link writes version 6', () => {
+    assert.match(encode(pageDefaults), /^s=6\.[A-Za-z0-9_-]+$/);
 });
 
 test('the phase ages and events follow the job: a count, then each one by its kind', () => {
@@ -138,11 +140,27 @@ test('a link keeps the phase ages it was given', () => {
     assert.deepEqual(plain(decode(encode(pageDefaults, phaseAges))), { ...pageDefaults, phaseAges });
 });
 
-test('version 5 keeps its order: a link made today still opens the same scenario', () => {
+test('a version 5 link still opens the same scenario', () => {
     const phaseAges = { slowGoAge: 72, laterLifeAge: 88 };
-    const scenario = { ...rows, employment: job, spendingEvents: events, phaseAges };
-    assert.equal(encode(scenario, phaseAges), PINNED_V5);
-    assert.deepEqual(plain(decode(PINNED_V5)), scenario);
+    assert.deepEqual(plain(decode(PINNED_V5)), { ...rows, employment: job, spendingEvents: events, phaseAges });
+});
+
+// Later-life care (#189), as the page adds it
+const care = { kind: 'care', date: '2054-07-07', monthlyChange: 1000, futureDollars: true };
+
+test('version 6 keeps its order: a link made today still opens the same scenario', () => {
+    const phaseAges = { slowGoAge: 72, laterLifeAge: 88 };
+    const scenario = { ...rows, employment: job, spendingEvents: [...events, care], phaseAges };
+    assert.equal(encode(scenario, phaseAges), PINNED_V6);
+    assert.deepEqual(plain(decode(PINNED_V6)), scenario);
+});
+
+test('later-life care is an event of its own kind, with its monthly change, once at most', () => {
+    const link = encode({ ...pageDefaults, spendingEvents: [care] });
+    assert.deepEqual(valuesOf(link).slice(-5), ['1', 'c', '20540707', '1', '1000']);
+    assert.deepEqual(plain(decode(link)).spendingEvents, [care]);
+    assert.equal(decode(encode({ ...pageDefaults, spendingEvents: [care, care] })), null);
+    assert.deepEqual(plain(featuresNeeded({ ...freeRequest, spendingEvents: [care] }, defaults)), ['graduated-withdrawals']);
 });
 
 test('a name cut inside an emoji still makes a link', () => {
@@ -286,7 +304,7 @@ test('a damaged link is refused whole', () => {
     const base = 25; // the fields before the arrival count
     const damaged = (index, value) => hashOf(good.map((v, i) => (i === index ? value : v)));
     for (const hash of [
-        '', '#', 's=2.', 's=6.' + encode(pageDefaults).slice(4), 'x=2.' + encode(pageDefaults).slice(4), 's=2.not*base64',
+        '', '#', 's=2.', 's=7.' + encode(pageDefaults).slice(4), 'x=2.' + encode(pageDefaults).slice(4), 's=2.not*base64',
         encode(pageDefaults) + '%',
         hashOf(good.slice(0, -1)),                 // a value missing
         hashOf([...good, '0']),                    // one too many

@@ -291,6 +291,7 @@
                             <select id="event-kind" aria-label="Event to add" data-i18n-aria-label="phases.addKind" data-requires="graduated-withdrawals">
                                 <option value="mortgage" data-i18n="phases.add.mortgage">Mortgage paid off</option>
                                 <option value="medicare" data-i18n="phases.add.medicare">Medicare starts</option>
+                                <option value="care" data-i18n="phases.add.care">Later-life care</option>
                                 <option value="other" data-i18n="phases.add.other">Other</option>
                             </select>
                             <button type="button" class="secondary-button" id="event-add" data-requires="graduated-withdrawals" data-i18n="phases.add">Add an event</button>
@@ -302,6 +303,9 @@
                             <legend class="annuity-row-head"><span class="event-title"></span> <button type="button" class="link-button event-remove" data-i18n="phases.remove">Remove</button></legend>
                             <label><span data-i18n="phases.date">Date</span>
                                 <input type="date" name="eventDate" required data-requires="graduated-withdrawals">
+                            </label>
+                            <label><span data-i18n="phases.age">Age</span>
+                                <input type="text" inputmode="numeric" name="eventAge" maxlength="3" data-size-as="100" autocomplete="off" data-requires="graduated-withdrawals">
                             </label>
                             <label><span data-i18n="phases.change">Monthly change</span>
                                 <input type="text" inputmode="text" class="money-input" name="eventChange" pattern="-?[0-9,]*[0-9][0-9,]*\.?[0-9]*" placeholder="-500" data-size-as="-10,000" data-signed required data-requires="graduated-withdrawals">
@@ -331,6 +335,23 @@
                             <p class="subgroup-hint" data-i18n="phases.medicare.inflation">Medicare costs rise here at the app's general inflation rate. They have often risen faster.</p>
                         </fieldset>
                     </template>
+                    <template id="event-care-template">
+                        <fieldset class="subgroup event-row" data-kind="care">
+                            <legend class="annuity-row-head"><span class="event-title"></span> <button type="button" class="link-button event-remove" data-i18n="phases.remove">Remove</button></legend>
+                            <label><span data-i18n="phases.date">Date</span>
+                                <input type="date" name="eventDate" required data-requires="graduated-withdrawals">
+                            </label>
+                            <label><span data-i18n="phases.age">Age</span>
+                                <input type="text" inputmode="numeric" name="eventAge" maxlength="3" data-size-as="100" autocomplete="off" data-requires="graduated-withdrawals">
+                            </label>
+                            <label><span data-i18n="phases.change">Monthly change</span>
+                                <input type="text" inputmode="text" class="money-input" name="eventChange" pattern="-?[0-9,]*[0-9][0-9,]*\.?[0-9]*" value="1,000" placeholder="1,000" data-size-as="-10,000" data-signed required data-requires="graduated-withdrawals">
+                            </label>
+                            <p class="subgroup-hint" data-i18n="phases.careHint">What you expect care to add to your spending each month. It starts at your Later-life care age above until you change its date or age.</p>
+                            <label class="checkbox-label"><input type="checkbox" name="eventFutureDollars" checked data-requires="graduated-withdrawals"> <span data-i18n="phases.futureDollars">In future dollars</span></label>
+                            <p class="subgroup-hint" data-i18n="phases.futureDollarsHint">Ticked: exactly these dollars from that date, never raised. Unticked: today's dollars, raised with inflation.</p>
+                        </fieldset>
+                    </template>
                     <template id="event-other-template">
                         <fieldset class="subgroup event-row" data-kind="other">
                             <legend class="annuity-row-head"><span class="event-title"></span> <button type="button" class="link-button event-remove" data-i18n="phases.remove">Remove</button></legend>
@@ -339,6 +360,9 @@
                             </label>
                             <label><span data-i18n="phases.date">Date</span>
                                 <input type="date" name="eventDate" required data-requires="graduated-withdrawals">
+                            </label>
+                            <label><span data-i18n="phases.age">Age</span>
+                                <input type="text" inputmode="numeric" name="eventAge" maxlength="3" data-size-as="100" autocomplete="off" data-requires="graduated-withdrawals">
                             </label>
                             <label><span data-i18n="phases.change">Monthly change</span>
                                 <input type="text" inputmode="text" class="money-input" name="eventChange" pattern="-?[0-9,]*[0-9][0-9,]*\.?[0-9]*" placeholder="300" data-size-as="-10,000" data-signed required data-requires="graduated-withdrawals">

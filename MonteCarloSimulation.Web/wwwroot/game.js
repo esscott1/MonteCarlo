@@ -50,6 +50,7 @@ window.Game = (() => {
     const KIND_NAMES = {
         mortgage: () => t('phases.kind.mortgage'),
         medicare: () => t('phases.kind.medicare'),
+        care: () => t('phases.kind.care'),
         other: () => t('phases.kind.other'),
     };
     const SOURCE_NAMES = {

@@ -1,7 +1,8 @@
 // A Scenario runner link (Share scenario): the inputs of a run, as /api/run takes them, packed into the page's hash -
-// index.html#s=5.<base64url> - so the link holds every number and nothing is stored. The values only, no field names,
+// index.html#s=6.<base64url> - so the link holds every number and nothing is stored. The values only, no field names,
 // joined by ~ in a version's fixed order. A version's order never changes: a new input means a new version beside it,
-// which old links still decode with. Version 5 (written now): version 3's values, then the Life Phases tab: its two phase
+// which old links still decode with. Version 6 (written now) is version 5 with one more kind of event, later-life care
+// (#189, once at most). Version 5 (read only): version 3's values, then the Life Phases tab: its two phase
 // ages (names for the page to show: they change no result) and its events, a count (0 to 7), then each one's kind (EVENT_KINDS), date,
 // future dollars and own values. Version 4 (read only): version 3's values, then the spending changes events replaced (a
 // count, 0 to 5, then each one's OLD_CHANGE_FIELDS), which are checked and left out. Version 3 (read
@@ -16,7 +17,7 @@
 // Also which paid features a link's inputs use (mirroring FreeTier.LockedInputs/LockedAnnuity and SplitAccounts), so
 // app.js can send a visitor without them to the access page first. No page text here; app.js says what happened.
 window.ScenarioLink = (function () {
-    const VERSION = '5';
+    const VERSION = '6';
     const MAX_ROWS = 3;
 
     // [request field, how it's written]: num as is, monthly the annual amount ÷ 12 (as the page shows it), pct a fraction
@@ -48,11 +49,12 @@ window.ScenarioLink = (function () {
     const EMPLOYMENT_FIELDS = [['monthlyGross', 'num'], ['startDate', 'date'], ['endDate', 'date']];
     // Version 5's events, after the job and the phase ages: each kind's letter, and its values after the date and the
     // future-dollars flag. A name is percent-encoded, ~ included, so it can't break the list of values.
-    const EVENT_KINDS = { mortgage: 'm', medicare: 'd', other: 'o' };
+    const EVENT_KINDS = { mortgage: 'm', medicare: 'd', other: 'o', care: 'c' };
     const EVENT_FIELDS = {
         mortgage: [['monthlyChange', 'num']],
         medicare: [['premium', 'num'], ['costs', 'num']],
         other: [['monthlyChange', 'num'], ['name', 'name']],
+        care: [['monthlyChange', 'num']],
     };
     const MAX_EVENTS = 7;
     const PHASE_AGE_FIELDS = [['slowGoAge', 'num'], ['laterLifeAge', 'num']];
@@ -187,6 +189,7 @@ window.ScenarioLink = (function () {
             at += 3 + fields.length;
             events.push(event);
         }
+        if (events.filter((event) => event.kind === 'care').length > 1) return null;
         return { events, at };
     }
 
@@ -231,7 +234,7 @@ window.ScenarioLink = (function () {
         if (version === '4') {
             if (!rows(OLD_CHANGE_FIELDS, MAX_OLD_CHANGES)) return null;
         }
-        if (version === '5') {
+        if (version === '5' || version === VERSION) {
             if (!readInto(request.phaseAges, PHASE_AGE_FIELDS, values, at)) return null;
             const read = readEvents(values, at + PHASE_AGE_FIELDS.length);
             if (!read) return null;
@@ -264,7 +267,7 @@ window.ScenarioLink = (function () {
     // is taken whole or not at all.
     function decode(hash) {
         const m = /^#?s=(\d+)\.([A-Za-z0-9_-]+)$/.exec(hash || '');
-        if (!m || !['1', '2', '3', '4', VERSION].includes(m[1])) return null;
+        if (!m || !['1', '2', '3', '4', '5', VERSION].includes(m[1])) return null;
         let values;
         try {
             values = fromBase64Url(m[2]).split('~');

@@ -177,9 +177,11 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Contains(@"<div class=""event-rows"" id=""event-rows""></div>", events);
             foreach (var (kind, fields, future) in new[]
             {
-                ("mortgage", new[] { "eventDate", "eventChange", "eventFutureDollars" }, true),
+                ("mortgage", new[] { "eventDate", "eventAge", "eventChange", "eventFutureDollars" }, true),
                 ("medicare", new[] { "eventPremium", "eventCosts", "eventFutureDollars" }, false),
-                ("other", new[] { "eventName", "eventDate", "eventChange", "eventFutureDollars" }, false)
+                // Later-life care (#189): 1,000 more a month, in the dollars of its date
+                ("care", new[] { "eventDate", "eventAge", "eventChange", "eventFutureDollars" }, true),
+                ("other", new[] { "eventName", "eventDate", "eventAge", "eventChange", "eventFutureDollars" }, false)
             })
             {
                 Assert.Contains($@"<option value=""{kind}""", events);
@@ -190,6 +192,11 @@ namespace MonteCarloSimulation.Web.Tests
                 Assert.Equal(future, Regex.IsMatch(row, @"name=""eventFutureDollars"" checked"));
             }
             Assert.Contains($@"maxlength=""{SpendingEventRequest.MaxNameLength}""", events);
+            Assert.Matches(@"<template id=""event-care-template"">.*?name=""eventChange""[^>]*value=""1,000""", Regex.Match(events, "<template id=\"event-care-template\">.*?</template>", RegexOptions.Singleline).Value.ReplaceLineEndings(" "));
+            // The age beside a date is the page's own: no script reads it into a request, a saved file or a link
+            Assert.DoesNotContain("eventAge", await GetAsync(script));
+            Assert.DoesNotContain("eventAge", await GetAsync("/inputs-file.js"));
+            Assert.DoesNotContain("eventAge", await GetAsync("/scenario-link.js"));
 
             int shared = html.IndexOf("<script src=\"spending-events.js\"></script>");
             Assert.True(shared > html.IndexOf("<script src=\"life-phases.js\"></script>") && shared < html.IndexOf($"<script src=\"{script[1..]}\"></script>"));
@@ -1161,9 +1168,9 @@ namespace MonteCarloSimulation.Web.Tests
                 Assert.Matches(@"<script src=""date-fields.js""></script>\s*<script src=""life-phases.js""></script>\s*<script src=""inputs.js""></script>", html);
                 Assert.Contains("Inputs.initDateFields(", await GetAsync(script));
             }
-            Assert.Equal(9, Regex.Matches(await GetAsync("/index.html"), @"<input type=""date""").Count);
-            // Plan start, Birthdate, Job start and end, and the two event templates with a date (#167)
-            Assert.Equal(6, Regex.Matches(await GetAsync("/optimal.html"), @"<input type=""date""").Count);
+            Assert.Equal(10, Regex.Matches(await GetAsync("/index.html"), @"<input type=""date""").Count);
+            // Plan start, Birthdate, Job start and end, and the three event templates with a date (#167, #189)
+            Assert.Equal(7, Regex.Matches(await GetAsync("/optimal.html"), @"<input type=""date""").Count);
         }
 
         // The first year the plan may start: the page's ranges and the server's rule agree
