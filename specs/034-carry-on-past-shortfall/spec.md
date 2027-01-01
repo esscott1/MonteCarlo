@@ -13,7 +13,7 @@
 - **Need.** A simulated run ends in the first year its money falls short of the planned spending. In real life that year isn't the end: Social Security, an annuity or a job may still pay, and money locked before 59½ opens up later. A visitor can't see what they could still spend afterwards, or whether the plan recovers.
 - **What changes.** A run carries on to the end of the plan, spending each year what it can, up to the plan. The year tables show the later years, and the Game tab drives on through them.
 - **What doesn't change.** A run that fell short still didn't survive. Every survival rate, every answer from the Spending Optimizer, and the balance chart and summary figures stay as they are.
-- **Also in this work, for the Game tab:** a 0.5× speed that the trip opens at, the visitor's age beside the year on each mile marker, a progress bar to rewind and fast-forward, and negative returns in red on the returns signs.
+- **Also in this work, for the Game tab:** a 0.5× speed that the trip opens at, the visitor's age beside the year on each mile marker, a progress bar to rewind and fast-forward, negative returns in red on the returns signs, and the monthly dollars beside each source that recharges the gauge.
 - **Who it's for.** The later years in the year tables are for every tier. The Game tab stays a Plus and Pro feature, with its Free preview.
 
 ## Clarifications
@@ -29,6 +29,7 @@
 - Q: One pull request or several? → A: One, all under issue #187.
 - Q: Anything else for the Game tab? → A: A progress bar at the bottom, like a video player's: the visitor grabs the dot on the line and moves it left or right to rewind or fast-forward.
 - Q: How do negative returns show on the returns signs? → A: In red text.
+- Q: What does the recharge line under the charge gauge say? → A: Each source with its monthly dollars, for example "Recharging: Social Security ($3,500), Annuity ($2,300)".
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -152,6 +153,24 @@ On each year's returns sign, a return below zero is in red text. The visitor see
 
 ---
 
+### User Story 8 - See how much each income adds (Priority: P3)
+
+Under the charge gauge, the recharge line names each income of the year with its monthly amount: "Recharging: Social Security ($3,500), Annuity ($2,300)". The visitor sees not just that income is arriving but how much.
+
+**Why this priority**: A small addition to a line that already exists, and it matters more now that trips drive on with income alone.
+
+**Independent Test**: Play a trip to a year with Social Security and an annuity, and compare the two amounts on the recharge line with that year's table.
+
+**Acceptance Scenarios**:
+
+1. **Given** a year in which Social Security pays 12 times for 42,000 in all and an annuity 12 times for 27,600, **When** the car drives through it, **Then** the line reads "Recharging: Social Security ($3,500), Annuity ($2,300)".
+2. **Given** the first year of Social Security, with 5 payments, **When** the line shows, **Then** its amount is one payment's, not the year's total spread over twelve months.
+3. **Given** a year in which money arrives, **When** the line shows, **Then** the money arriving has its whole amount, since it comes once.
+4. **Given** a year with no income and no money arriving, **When** the car drives through it, **Then** there is no recharge line, as today.
+5. **Given** the page in Spanish, **When** the line shows, **Then** its words are in Spanish and its amounts are formatted as the rest of the page's.
+
+---
+
 ### Edge Cases
 
 - **A shortfall in the plan's last year.** Nothing comes after it. The year table ends as it does today, and the car arrives at the end sign having fallen short in one year.
@@ -223,6 +242,10 @@ On each year's returns sign, a return below zero is in red text. The visitor see
 
 - **FR-027a**: On a returns sign, a return that shows as below zero MUST be in red text, in the light and dark themes, and keep its minus sign, so the colour is never the only sign. A return that shows as zero or above keeps the sign's usual colour. The Free preview's returns signs show no figures, so nothing changes there.
 
+**The Game tab: recharge line**
+
+- **FR-027b**: The recharge line under the charge gauge MUST give, after each source's name, its monthly amount in that year in brackets, in whole dollars: "Recharging: Social Security ($3,500), Annuity ($2,300)". The amount is one payment's: the year's total from that source divided by the number of payments it made that year. Several annuities show as one source with their payments added together. Money arriving shows its whole amount. The amounts are before tax and in the same dollars as the year table. The Free preview shows them too.
+
 **The Game tab: progress bar**
 
 - **FR-028**: Under the trip there MUST be a progress bar: a line for the whole trip, from the start of the plan to the trip's ending, with a dot at the trip's current point. The dot MUST move as the trip plays.
@@ -263,6 +286,7 @@ On each year's returns sign, a return below zero is in red text. The visitor see
 - **SC-010**: A 38-year plan plays in about two and a half minutes at 0.5× and about 75 seconds at 1×.
 - **SC-011**: Every mile marker's age equals its year less the birth year.
 - **SC-011a**: On every returns sign, every figure that shows as below zero is red and no other figure is.
+- **SC-011b**: Every amount on the recharge line matches that year's table: the source's total divided by its payments, as the page rounds it.
 - **SC-012**: A visitor can reach and use the progress bar and the speed button with the keyboard alone.
 - **SC-013**: The searches (the Spending Optimizer, Optimize, the stop-work solver) take no longer than before. A scenario run in which every run lasts takes no longer than before, and a run in which many fall short takes no longer, and sends no more, than a run of the same plan in which every run lasts.
 - **SC-014**: Every new text appears in both languages.
