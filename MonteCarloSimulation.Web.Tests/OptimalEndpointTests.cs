@@ -50,6 +50,21 @@ namespace MonteCarloSimulation.Web.Tests
             await factory.CreateClient().PostAsync("/api/optimal",
                 new StringContent(JsonSerializer.Serialize(request, AppJsonOptions), Encoding.UTF8, "application/json"));
 
+        private sealed record Streamed(HttpStatusCode Status, string? MediaType, string[] Lines);
+
+        // The default request's stream for each path count, sent once for every test that reads it (tests in a class run one at a time)
+        private static readonly Dictionary<int, Streamed> DefaultStreams = [];
+
+        private async Task<Streamed> DefaultStreamAsync(int? paths)
+        {
+            if (DefaultStreams.TryGetValue(paths ?? 0, out var streamed)) return streamed;
+            var request = DefaultRequest();
+            request.Paths = paths;
+            using var response = await PostAsync(request);
+            return DefaultStreams[paths ?? 0] = new(response.StatusCode, response.Content.Headers.ContentType?.MediaType,
+                (await response.Content.ReadAsStringAsync()).Split('\n', StringSplitOptions.RemoveEmptyEntries));
+        }
+
         [Fact]
         public async Task InvalidRequest_Returns400WithFieldErrors_NotAStream()
         {
@@ -226,12 +241,11 @@ namespace MonteCarloSimulation.Web.Tests
             var request = DefaultRequest();
             request.Paths = paths;
 
-            using var response = await PostAsync(request);
+            var stream = await DefaultStreamAsync(paths);
 
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            Assert.Equal(OptimalStream.ContentType, response.Content.Headers.ContentType?.MediaType);
-            var lines = (await response.Content.ReadAsStringAsync()).Split('\n', StringSplitOptions.RemoveEmptyEntries);
-            var events = lines.Select(line => JsonDocument.Parse(line).RootElement).ToList();
+            Assert.Equal(HttpStatusCode.OK, stream.Status);
+            Assert.Equal(OptimalStream.ContentType, stream.MediaType);
+            var events = stream.Lines.Select(line => JsonDocument.Parse(line).RootElement).ToList();
             string TypeOf(JsonElement e) => e.GetProperty("type").GetString()!;
 
             // start first, done last, the progress events and then the result between
@@ -460,12 +474,11 @@ namespace MonteCarloSimulation.Web.Tests
         [Fact]
         public async Task SendingTheDefaultRange_StreamsExactlyWhatLeavingItOutDoes()
         {
-            var without = DefaultRequest();
             var with = DefaultRequest();
             with.SurvivalMin = 80;
             with.SurvivalMax = 85;
 
-            var expected = await StreamAsync(without);
+            var expected = (await DefaultStreamAsync(null)).Lines;
             var streamed = await StreamAsync(with);
 
             Assert.Equal(expected[0], streamed[0]);
@@ -522,7 +535,7 @@ namespace MonteCarloSimulation.Web.Tests
             using var response = await factory.CreateClient().PostAsync("/api/optimal", new StringContent(json.ToJsonString(), Encoding.UTF8, "application/json"));
             var leftOut = (await response.Content.ReadAsStringAsync()).Split('\n', StringSplitOptions.RemoveEmptyEntries);
 
-            var unticked = await StreamAsync(request);
+            var unticked = (await DefaultStreamAsync(167)).Lines;
 
             Assert.Equal(leftOut[0], unticked[0]);
             Assert.Equal(leftOut[^2], unticked[^2]);

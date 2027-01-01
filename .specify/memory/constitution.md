@@ -27,8 +27,11 @@ calculation. A change to the math happens in Core once. Speed changes leave resu
 
 `dotnet test MonteCarlo.sln`, the Node tests (`node --test ".github/scripts/*.test.mjs"
 "tools/*/*.test.mjs"`) and the browser tests (`npm test` in `tests/browser/`) pass before a PR is
-opened, and CI runs them on every PR. New behaviour comes with tests that pin it; user-visible changes
-are checked by browser tests that stay in the repo (`tests/browser/`), not by one-off scripts.
+opened. Every PR and every deploy runs the same definition of them
+(`.github/workflows/tests.yml`), without the .NET tests marked slow; a nightly run includes those. A
+test is marked slow only when a named fast test checks the same behaviour. New behaviour comes with
+tests that pin it; user-visible changes are checked by browser tests that stay in the repo
+(`tests/browser/`), not by one-off scripts.
 
 ### IV. English and Spanish
 
@@ -78,4 +81,4 @@ This constitution and `CLAUDE.md` must agree; when they differ, fix whichever is
 Amendments are made by pull request, with the version raised (MAJOR for a removed or redefined
 principle, MINOR for a new one, PATCH for wording) and the dates updated.
 
-**Version**: 2.1.0 | **Ratified**: 2026-10-30 | **Last Amended**: 2026-12-28
+**Version**: 2.2.0 | **Ratified**: 2026-10-30 | **Last Amended**: 2026-12-31

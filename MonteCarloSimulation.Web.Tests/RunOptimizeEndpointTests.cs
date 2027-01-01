@@ -200,12 +200,8 @@ namespace MonteCarloSimulation.Web.Tests
             }
         }
 
-        // #151: a planned purchase from Tax Deferred three years out. Whatever Optimize decides - keep it and buy only with
-        // the rest, or replace it with its own purchase - the Tax Deferred money it hands back spoken for (its own
-        // purchases plus the planned rows it keeps) never exceeds what Tax Deferred holds, so no row it returns is starved.
-        // Read from the result's JSON only.
-        [Fact]
-        public async Task OptimizeWithAPlannedTaxDeferredPurchase_NeverStarvesIt()
+        // The defaults with a 400,000 Tax Deferred SPIA planned for 2030-01-01
+        private static RunRequest PlannedIn2030()
         {
             var request = DefaultRequest();
             request.Annuities =
@@ -215,11 +211,29 @@ namespace MonteCarloSimulation.Web.Tests
                     MonthlyAmount = 2_600, Investment = 400_000, Type = "spia", PaidWith = "taxDeferred", PurchaseDate = new DateOnly(2030, 1, 1)
                 }
             ];
+            return request;
+        }
 
-            using var response = await PostAsync("/api/run/optimize", request);
+        // What Optimize streams for it, sent once for both tests that read it (tests in a class run one at a time)
+        private static List<JsonElement>? plannedIn2030Events;
 
+        private async Task<List<JsonElement>> PlannedIn2030EventsAsync()
+        {
+            if (plannedIn2030Events is not null) return plannedIn2030Events;
+            using var response = await PostAsync("/api/run/optimize", PlannedIn2030());
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            var events = Events(await response.Content.ReadAsStringAsync());
+            return plannedIn2030Events = Events(await response.Content.ReadAsStringAsync());
+        }
+
+        // #151: a planned purchase from Tax Deferred three years out. Whatever Optimize decides - keep it and buy only with
+        // the rest, or replace it with its own purchase - the Tax Deferred money it hands back spoken for (its own
+        // purchases plus the planned rows it keeps) never exceeds what Tax Deferred holds, so no row it returns is starved.
+        // Read from the result's JSON only.
+        [Fact]
+        public async Task OptimizeWithAPlannedTaxDeferredPurchase_NeverStarvesIt()
+        {
+            var request = PlannedIn2030();
+            var events = await PlannedIn2030EventsAsync();
             Assert.Equal("result", TypeOf(events[^2]));
             var optimum = events[^2].GetProperty("optimum");
 
@@ -291,19 +305,7 @@ namespace MonteCarloSimulation.Web.Tests
         [Fact]
         public async Task OwnersScenario_ThePlannedRowIsReplaced_NotKeptUnbought()
         {
-            var request = DefaultRequest();
-            request.Annuities =
-            [
-                new AnnuityRequest
-                {
-                    MonthlyAmount = 2_600, Investment = 400_000, Type = "spia", PaidWith = "taxDeferred", PurchaseDate = new DateOnly(2030, 1, 1)
-                }
-            ];
-
-            using var response = await PostAsync("/api/run/optimize", request);
-
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            var events = Events(await response.Content.ReadAsStringAsync());
+            var events = await PlannedIn2030EventsAsync();
             Assert.Equal("result", TypeOf(events[^2]));
             var optimum = events[^2].GetProperty("optimum");
             JsonElement? row = optimum.TryGetProperty("replacedPurchases", out var list)

@@ -1,0 +1,38 @@
+name: Nightly tests
+
+# The full .NET suite on master, slow set included: the long comparisons marked [Trait("Category", "Slow")] that the pull
+# request check and the deploy leave out. The Node and browser tests have no slow set, so those two already run them all.
+#
+# GitHub emails whoever last changed the schedule below when a scheduled run fails, and turns schedules off in a public
+# repository after 60 days without activity (the Actions tab turns them back on).
+on:
+  schedule:
+    # 2:17 AM Mountain in winter, 3:17 in summer: off the top of the hour, when GitHub's queue is busiest
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  all-dotnet-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-nightly-${{ hashFiles('**/*.csproj') }}
+
+      - name: Every .NET test
+        run: dotnet test MonteCarlo.sln --configuration Release --logger trx -- RunConfiguration.TreatNoTestsAsError=true
+
+      - name: Name the failing tests in the run's summary
+        if: always()
+        shell: bash # with pipefail, so a failure of the script shows
+        run: node .github/scripts/failed-tests.mjs */TestResults/*.trx | tee -a "$GITHUB_STEP_SUMMARY"
