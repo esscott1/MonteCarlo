@@ -32,4 +32,4 @@
 ## Notes
 
 - All items pass. The spec names the feature id `graduated-withdrawals` because the issue fixes it as a requirement (tier settings must not change).
-- Re-validated on 2026-12-31 after `/speckit-clarify` (three questions answered): all items still pass.
+- Re-validated on 2026-12-31 after `/speckit-clarify` and again after the owner's review (phases as names only, a box for future dollars on every event): all items still pass.
