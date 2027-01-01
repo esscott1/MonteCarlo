@@ -48,7 +48,7 @@ The Free view (`FreeRunView`) works by type, so `laterYears` gets the tax-detail
 
 ## R6. The trip's years and endings
 
-**Decision**: `GameTrip.build` plays `years` then `laterYears`. A year is `rough` when it is in `shortYears`; `spent` comes from `yearShortfall` in those years. Three endings:
+**Decision**: `GameTrip.build` plays `years` then `laterYears`. A year is `rough` when it is in `shortYears`, whose entry gives what it `spent`. Three endings:
 - `finish`: the run lasted (as today).
 - `arrived`: it reached the plan's end having fallen short; it carries the balance left and the count of short years.
 - `wall`: the first year *k* such that every year from *k* on has no Social Security, annuity income, pay or money arriving, spent nothing, and ended with a balance under half a dollar. The trip's years stop at *k*.
@@ -87,3 +87,23 @@ Each trip year's `age` becomes `calendarYear - birth year` (today it is the age 
 ## R10. Checks before and after
 
 On the untouched code, T001 saves: hashes of seeded engine runs year by year (a plan where many runs fail early, one before 59½, one with a job, one with annuities), the Optimizer's default result, the `/api/optimal` stream, the lab's fingerprints, and `/api/run`'s time and size for a plan where every run lasts and one where most fall short. T040 compares: years before each run's first short year and all failure years identical; the rest unchanged.
+
+## As built
+
+What changed from the decisions above while building, and what was measured.
+
+- **A short year is run twice** (R1, R2). Deciding "short" from the withdrawal plan alone was wrong under the Pro-rata order, which can ask an account for more than it holds, and for a Roth holding less than its basis. So each year is first simulated exactly as before, which gives the verdict every search and survival rate uses; only when that fails, and only for `/api/run`, the year's starting balances are put back and it is run again as a short year: the plan capped at what each account really holds, no conversion, harvest or Roth contribution, balances never below $0. A year that is short only of an annuity purchase's gains tax shows "Short of plan" without an amount.
+- **`ShortYears` holds what each short year spent** (`ShortYear(Year, Spent)`), from the engine, since the page can't work it out from the row when money was withheld for tax.
+- **The returns sign is white with a blue edge**, not blue: red text can't be read on the blue board.
+- **The progress bar can be moved before Play**, as soon as there are results.
+
+**Measured** (Release, in-process, 99 runs, fastest of 40; the asset-mix household of `LeanRunTests`):
+
+| | Time | Result as JSON |
+|---|---|---|
+| Every run lasts, as before | 22.1 ms | 6,606,093 bytes |
+| Every run lasts, carrying on | 23.2 ms | 6,606,093 bytes (identical) |
+| 98 of 99 fall short, as before | 7.6 ms | 2,120,087 bytes |
+| 98 of 99 fall short, carrying on (2,392 later years) | 10.3 ms | 6,161,757 bytes |
+
+So a run in which nearly every market falls short takes less time and sends less than the same household with every run lasting (SC-013), though more than it did when it stopped at the first shortfall. Without carry-on, 14 households × 40 seeded runs give the same failure years and the same year-by-year figures as the code before (hashes compared), so the Optimizer, Optimize, the stop-work solver and the Strategy Lab, none of which carry on, are unchanged; their tests pass untouched.

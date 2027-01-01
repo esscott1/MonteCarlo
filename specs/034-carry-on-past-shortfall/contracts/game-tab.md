@@ -2,7 +2,7 @@
 
 ## Markup (in `#panel-game`)
 
-- `<input type="range" id="game-progress" class="game-progress" min="0" step="any" data-i18n-aria-label="game.progress">` between the scene and the controls. Disabled while parked.
+- `<input type="range" id="game-progress" class="game-progress" min="0" step="any" data-i18n-aria-label="game.progress">` between the scene and the gauges. Disabled until there are results; before Play it can already be moved.
 - `#game-speed` as today; its label now starts at "Speed 0.5×".
 
 ## What the tests read
