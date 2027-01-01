@@ -1930,22 +1930,8 @@ function applyOptimized(optimum, request) {
 // spend and everything else held, each birthday 62-70 is tried on 167 simulated markets, and the start that survives the
 // most replaces the entered one (unless the entered one already does best), then the scenario runs with a note.
 
-// The share of the benefit at full retirement age (67) a claim at this age in months gets: 5/9% less a month for the
-// first 36 months early, 5/12% after (30% less at 62), and 2/3% more a month to 70 (24% more) - SocialSecurityCurve's
-function ssShareAtMonths(months) {
-    const early = Math.min(Math.max(67 * 12 - months, 0), 60);
-    if (early > 0) return 1 - (5 / 9 * Math.min(early, 36) + 5 / 12 * Math.max(0, early - 36)) / 100;
-    return 1 + 0.24 * Math.min(Math.max(months - 67 * 12, 0), 36) / 36;
-}
-
-// The share of the full-retirement-age benefit a claim starting on this date gets (yyyy-mm-dd dates): the age in whole
-// months on it, held to 62-70. Gordon uses it too, to move a benefit at 67 to the start age chosen.
-function ssShareOnDate(birth, start) {
-    const [by, bm, bd] = birth.split('-').map(Number);
-    const [sy, sm, sd] = start.split('-').map(Number);
-    const months = Math.min(Math.max((sy - by) * 12 + sm - bm - (sd < bd ? 1 : 0), 62 * 12), 70 * 12);
-    return ssShareAtMonths(months);
-}
+// The share of the full-retirement-age benefit a claim starting on a date gets is SocialSecurityShape.shareOnDate
+// (social-security-shape.js), which Gordon and Play the game use too.
 
 // The 62/67/70 estimates through the entered claim
 function ssEstimatesFromClaim() {
@@ -1954,7 +1940,7 @@ function ssEstimatesFromClaim() {
     const start = el['socialSecurityStartDate'].value;
     const amount = parseNumber(el['socialSecurityMonthlyAmount'].value) || 0;
     if (!birth || !start) return null;
-    const at67 = amount / ssShareOnDate(birth, start);
+    const at67 = amount / SocialSecurityShape.shareOnDate(birth, start);
     return { at62: at67 * 0.7, at67, at70: at67 * 1.24 };
 }
 
