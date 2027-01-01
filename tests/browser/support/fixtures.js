@@ -39,7 +39,7 @@ async function warmUp({ browser }, use, workerInfo) {
     const context = await browser.newContext({ baseURL: workerInfo.project.use.baseURL });
     await context.route('**/*', (route) => (route.request().url().startsWith(`${BASE_URL}/`) ? route.continue() : route.abort('blockedbyclient')));
     const page = await context.newPage();
-    for (const url of ['/index.html', '/optimal.html']) await page.goto(url, { waitUntil: 'load', timeout: 120_000 });
+    for (const url of ['/index.html', '/optimal.html', '/play.html']) await page.goto(url, { waitUntil: 'load', timeout: 120_000 });
     await context.close();
     await use();
 }

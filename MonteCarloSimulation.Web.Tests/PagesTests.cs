@@ -7,8 +7,8 @@ using Microsoft.Extensions.Options;
 
 namespace MonteCarloSimulation.Web.Tests
 {
-    // The site's page layout: "/" lands on the splash page, titled Financial Freedom Planner, with two tiles to the
-    // Scenario runner (index.html) and the Optimizer (optimal.html), and a hamburger menu to Model Info, Translations and
+    // The site's page layout: "/" lands on the splash page, titled Financial Freedom Planner, with three tiles to the
+    // Scenario runner (index.html), the Optimizer (optimal.html) and the game (play.html), and a hamburger menu to Model Info, Translations and
     // Observe. Every tool page has a back arrow home; the Scenario runner keeps the change-request pencil.
     public class PagesTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
     {
@@ -26,9 +26,13 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Equal("Financial Freedom Planner", Title(html));
             Assert.Equal("Financial Freedom Planner", Heading(html));
 
-            // Two tiles into the tools
-            Assert.Matches(@"<a class=""splash-tile"" href=""index.html""", html);
-            Assert.Matches(@"<a class=""splash-tile"" href=""optimal.html""", html);
+            // Three tiles, in order: the two tools, then the game (#190)
+            var tiles = Regex.Matches(html, @"<a class=""splash-tile""[^>]*href=""([^""]+)""").Select(m => m.Groups[1].Value);
+            Assert.Equal(new[] { "index.html", "optimal.html", "play.html" }, tiles);
+            // The game's Plus badge sits beside its link, never inside it (a badge is a button of its own), and
+            // paywall.js, which fills it, loads last
+            Assert.Matches(@"<div class=""splash-tile-wrap"">\s*<a class=""splash-tile"" id=""tile-play"" href=""play.html"">.*?</a>\s*<span class=""paid-badge splash-tile-badge"" data-feature=""game"" hidden></span>\s*</div>", Regex.Replace(html, @"\r?\n", " "));
+            Assert.True(html.IndexOf("<script src=\"paywall.js\"></script>") > html.IndexOf("<script src=\"menu.js\"></script>"));
 
             // The menu, in order: Model Info, Translations, Observe (the two tools are the tiles, not menu items)
             Assert.True(HasId(html, "hamburger-toggle"));
@@ -60,6 +64,9 @@ namespace MonteCarloSimulation.Web.Tests
         [InlineData("/app.js")]
         [InlineData("/styles.css")]
         [InlineData("/i18n/es.json")]
+        [InlineData("/play.html")]
+        [InlineData("/play.js")]
+        [InlineData("/drive.js")]
         public async Task PageFiles_MustBeRevalidated_SoADeployNeverMixesOldAndNewScripts(string path)
         {
             var client = factory.CreateClient();
@@ -406,6 +413,66 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.True(story >= 0 && story < trip && trip < game && game < app);
         }
 
+        // The game page (#190, specs/036-play-the-game/contracts/play-page.md): two steps, the bank (shown) and the road
+        // (hidden until a plan is driven), with the ids the browser tests and the later pull requests read. Its file
+        // input has no name, so a chosen file is never part of a request. Its scripts load in the contract's order:
+        // the shared pieces, then the trip, the plan's request, paywall.js and the page's own three
+        [Fact]
+        public async Task PlayHtml_IsTheGame_WithTheBankThenTheRoad()
+        {
+            string html = await GetAsync("/play.html");
+
+            // The back arrow home (its ending links to the Scenario runner, so it isn't in the sub-pages' theory)
+            Assert.Matches(@"<a href=""/"" class=""icon-button"" aria-label=""Back to home""[^>]*>", html);
+            Assert.Matches(@"<main id=""play""[^>]*data-step=""bank""", html);
+            Assert.Matches(@"<section[^>]*id=""play-road""[^>]*hidden", html);
+            Assert.DoesNotMatch(@"<section[^>]*id=""play-bank""[^>]*hidden", html);
+            Assert.Matches(@"<input type=""file"" id=""play-file""[^>]*hidden", html);
+            Assert.DoesNotMatch(@"id=""play-file""[^>]*\sname=", html);
+            Assert.All(new[]
+            {
+                "play-step", "play-note", "bank-scene", "play-upload", "play-preview-note", "road-markets", "road-status", "road-scene",
+                "road-mirror", "road-dash", "road-charge", "road-spend", "road-controls", "road-play", "road-speed", "road-progress",
+                "road-previous", "road-next", "road-ending", "road-again", "road-save", "road-open-runner", "road-new-plan",
+            }, id => Assert.True(HasId(html, id), id));
+
+            // Five markets in order; every one but the 50th percentile needs the game feature, whose badge is beside them
+            string marketsBlock = Regex.Match(html, @"id=""road-markets""(.*?)</div>", RegexOptions.Singleline).Groups[1].Value;
+            var markets = Regex.Matches(marketsBlock, @"<button[^>]*data-market=""(\w+)""[^>]*>");
+            Assert.Equal(new[] { "worst", "p10", "p50", "p90", "best" }, markets.Select(m => m.Groups[1].Value));
+            foreach (Match market in markets)
+                Assert.Equal(market.Groups[1].Value != "p50", market.Value.Contains(@"data-requires=""game"""));
+            Assert.Contains(@"data-feature=""game""", html);
+
+            var scripts = Regex.Matches(html, @"<script src=""([^""]+)""></script>").Select(m => m.Groups[1].Value).ToArray();
+            Assert.Equal(new[]
+            {
+                "theme.js", "i18n.js", "date-fields.js", "life-phases.js", "inputs-file.js", "annuity-payment.js", "scenario-link.js",
+                "run-story.js", "game-trip.js", "trip-player.js", "plan-request.js", "paywall.js", "play-scenes.js", "drive.js", "play.js",
+            }, scripts);
+        }
+
+        // The game builds its request without the Scenario runner's form (plan-request.js), so the figures the form holds
+        // are written there too: the Medicare estimate (Core's) and what a Free visitor's inputs are held at
+        [Fact]
+        public async Task PlanRequest_HoldsTheModelsMedicareCosts_AndTheFreeValues()
+        {
+            string script = await GetAsync("/plan-request.js");
+            var free = factory.Services.GetRequiredService<IOptions<FreeDefaultsOptions>>().Value;
+            static string Js(double value) => value.ToString("0.00", CultureInfo.InvariantCulture);
+            static string Plain(double value) => value.ToString("0.######", CultureInfo.InvariantCulture);
+            static string Percent(double fraction) => Plain(Math.Round(fraction * 100, 6));
+
+            Assert.Contains($"const MEDICARE = {{ partB: {Js(Core.MedicareCosts.PartB)}, partD: {Js(Core.MedicareCosts.PartD)}, supplement: {Plain(Core.MedicareCosts.Supplement)} }};", script);
+            Assert.Contains($"standardDeduction: {{ single: '{Plain(free.StandardDeduction)}', married: '{Plain(free.StandardDeductionMarried)}' }}", script);
+            Assert.Contains(
+                $"assets: {{ stockReturn: '{Percent(AssetMixDefaults.StockReturn)}', stockStdDev: '{Percent(AssetMixDefaults.StockStdDev)}', " +
+                $"bondReturn: '{Percent(AssetMixDefaults.BondReturn)}', bondStdDev: '{Percent(AssetMixDefaults.BondStdDev)}', " +
+                $"cashReturn: '{Percent(AssetMixDefaults.CashReturn)}', cashStdDev: '{Percent(AssetMixDefaults.CashStdDev)}', " +
+                $"stockBondCorrelation: '{Plain(AssetMixDefaults.StockBondCorrelation)}' }}", script);
+            Assert.Contains("arrival: { amount: '0', years: '10', kind: 'afterTax' }", script);
+        }
+
         // Saved inputs (#174): both pages have the same row above the foldable inputs, inside the form, with the privacy line
         // describing both buttons. The file input has no name, so a chosen file is never part of a request.
         [Theory]
@@ -486,6 +553,7 @@ namespace MonteCarloSimulation.Web.Tests
         [InlineData("/index.html", "app.js")]
         [InlineData("/model-info.html", "model-info.js")]
         [InlineData("/access.html", "access.js")]
+        [InlineData("/play.html", "play.js")]
         public async Task TranslatedPages_HaveTheLanguageButton_AndLoadI18nFirst(string path, string pageScript)
         {
             string html = await GetAsync(path);
@@ -532,6 +600,7 @@ namespace MonteCarloSimulation.Web.Tests
         [InlineData("/optimal.html", true)]
         [InlineData("/model-info.html", true)]
         [InlineData("/access.html", true)]
+        [InlineData("/play.html", true)]
         [InlineData("/observe.html", false)]
         [InlineData("/translations.html", false)]
         public async Task PublicPages_CountAVisit_TheOwnersPagesDont(string path, bool counts)
@@ -616,6 +685,7 @@ namespace MonteCarloSimulation.Web.Tests
         [InlineData("/optimal.html", true)]
         [InlineData("/model-info.html", true)]
         [InlineData("/access.html", true)]
+        [InlineData("/play.html", true)]
         [InlineData("/observe.html", false)]
         [InlineData("/translations.html", false)]
         public async Task EveryPage_FollowsTheChosenTheme(string path, bool hasToggle)
@@ -641,7 +711,7 @@ namespace MonteCarloSimulation.Web.Tests
             var setting = Regex.Matches(css, @"@media \(prefers-color-scheme: dark\) \{\s*:root(\S*) \{([^}]*)\}\s*\}");
             var toggle = Regex.Matches(css, @"\n:root\[data-theme=""dark""\] \{([^}]*)\}");
 
-            Assert.Equal(3, setting.Count); // the page, the tier pills and the Game tab's scene (#185)
+            Assert.Equal(4, setting.Count); // the page, the tier pills, the Game tab's scene (#185) and the game page's (#190)
             Assert.Equal(setting.Count, toggle.Count);
             for (int i = 0; i < setting.Count; i++)
             {

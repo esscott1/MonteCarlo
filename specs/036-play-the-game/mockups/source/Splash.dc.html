@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Splash page with Play the game tile</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:Arial,Helvetica,sans-serif;background:#f7f9fb;color:#17212e;line-height:1.4}
+a{color:#2563eb}a:hover{color:#1d4ed8}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="min-height: 560px">
+  <div style="background: #ffffff; border-bottom: 1px solid #dbe2e9; margin-bottom: 24px">
+    <header style="max-width: 900px; margin: 0 auto; padding: 24px 16px 20px; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px">
+      <h1 style="margin: 0; font-size: 36px; flex: 1 1 auto">Financial Freedom Planner</h1>
+      <button type="button" style="min-height: 44px; padding: 0 14px; border: 1px solid #dbe2e9; border-radius: 6px; background: #ffffff; color: #17212e; font-size: 14px">Español</button>
+      <button type="button" style="min-height: 44px; padding: 0 14px; border: 1px solid #dbe2e9; border-radius: 6px; background: #ffffff; color: #17212e; font-size: 14px">Dark</button>
+      <button type="button" aria-label="Menu" style="display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 1px solid #dbe2e9; border-radius: 6px; background: #ffffff; color: #17212e">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"></path><path d="M3 12h18"></path><path d="M3 18h18"></path></svg>
+      </button>
+    </header>
+  </div>
+
+  <div style="max-width: 900px; margin: 0 auto; padding: 0 16px 32px; box-sizing: border-box">
+    <p style="margin: 0; font-size: 16px"><strong>See where you really stand.</strong> A few minutes with your own numbers can answer the questions most people only guess at: how much can I spend each month, and for how long? Enter your pay, when you expect to stop working, and what you hold in your accounts today. The planner tests your plan against a range of simulated markets, with federal taxes and Social Security included, and shows what you can spend and how likely the money is to last. It's free to start, and no account is needed.</p>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 16px; margin: 24px 0">
+      <a href="#" style="flex: 1 1 256px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 20px; border: 1px solid #dbe2e9; background: #ffffff; border-radius: 8px; text-decoration: none; color: #17212e">
+        <span style="font-size: 19px; font-weight: 600; color: #2563eb">Scenario runner</span>
+        <span style="color: #586574; font-size: 14px">Run one plan through many randomized markets and see the year-by-year outcomes and the confidence.</span>
+      </a>
+      <a href="#" style="flex: 1 1 256px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 20px; border: 1px solid #dbe2e9; background: #ffffff; border-radius: 8px; text-decoration: none; color: #17212e">
+        <span style="font-size: 19px; font-weight: 600; color: #2563eb">Spending Optimizer</span>
+        <span style="color: #586574; font-size: 14px">Find the most you can spend with 80&ndash;85% confidence, and the best age to claim Social Security.</span>
+      </a>
+      <div style="flex: 1 1 256px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 20px; border: 1px solid #2563eb; background: #eef4ff; border-radius: 8px; color: #17212e">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px">
+          <a href="GameBank.dc.html" style="display: inline-flex; align-items: center; gap: 8px; min-height: 28px; font-size: 19px; font-weight: 600; color: #2563eb; text-decoration: none">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="2.5"></circle><path d="M3.5 10.5 L9.6 11.6 M20.5 10.5 L14.4 11.6 M12 14.5 V21"></path></svg>
+            Play the game
+          </a>
+          <a href="#" aria-label="Plus feature: unlock Plus" style="display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 10px; border-radius: 14px; background: #2563eb; color: #ffffff; font-size: 13px; font-weight: 700; text-decoration: none">&#10022; Plus</a>
+        </div>
+        <span style="color: #586574; font-size: 14px">Take the wheel and drive your plan down the road. Watch each year's spending, markets and milestones come at you through the windshield.</span>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":560}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

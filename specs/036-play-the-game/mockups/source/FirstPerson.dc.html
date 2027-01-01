@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Play the game: first-person view</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:Arial,Helvetica,sans-serif;background:#f7f9fb;color:#17212e;line-height:1.4}
+a{color:#2563eb}a:hover{color:#1d4ed8}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 1280px; height: 816px; box-sizing: border-box; display: flex; flex-direction: column; background: #ffffff">
+
+  <div style="height: 96px; box-sizing: border-box; padding: 10px 20px; display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid #dbe2e9">
+    <div style="display: flex; align-items: center; gap: 12px">
+      <a href="#" aria-label="Back to home" style="display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 1px solid #dbe2e9; border-radius: 6px; background: #ffffff; color: #17212e">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"></path><path d="M12 19l-7-7 7-7"></path></svg>
+      </a>
+      <h1 style="margin: 0; font-size: 24px; flex: 1 1 auto">Play the game</h1>
+      <span style="font-size: 13px; color: #586574">Market conditions</span>
+      <sc-for list="{{markets}}" as="m" hint-placeholder-count="5">
+        <sc-if value="{{m.on}}" hint-placeholder-val="{{false}}">
+          <button type="button" aria-pressed="true" style="min-height: 44px; padding: 0 14px; border: 1px solid #2563eb; border-radius: 22px; background: #2563eb; color: #ffffff; font-size: 14px; font-weight: 700">{{m.label}}</button>
+        </sc-if>
+        <sc-if value="{{m.off}}" hint-placeholder-val="{{true}}">
+          <button type="button" aria-pressed="false" onClick="{{m.pick}}" style="min-height: 44px; padding: 0 14px; border: 1px solid #dbe2e9; border-radius: 22px; background: #ffffff; color: #17212e; font-size: 14px">{{m.label}}</button>
+        </sc-if>
+      </sc-for>
+    </div>
+    <p style="display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 700">
+      <span aria-hidden="true" style="flex: none; width: 10px; height: 10px; border-radius: 50%; background: {{toneColor}}"></span>
+      <span>{{status}}</span>
+    </p>
+  </div>
+
+  <svg viewBox="0 0 1280 720" role="img" aria-label="First-person view through a windshield: the road ahead with a life-stage sign, a mile marker for the year's spending, a returns sign, and a dashboard with a charge gauge and a speedometer" style="display: block; width: 1280px; height: 720px">
+    <rect x="0" y="0" width="1280" height="720" fill="#e3eefc"></rect>
+    <circle cx="700" cy="120" r="40" fill="#fbe3a1"></circle>
+    <path d="M0 330 L0 270 Q160 210 340 268 Q500 316 660 262 Q840 204 1010 272 Q1160 322 1280 280 L1280 330 Z" fill="#c9d9ee"></path>
+    <rect x="0" y="330" width="1280" height="390" fill="#e1e8d5"></rect>
+    <path d="M600 330 L680 330 L1240 590 L40 590 Z" fill="#3f4a5a"></path>
+    <path d="M600 330 L40 590 M680 330 L1240 590" fill="none" stroke="#f5f7fa" stroke-width="4"></path>
+    <path d="M639 338 L641 338 L642 346 L638 346 Z M637.5 356 L642.5 356 L644 370 L636 370 Z M635 386 L645 386 L648 408 L632 408 Z M631 430 L649 430 L654 464 L626 464 Z M624 494 L656 494 L664 548 L616 548 Z" fill="#f5f7fa"></path>
+
+    <g display="{{roughDisplay}}">
+      <ellipse cx="560" cy="392" rx="22" ry="5" fill="#1d2430"></ellipse>
+      <ellipse cx="742" cy="430" rx="34" ry="8" fill="#1d2430"></ellipse>
+      <ellipse cx="470" cy="470" rx="46" ry="11" fill="#1d2430"></ellipse>
+      <ellipse cx="850" cy="512" rx="60" ry="14" fill="#1d2430"></ellipse>
+      <ellipse cx="690" cy="362" rx="12" ry="3" fill="#1d2430"></ellipse>
+      <path d="M520 420 L548 436 L534 452 L566 474 M760 380 L742 394 L768 408 M900 470 L930 486 L912 504 L946 528" fill="none" stroke="#1d2430" stroke-width="3"></path>
+      <rect x="502.5" y="356" width="5" height="20" fill="#586574"></rect>
+      <path d="M505 312 L529 336 L505 360 L481 336 Z" fill="#f5b81f" stroke="#17212e" stroke-width="2"></path>
+      <text x="505" y="334" text-anchor="middle" font-size="8" font-weight="700" fill="#17212e">ROUGH</text>
+      <text x="505" y="344" text-anchor="middle" font-size="8" font-weight="700" fill="#17212e">ROAD</text>
+    </g>
+
+    <g display="{{aheadDisplay}}">
+      <rect x="220" y="312" width="6" height="104" fill="#586574"></rect>
+      <rect x="396" y="312" width="6" height="104" fill="#586574"></rect>
+      <rect x="190" y="236" width="244" height="80" rx="6" fill="#166534" stroke="#ffffff" stroke-width="3"></rect>
+      <text x="312" y="272" text-anchor="middle" font-size="22" font-weight="700" fill="#ffffff">{{signTitle}}</text>
+      <text x="312" y="298" text-anchor="middle" font-size="15" fill="#ffffff">{{signSub}}</text>
+
+      <rect x="856" y="352" width="5" height="50" fill="#586574"></rect>
+      <rect x="798" y="262" width="122" height="92" rx="4" fill="#ffffff" stroke="#17212e" stroke-width="2"></rect>
+      <text x="859" y="280" text-anchor="middle" font-size="10.5" font-weight="700" fill="#17212e">{{ret.head}}</text>
+      <text x="808" y="301" font-size="14" fill="#17212e">Stocks</text>
+      <text x="910" y="301" text-anchor="end" font-size="14" font-weight="700" fill="{{ret.sc}}">{{ret.s}}</text>
+      <text x="808" y="321" font-size="14" fill="#17212e">Bonds</text>
+      <text x="910" y="321" text-anchor="end" font-size="14" font-weight="700" fill="{{ret.bc}}">{{ret.b}}</text>
+      <text x="808" y="341" font-size="14" fill="#17212e">Cash</text>
+      <text x="910" y="341" text-anchor="end" font-size="14" font-weight="700" fill="{{ret.cc}}">{{ret.c}}</text>
+    </g>
+
+    <g>
+      <rect x="212" y="418" width="7" height="56" fill="#586574"></rect>
+      <rect x="138" y="348" width="156" height="72" rx="5" fill="#1d4ed8" stroke="#ffffff" stroke-width="3"></rect>
+      <g fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+        <rect x="152" y="364" width="20" height="40" rx="2"></rect>
+        <path d="M156 378 H168 M172 372 L180 378 V396 Q180 400 184 400"></path>
+      </g>
+      <text x="236" y="376" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">ANNUITY</text>
+      <text x="236" y="392" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">STATION</text>
+      <text x="236" y="409" text-anchor="middle" font-size="11" fill="#ffffff">Next exit</text>
+    </g>
+
+    <g>
+      <rect x="1066" y="388" width="8" height="96" fill="#586574"></rect>
+      <rect x="988" y="296" width="164" height="96" rx="5" fill="#166534" stroke="#ffffff" stroke-width="3"></rect>
+      <text x="1070" y="324" text-anchor="middle" font-size="18" fill="#ffffff">{{mm.age}}</text>
+      <text x="1070" y="362" text-anchor="middle" font-size="36" font-weight="700" fill="#ffffff">{{mm.amt}}</text>
+      <text x="1070" y="382" text-anchor="middle" font-size="13" fill="#ffffff">spent this year</text>
+    </g>
+
+    <g display="{{crashDisplay}}">
+      <rect x="330" y="236" width="620" height="284" fill="#b4482f"></rect>
+      <path d="M330 262 H950 M330 288 H950 M330 314 H950 M330 340 H950 M330 366 H950 M330 392 H950 M330 418 H950 M330 444 H950 M330 470 H950 M330 496 H950 M392 236 V262 M454 236 V262 M516 236 V262 M578 236 V262 M640 236 V262 M702 236 V262 M764 236 V262 M826 236 V262 M888 236 V262 M361 262 V288 M423 262 V288 M485 262 V288 M547 262 V288 M609 262 V288 M671 262 V288 M733 262 V288 M795 262 V288 M857 262 V288 M919 262 V288 M392 288 V314 M454 288 V314 M516 288 V314 M578 288 V314 M640 288 V314 M702 288 V314 M764 288 V314 M826 288 V314 M888 288 V314 M361 314 V340 M423 314 V340 M485 314 V340 M547 314 V340 M609 314 V340 M671 314 V340 M733 314 V340 M795 314 V340 M857 314 V340 M919 314 V340 M392 340 V366 M454 340 V366 M516 340 V366 M578 340 V366 M640 340 V366 M702 340 V366 M764 340 V366 M826 340 V366 M888 340 V366 M361 366 V392 M423 366 V392 M485 366 V392 M547 366 V392 M609 366 V392 M671 366 V392 M733 366 V392 M795 366 V392 M857 366 V392 M919 366 V392 M392 392 V418 M454 392 V418 M516 392 V418 M578 392 V418 M640 392 V418 M702 392 V418 M764 392 V418 M826 392 V418 M888 392 V418 M361 418 V444 M423 418 V444 M485 418 V444 M547 418 V444 M609 418 V444 M671 418 V444 M733 418 V444 M795 418 V444 M857 418 V444 M919 418 V444 M392 444 V470 M454 444 V470 M516 444 V470 M578 444 V470 M640 444 V470 M702 444 V470 M764 444 V470 M826 444 V470 M888 444 V470 M361 470 V496 M423 470 V496 M485 470 V496 M547 470 V496 M609 470 V496 M671 470 V496 M733 470 V496 M795 470 V496 M857 470 V496 M919 470 V496 M392 496 V520 M454 496 V520 M516 496 V520 M578 496 V520 M640 496 V520 M702 496 V520 M764 496 V520 M826 496 V520 M888 496 V520" fill="none" stroke="#f1d9cf" stroke-width="3"></path>
+      <path d="M640 520 L560 600 M640 520 L700 610 M600 470 L470 520 M690 480 L840 540" fill="none" stroke="#f5b81f" stroke-width="6" stroke-linecap="round"></path>
+    </g>
+
+    <g display="{{smokeDisplay}}">
+      <circle cx="600" cy="560" r="26" fill="#6b7480" opacity="0.9"></circle>
+      <circle cx="650" cy="528" r="34" fill="#7d8792" opacity="0.8"></circle>
+      <circle cx="604" cy="482" r="42" fill="#8e98a3" opacity="0.65"></circle>
+      <circle cx="668" cy="430" r="50" fill="#a3acb6" opacity="0.5"></circle>
+      <circle cx="616" cy="368" r="58" fill="#b9c1ca" opacity="0.4"></circle>
+    </g>
+
+    <path d="M120 612 Q640 520 1160 612 L1160 640 L120 640 Z" fill="#2563eb"></path>
+    <path d="M200 604 Q640 536 1080 604" fill="none" stroke="#8ab7ff" stroke-width="3"></path>
+
+    <path d="M0 0 L84 0 L150 610 L0 610 Z" fill="#17212e"></path>
+    <path d="M1280 0 L1196 0 L1130 610 L1280 610 Z" fill="#17212e"></path>
+    <rect x="0" y="0" width="1280" height="22" fill="#17212e"></rect>
+    <rect x="632" y="22" width="16" height="14" fill="#17212e"></rect>
+    <rect x="520" y="34" width="240" height="62" rx="10" fill="#17212e"></rect>
+    <rect x="528" y="42" width="224" height="46" rx="6" fill="#c9d9ee"></rect>
+    <text x="640" y="61" text-anchor="middle" font-size="12" fill="#17212e">Behind you</text>
+    <text x="640" y="79" text-anchor="middle" font-size="14" font-weight="700" fill="#17212e">{{behind}}</text>
+
+    <path d="M0 610 Q640 566 1280 610 L1280 720 L0 720 Z" fill="#17212e"></path>
+    <circle cx="640" cy="812" r="150" fill="none" stroke="#3c4a5c" stroke-width="24"></circle>
+
+    <g>
+      <text x="180" y="628" font-size="13" font-weight="700" fill="#aebbc9">CHARGE: BALANCE OF FUNDS</text>
+      <rect x="180" y="638" width="196" height="40" rx="6" fill="#202e40" stroke="#edf2f8" stroke-width="2.5"></rect>
+      <rect x="376" y="650" width="8" height="16" rx="2" fill="#edf2f8"></rect>
+      <rect x="183" y="641" width="{{chargeW}}" height="34" rx="4" fill="{{chargeColor}}"></rect>
+      <text x="396" y="668" font-size="26" font-weight="700" fill="#edf2f8">{{chargePct}}</text>
+      <text x="180" y="698" font-size="15" font-weight="700" fill="#edf2f8">{{balance}}</text>
+      <path d="M188 703 L180 715 L186 715 L182 720 L194 710 L188 710 Z" fill="{{regenColor}}"></path>
+      <text x="200" y="715" font-size="13" fill="#edf2f8">{{regenText}}</text>
+    </g>
+
+    <g>
+      <text x="800" y="628" font-size="13" font-weight="700" fill="#aebbc9">MONTHLY SPEND</text>
+      <text x="800" y="664" font-size="32" font-weight="700" fill="#edf2f8">{{speedText}}</text>
+      <text x="800" y="684" font-size="13" fill="#edf2f8">of $8,000 desired</text>
+      <rect x="800" y="692" width="26" height="22" rx="4" fill="#202e40" stroke="#aebbc9"></rect>
+      <text x="813" y="708" text-anchor="middle" font-size="16" font-weight="700" fill="#edf2f8">−</text>
+      <rect x="832" y="692" width="26" height="22" rx="4" fill="#202e40" stroke="#aebbc9"></rect>
+      <text x="845" y="708" text-anchor="middle" font-size="16" font-weight="700" fill="#edf2f8">+</text>
+      <text x="866" y="708" font-size="12" fill="#aebbc9">{{speedNote}}</text>
+      <path d="M962 706 A68 68 0 0 1 1098 706" fill="none" stroke="#3c4a5c" stroke-width="12"></path>
+      <path d="M962 706 A68 68 0 0 1 1085 666" fill="none" stroke="#aebbc9" stroke-width="12"></path>
+      <path d="M1085 666 A68 68 0 0 1 1098 706" fill="none" stroke="#8ab7ff" stroke-width="12"></path>
+      <text x="948" y="716" text-anchor="end" font-size="11" fill="#aebbc9">0</text>
+      <text x="1108" y="716" font-size="11" fill="#aebbc9">10K</text>
+      <text x="1100" y="656" font-size="11" font-weight="700" fill="#8ab7ff">8K</text>
+      <g transform="rotate({{needleDeg}} 1030 706)">
+        <path d="M1026 706 L1030 646 L1034 706 Z" fill="#ff9094"></path>
+      </g>
+      <circle cx="1030" cy="706" r="8" fill="#edf2f8"></circle>
+    </g>
+  </svg>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"startMarket":{"editor":"enum","options":["worst","p10","p50","p90","best"],"default":"p10"},"noOtherIncome":{"editor":"boolean","default":false},"$preview":{"width":1280,"height":816}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const SS = 'Recharging: +$3,100/mo Social Security';
+    const S = {
+      worst: { label: 'Worst case', tone: '#c42535', status: 'Battery empty at age 88: running on Social Security alone, $4,900 a month short.', speed: 3100, speedNote: '$4,900 short', pct: 0, balance: '$0 left', rough: true, smoke: true, regen: true, regenText: 'Social Security only: +$3,100/mo', sign: ['PLAN ENDS', 'Age 95, 7 years ahead'], behind: 'Age 87: $44K spent', mm: ['AGE 88', '$37K'], r: [6, 4, 3] },
+      p10: { label: '10th percentile', tone: '#b45309', status: 'Rough road at age 83: $1,900 a month short of what you want to spend.', speed: 6100, speedNote: '$1,900 short', pct: 9, balance: '$188K left', rough: true, smoke: true, regen: true, regenText: SS, sign: ['LATER-LIFE CARE', 'Age 85, 2 years ahead'], behind: 'Age 82: $76K spent', mm: ['AGE 83', '$73K'], r: [9, 5, 3] },
+      p50: { label: '50th percentile', tone: '#047857', status: 'Smooth road at age 72: spending the full $8,000 a month.', speed: 8000, speedNote: 'On target', pct: 74, balance: '$1.31M left', regen: true, regenText: SS, sign: ['SLOW-GO YEARS', 'Age 75, 3 years ahead'], behind: 'Age 71: $96K spent', mm: ['AGE 72', '$96K'], r: [7, 5, 4] },
+      p90: { label: '90th percentile', tone: '#047857', status: 'Smooth road at age 72: spending the full $8,000 a month.', speed: 8000, speedNote: 'On target', pct: 100, balance: '$2.41M left', regen: true, regenText: SS, sign: ['SLOW-GO YEARS', 'Age 75, 3 years ahead'], behind: 'Age 71: $96K spent', mm: ['AGE 72', '$96K'], r: [13, 4, 4] },
+      best: { label: 'Best case', tone: '#047857', status: 'Smooth road at age 72: spending the full $8,000 a month.', speed: 8000, speedNote: 'On target', pct: 100, balance: '$3.62M left', regen: true, regenText: SS, sign: ['SLOW-GO YEARS', 'Age 75, 3 years ahead'], behind: 'Age 71: $96K spent', mm: ['AGE 72', '$96K'], r: [18, 5, 4] }
+    };
+    if (this.props.noOtherIncome) {
+      Object.assign(S.worst, { status: 'Crash at age 88: the portfolio is at $0 and no other income is coming in.', speed: 0, speedNote: 'Nothing to spend', crash: true, regen: false, regenText: 'No recharge: no other income' });
+    }
+    const order = ['worst', 'p10', 'p50', 'p90', 'best'];
+    let key = this.state?.market ?? this.props.startMarket ?? 'p10';
+    if (!S[key]) key = 'p10';
+    const s = S[key];
+    const show = (on) => (on ? 'inline' : 'none');
+    const pct = (v) => (v > 0 ? '+' : v < 0 ? '\u2212' : '') + Math.abs(v) + '%';
+    const col = (v) => (v < 0 ? '#c42535' : '#047857');
+    return {
+      markets: order.map((k) => ({ label: S[k].label, on: k === key, off: k !== key, pick: () => this.setState({ market: k }) })),
+      status: s.status,
+      toneColor: s.tone,
+      roughDisplay: show(s.rough && !s.crash),
+      smokeDisplay: show(s.smoke),
+      crashDisplay: show(s.crash),
+      aheadDisplay: show(!s.crash),
+      signTitle: s.sign[0],
+      signSub: s.sign[1],
+      behind: s.behind,
+      mm: { age: s.mm[0], amt: s.mm[1] },
+      ret: { head: s.mm[0] + ' RETURNS', s: pct(s.r[0]), b: pct(s.r[1]), c: pct(s.r[2]), sc: col(s.r[0]), bc: col(s.r[1]), cc: col(s.r[2]) },
+      chargeW: Math.round(190 * s.pct / 100),
+      chargeColor: s.pct >= 50 ? '#34d399' : s.pct >= 10 ? '#f5b81f' : '#ff9094',
+      chargePct: s.pct + '%',
+      balance: s.balance,
+      regenText: s.regenText,
+      regenColor: s.regen ? '#34d399' : '#6f7d8c',
+      speedText: '$' + s.speed.toLocaleString('en-US'),
+      speedNote: s.speedNote,
+      needleDeg: Math.round((-90 + s.speed / 10000 * 180) * 10) / 10
+    };
+  }
+}
+</script>
+</body>
+</html>

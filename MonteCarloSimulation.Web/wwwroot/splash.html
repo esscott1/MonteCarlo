@@ -60,10 +60,19 @@
             <span class="splash-tile-title" data-i18n="splash.optimizerTitle">Spending Optimizer</span>
             <span class="splash-tile-desc" data-i18n="splash.optimizerDesc">Find the most you can spend with 80&ndash;85% confidence, and the best age to claim Social Security.</span>
         </a>
+        <!-- Play the game (#190). The badge sits beside the link, not inside it: a link can't hold another control. -->
+        <div class="splash-tile-wrap">
+            <a class="splash-tile" id="tile-play" href="play.html">
+                <span class="splash-tile-title" data-i18n="splash.playTitle">Play the game</span>
+                <span class="splash-tile-desc" data-i18n="splash.playDesc">Take the wheel and drive your plan down the road. Watch each year's spending, markets and milestones come at you through the windshield.</span>
+            </a>
+            <span class="paid-badge splash-tile-badge" data-feature="game" hidden></span>
+        </div>
     </div>
 
     <script src="i18n.js"></script>
     <script src="quota.js"></script>
     <script src="menu.js"></script>
+    <script src="paywall.js"></script>
 </body>
 </html>

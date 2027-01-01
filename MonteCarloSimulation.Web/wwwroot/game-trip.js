@@ -89,9 +89,16 @@ window.GameTrip = (() => {
     // A run that fell short carries on (its laterYears, issue #187): the trip plays those years too, rough where the year
     // fell short, to the end of the plan ('arrived') or to the wall.
     function build(view, market, { preview = false } = {}) {
-        const { parameters: p, output: o } = view;
         const played = preview ? 'p50' : market;
-        const run = pick(o.result.runs, played);
+        const run = pick(view.output.result.runs, played);
+        return tripOf(view, run, { preview, market: played });
+    }
+
+    // The trip of one given run of the view's results (Play the game replays a run it already picked, issue #190).
+    // market: the name the trip carries.
+    function tripOf(view, run, { preview = false, market = null } = {}) {
+        const { parameters: p, output: o } = view;
+        const played = market;
         if (!run || run.years.length === 0) return null;
         const bands = o.balanceBands;
         const startBalance = bands[0].middle;
@@ -150,5 +157,5 @@ window.GameTrip = (() => {
         return { market: played, runIndex: o.result.runs.indexOf(run), startBalance, years, ending };
     }
 
-    return { MARKETS, PREVIEW_YEARS, pick, build };
+    return { MARKETS, PREVIEW_YEARS, pick, build, tripOf };
 })();
