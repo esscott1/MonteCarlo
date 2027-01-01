@@ -34,4 +34,5 @@ jobs:
 
       - name: Name the failing tests in the run's summary
         if: always()
-        run: node .github/scripts/failed-tests.mjs */TestResults/*.trx >> "$GITHUB_STEP_SUMMARY"
+        shell: bash # with pipefail, so a failure of the script shows
+        run: node .github/scripts/failed-tests.mjs */TestResults/*.trx | tee -a "$GITHUB_STEP_SUMMARY"

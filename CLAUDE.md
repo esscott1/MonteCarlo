@@ -26,7 +26,7 @@ dotnet build MonteCarloSimulation.Core/MonteCarloSimulation.Core.csproj
 # Run the web app, then open http://localhost:5091
 dotnet run --project MonteCarloSimulation.Web
 
-# Run the automated tests: every .NET test, which a PR needs before it's opened (about 4 minutes)
+# Run the automated tests: every .NET test, which a PR needs before it's opened (about 5 minutes)
 dotnet test MonteCarlo.sln
 # The fast set, which the PR check and the deploy run: without the long comparisons marked [Trait("Category", "Slow")]
 dotnet test MonteCarlo.sln --filter "Category!=Slow"
