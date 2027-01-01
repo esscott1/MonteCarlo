@@ -27,6 +27,8 @@
     --teaser: #9aa5b1;
     /* The border of an input every tier has (Free), beside Plus's blue and Pro's purple */
     --free: #166534;
+    /* A year that fell short of its plan, in a run's year table */
+    --short-year: #ffe2bd;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -47,6 +49,7 @@
         --pro-soft: #3b2a63;
         --teaser: #6f7d8c;
         --free: #22c55e;
+        --short-year: #5b3a10;
         color-scheme: dark;
     }
 }
@@ -69,6 +72,7 @@
     --pro-soft: #3b2a63;
     --teaser: #6f7d8c;
     --free: #22c55e;
+    --short-year: #5b3a10;
     color-scheme: dark;
 }
 
@@ -1224,6 +1228,16 @@ button[type="submit"]:hover {
     margin: 0.6rem 0;
     padding-top: 0.5rem;
     border-top: 1px solid var(--border);
+}
+
+/* A year that fell short of its plan: an orange row, with how far short at the top of its Withdrawal cell */
+.run-table tr.short-year > td {
+    background: var(--short-year);
+}
+
+.short-line {
+    font-weight: 600;
+    margin-bottom: 0.25rem;
 }
 
 /* A failed run's year table ends with what its last year still paid */
