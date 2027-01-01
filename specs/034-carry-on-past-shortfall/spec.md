@@ -13,7 +13,7 @@
 - **Need.** A simulated run ends in the first year its money falls short of the planned spending. In real life that year isn't the end: Social Security, an annuity or a job may still pay, and money locked before 59½ opens up later. A visitor can't see what they could still spend afterwards, or whether the plan recovers.
 - **What changes.** A run carries on to the end of the plan, spending each year what it can, up to the plan. The year tables show the later years, and the Game tab drives on through them.
 - **What doesn't change.** A run that fell short still didn't survive. Every survival rate, every answer from the Spending Optimizer, and the balance chart and summary figures stay as they are.
-- **Also in this work, for the Game tab:** a 0.5× speed that the trip opens at, the visitor's age beside the year on each mile marker, and a progress bar to rewind and fast-forward.
+- **Also in this work, for the Game tab:** a 0.5× speed that the trip opens at, the visitor's age beside the year on each mile marker, a progress bar to rewind and fast-forward, and negative returns in red on the returns signs.
 - **Who it's for.** The later years in the year tables are for every tier. The Game tab stays a Plus and Pro feature, with its Free preview.
 
 ## Clarifications
@@ -28,6 +28,7 @@
 - Q: What about the Free preview? → A: It shows the age too, and carries on past a shortfall inside its three years.
 - Q: One pull request or several? → A: One, all under issue #187.
 - Q: Anything else for the Game tab? → A: A progress bar at the bottom, like a video player's: the visitor grabs the dot on the line and moves it left or right to rewind or fast-forward.
+- Q: How do negative returns show on the returns signs? → A: In red text.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -135,6 +136,22 @@ Each mile marker shows the visitor's age beside the year: "2035 (63 yrs old)". T
 
 ---
 
+### User Story 7 - Spot the bad years at a glance (Priority: P3)
+
+On each year's returns sign, a return below zero is in red text. The visitor sees which years the markets fell without reading every figure.
+
+**Why this priority**: A small change to a sign that already exists.
+
+**Independent Test**: Play a trip with a year in which stocks fell and bonds rose, and check that the stock figure is red and the bond figure isn't.
+
+**Acceptance Scenarios**:
+
+1. **Given** a year in which stocks returned -12.4% and bonds 3.1%, **When** its returns sign shows, **Then** the stock figure is in red with its minus sign and the bond figure is in the sign's usual colour.
+2. **Given** a return that shows as 0.0%, **When** its sign shows, **Then** it isn't red.
+3. **Given** the dark theme, **When** a negative return shows, **Then** it is in a red that is easy to read on the sign.
+
+---
+
 ### Edge Cases
 
 - **A shortfall in the plan's last year.** Nothing comes after it. The year table ends as it does today, and the car arrives at the end sign having fallen short in one year.
@@ -202,6 +219,10 @@ Each mile marker shows the visitor's age beside the year: "2035 (63 yrs old)". T
 
 - **FR-027**: Each mile marker MUST show, beside its year, the age the visitor reaches in that calendar year (the year less the birth year), as "2035 (63 yrs old)", in English and Spanish. The Free preview shows it too.
 
+**The Game tab: returns signs**
+
+- **FR-027a**: On a returns sign, a return that shows as below zero MUST be in red text, in the light and dark themes, and keep its minus sign, so the colour is never the only sign. A return that shows as zero or above keeps the sign's usual colour. The Free preview's returns signs show no figures, so nothing changes there.
+
 **The Game tab: progress bar**
 
 - **FR-028**: Under the trip there MUST be a progress bar: a line for the whole trip, from the start of the plan to the trip's ending, with a dot at the trip's current point. The dot MUST move as the trip plays.
@@ -241,6 +262,7 @@ Each mile marker shows the visitor's age beside the year: "2035 (63 yrs old)". T
 - **SC-009**: Moving the progress bar to any year shows, within a quarter of a second, the same marker, gauges and signs as playing to that year does.
 - **SC-010**: A 38-year plan plays in about two and a half minutes at 0.5× and about 75 seconds at 1×.
 - **SC-011**: Every mile marker's age equals its year less the birth year.
+- **SC-011a**: On every returns sign, every figure that shows as below zero is red and no other figure is.
 - **SC-012**: A visitor can reach and use the progress bar and the speed button with the keyboard alone.
 - **SC-013**: The searches (the Spending Optimizer, Optimize, the stop-work solver) take no longer than before. A scenario run in which every run lasts takes no longer than before, and a run in which many fall short takes no longer, and sends no more, than a run of the same plan in which every run lasts.
 - **SC-014**: Every new text appears in both languages.
