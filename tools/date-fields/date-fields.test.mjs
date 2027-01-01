@@ -13,7 +13,7 @@ const context = { window: {} };
 vm.runInNewContext(readFileSync(script, 'utf8'), context);
 const DateFields = context.window.DateFields;
 const { isPlausible, addDays, addMonths, addYears, today, defaultPlanStart, range, inRange, KINDS, EARLIEST, LATEST, FIRST_TAX_YEAR,
-    FIRST_PLAN_START, wholeAge, yearsToAge, ageAfterYears, planAgeRange } = DateFields;
+    FIRST_PLAN_START, wholeAge, ageOn, yearsToAge, ageAfterYears, planAgeRange } = DateFields;
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 const TODAY = '2026-12-27';
@@ -159,6 +159,25 @@ test('an age gives the years to the plan\'s anniversary while the visitor is tha
         assert.equal(addYears(start, years), end, label);
         assert.equal(wholeAge(birth, end), 95, label);
     }
+});
+
+test('the age on a date, in completed years and months', () => {
+    // specs/031-social-security-age/research.md, R1
+    for (const [birth, date, years, months] of [
+        ['1969-07-07', '2031-07-07', 62, 0],
+        ['1969-07-07', '2033-08-07', 64, 1],
+        ['1969-07-07', '2033-11-06', 64, 3],
+        ['1969-07-07', '2033-11-07', 64, 4],
+        ['1969-07-07', '2034-07-06', 64, 11],
+        ['1969-07-07', '2039-07-07', 70, 0],
+        ['1969-08-31', '2033-02-28', 63, 6],
+        ['1972-02-29', '2034-02-28', 62, 0],
+        ['1972-02-29', '2034-03-28', 62, 0],
+        ['1972-02-29', '2034-03-29', 62, 1],
+    ]) assert.deepEqual({ ...ageOn(birth, date) }, { years, months }, `${birth} on ${date}`);
+
+    for (const [birth, date] of [['', '2031-07-07'], ['1969-07-07', ''], ['0002-07-07', '2031-07-07'], ['1969-07-07', '0203-07-07'],
+        ['1969-07-07', '1969-07-07'], ['1969-07-07', '1969-07-06']]) assert.equal(ageOn(birth, date), null, `${birth} on ${date}`);
 });
 
 test('the ages a plan may run through', () => {
