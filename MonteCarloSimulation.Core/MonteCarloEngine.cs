@@ -6,8 +6,14 @@ namespace MonteCarloSimulation.Core
     {
         public static SimulationRunOutput Run(SimulationParameters parameters) => Run(parameters, new Random());
 
-        // Seedable entry point, so tests can pin the random sequence.
-        internal static SimulationRunOutput Run(SimulationParameters parameters, Random random)
+        // The same, with each run that falls short carried on to the end of the plan (RunSummary.LaterYears): what the
+        // Scenario runner shows. Survival and every summary figure are the same either way.
+        public static SimulationRunOutput Run(SimulationParameters parameters, bool carryOn) =>
+            Run(parameters, new Random(), carryOn ? new Random() : null);
+
+        // Seedable entry point, so tests can pin the random sequence. `afterShortfall`, when given, carries the runs on and
+        // draws their later years' returns, leaving `random` the draws it always had.
+        internal static SimulationRunOutput Run(SimulationParameters parameters, Random random, Random? afterShortfall = null)
         {
             var timeline = RetirementTimeline.Build(parameters);
             var (order, target) = AutomaticStrategy.Resolve(parameters, timeline);
@@ -16,7 +22,7 @@ namespace MonteCarloSimulation.Core
 
             var runs = new List<RunSummary>(parameters.Iterations);
             for (int i = 0; i < parameters.Iterations; i++)
-                runs.Add(RunSimulator.Simulate(parameters, timeline, strategy, random, ceiling, out _));
+                runs.Add(RunSimulator.Simulate(parameters, timeline, strategy, random, ceiling, out _, null, afterShortfall));
 
             return new SimulationRunOutput
             {

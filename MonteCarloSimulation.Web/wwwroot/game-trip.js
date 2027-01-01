@@ -1,6 +1,7 @@
 // The Scenario runner's Game tab plays one run as a road trip (game.js draws it). This turns a finished run into that
 // trip: which run a market button plays, and for each of its years the money spent against the money wanted, the
-// balance as a charge, what recharged it, the year's returns and the signs it passes, then how the trip ends. No DOM and
+// balance as a charge, what recharged it, the year's returns and the signs it passes, then how the trip ends: at the
+// finish, at the end of the plan having fallen short, or at a brick wall when nothing is left and nothing comes in. No DOM and
 // no text of its own; it calculates nothing financial, only reads the results, RunStory's ranking and shortfall and
 // LifePhases' phases.
 window.GameTrip = (() => {
@@ -10,7 +11,6 @@ window.GameTrip = (() => {
     const PREVIEW_YEARS = 3;
 
     const yearOf = (date) => Number(date.slice(0, 4));
-    const wholeAge = (ageInYear) => Math.floor(ageInYear + 0.005);
 
     // The run a market button plays: its place in the ranking the results summary uses
     function pick(runs, market) {
@@ -51,7 +51,43 @@ window.GameTrip = (() => {
         return returns;
     }
 
+    // What recharged the gauge in a year, each source with one payment's amount before tax: the year's total over its
+    // number of payments (several annuities added together); money arriving comes once, so it's the whole amount
+    function rechargeOf(yd) {
+        const recharge = [];
+        if (yd.socialSecurityIncome > 0) {
+            recharge.push({ key: 'socialSecurity', amount: yd.socialSecurityIncome / Math.max(1, yd.socialSecurityMonths ?? 0) });
+        }
+        if (yd.annuityIncome > 0) {
+            const each = yd.annuityIncomeEach ?? [];
+            const counts = yd.annuityPaymentsEach ?? [];
+            const known = each.length > 0 && each.every((income, i) => !(income > 0) || counts[i] > 0);
+            const amount = known
+                ? each.reduce((sum, income, i) => sum + (income > 0 ? income / counts[i] : 0), 0)
+                : yd.annuityIncome / Math.max(1, yd.annuityPayments ?? 0);
+            recharge.push({ key: 'annuity', amount });
+        }
+        if ((yd.wageIncome ?? 0) > 0) recharge.push({ key: 'pay', amount: yd.wageIncome / Math.max(1, yd.wageMonths ?? 0) });
+        const arrived = (yd.moneyArrivedAfterTax ?? 0) + (yd.moneyArrivedTaxDeferred ?? 0);
+        if (arrived > 0) recharge.push({ key: 'moneyArriving', amount: arrived });
+        return recharge;
+    }
+
+    // The year the trip ends at a brick wall: the first from which, to the end of the plan, nothing is left, nothing was
+    // spent and no income or money arrives. -1 when there's no such year (most runs that fall short have none).
+    function wallIndex(all) {
+        let wall = -1;
+        for (let i = all.length - 1; i >= 0; i--) {
+            const year = all[i];
+            if (year.recharge.length > 0 || year.spent >= 0.5 || year.balance >= 0.5) break;
+            wall = i;
+        }
+        return wall;
+    }
+
     // view: app.js's finished results. market: one of MARKETS. preview: the trip for a visitor without the feature.
+    // A run that fell short carries on (its laterYears, issue #187): the trip plays those years too, rough where the year
+    // fell short, to the end of the plan ('arrived') or to the wall.
     function build(view, market, { preview = false } = {}) {
         const { parameters: p, output: o } = view;
         const played = preview ? 'p50' : market;
@@ -59,25 +95,27 @@ window.GameTrip = (() => {
         if (!run || run.years.length === 0) return null;
         const bands = o.balanceBands;
         const startBalance = bands[0].middle;
-        const lastIndex = run.years.length - 1;
         const firstYear = run.years[0].calendarYear;
+        const birthYear = yearOf(p.birthdate);
         const signs = planSigns(view, firstYear, !preview);
+        const details = run.years.concat(run.laterYears ?? []);
+        // What each short year spent. A failed run without the list (built by hand) fell short in its failure year, by
+        // what its income alone left unmet.
+        const spentIn = new Map((run.shortYears ?? []).map((entry) => [entry.year, entry.spent]));
+        if (run.failed && spentIn.size === 0) {
+            const yd = run.years[run.years.length - 1];
+            spentIn.set(yd.year, Math.max(0, yd.withdrawal - window.RunStory.yearShortfall(yd).short));
+        }
 
-        const all = run.years.map((yd, i) => {
-            const failedHere = run.failed && i === lastIndex;
-            const shortfall = failedHere ? window.RunStory.yearShortfall(yd) : null;
+        const all = details.map((yd) => {
+            const short = spentIn.has(yd.year);
             const months = yd.yearFraction * 12;
             const desired = yd.withdrawal;
-            const spent = shortfall ? Math.max(0, desired - shortfall.short) : desired;
+            const spent = short ? Math.min(desired, Math.max(0, spentIn.get(yd.year))) : desired;
             const balance = Math.max(0, yd.balance);
-            const recharge = [];
-            if (yd.socialSecurityIncome > 0) recharge.push('socialSecurity');
-            if (yd.annuityIncome > 0) recharge.push('annuity');
-            if ((yd.wageIncome ?? 0) > 0) recharge.push('pay');
-            if ((yd.moneyArrivedAfterTax ?? 0) + (yd.moneyArrivedTaxDeferred ?? 0) > 0) recharge.push('moneyArriving');
             return {
                 calendarYear: yd.calendarYear,
-                age: wholeAge(yd.ageInYear),
+                age: yd.calendarYear - birthYear,
                 months,
                 spent,
                 desired,
@@ -85,29 +123,29 @@ window.GameTrip = (() => {
                 monthlyDesired: months > 0 ? desired / months : 0,
                 balance,
                 charge: startBalance > 0 ? balance / startBalance : null,
-                recharge,
+                recharge: rechargeOf(yd),
                 returns: preview ? null : returnsOf(yd, p.assetMix),
                 signs: signs.filter((sign) => sign.year === yd.calendarYear).map(({ year, date, ...sign }) => sign),
-                rough: failedHere,
+                rough: short,
             };
         });
 
+        const shortYears = all.filter((year) => year.rough).length;
+        const wall = run.failed ? wallIndex(all) : -1;
         const cut = preview && all.length > PREVIEW_YEARS;
-        const years = cut ? all.slice(0, PREVIEW_YEARS) : all;
+        const walled = wall >= 0 && (!cut || wall < PREVIEW_YEARS);
+        const years = walled ? all.slice(0, wall + 1) : cut ? all.slice(0, PREVIEW_YEARS) : all;
         let ending;
-        if (cut) {
+        if (walled) {
+            ending = { kind: 'wall', year: all[wall].calendarYear, age: all[wall].age };
+        } else if (cut) {
             ending = { kind: 'preview' };
-        } else if (run.failed) {
-            const yd = run.years[lastIndex];
-            const s = window.RunStory.yearShortfall(yd);
-            ending = {
-                kind: 'shortfall', year: yd.calendarYear, age: wholeAge(yd.ageInYear), short: s.short, share: s.share,
-                stillReceived: s.net, locked: yd.ageEligible === false && yd.balance > 0,
-            };
         } else {
             const end = bands[bands.length - 1].date;
             const age = Math.floor((Date.parse(end) - Date.parse(p.birthdate)) / (365.25 * 864e5));
-            ending = { kind: 'finish', year: yearOf(end), age, balance: run.endingBalance };
+            ending = run.failed
+                ? { kind: 'arrived', year: yearOf(end), age, balance: all[all.length - 1].balance, shortYears }
+                : { kind: 'finish', year: yearOf(end), age, balance: run.endingBalance };
         }
         return { market: played, runIndex: o.result.runs.indexOf(run), startBalance, years, ending };
     }

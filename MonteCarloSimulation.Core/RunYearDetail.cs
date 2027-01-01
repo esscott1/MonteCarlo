@@ -74,6 +74,9 @@ namespace MonteCarloSimulation.Core
         public required double AnnuityTax { get; init; }
         public required int AnnuityPayments { get; init; }
         public required IReadOnlyList<double> AnnuityIncomeEach { get; init; }
+        // How many monthly payments each annuity made this year, beside AnnuityIncomeEach (one payment's amount is the
+        // income over the count); empty without annuities
+        public IReadOnlyList<double> AnnuityPaymentsEach { get; init; } = AmountList.Empty;
         // Annuity purchases (PlannedPurchase): the price each annuity's purchase paid this year, and the share of its
         // planned price that was (1 in full, less when its money fell short), in the parameters' order; empty lists without
         // annuities. The price isn't a withdrawal. AnnuityPurchaseTax is the capital gains tax an after-tax purchase's

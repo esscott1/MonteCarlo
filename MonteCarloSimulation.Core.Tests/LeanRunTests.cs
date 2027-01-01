@@ -152,24 +152,12 @@ namespace MonteCarloSimulation.Core.Tests
             return parameters;
         }
 
-        public static TheoryData<WithdrawalStrategy, RothConversionTarget, ConversionTaxFunding> Combinations()
-        {
-            var data = new TheoryData<WithdrawalStrategy, RothConversionTarget, ConversionTaxFunding>();
-            foreach (var order in new[] { WithdrawalStrategy.TaxOptimized, WithdrawalStrategy.ProRata })
-                foreach (var target in new[] { RothConversionTarget.None, RothConversionTarget.Bracket12, RothConversionTarget.Bracket22, RothConversionTarget.Bracket24 })
-                    foreach (var funding in Enum.GetValues<ConversionTaxFunding>())
-                        data.Add(order, target, funding);
-            return data;
-        }
-
-        [Theory]
-        [MemberData(nameof(Combinations))]
-        public void Survives_MatchesSimulate_OutcomeAndFinalBalances(
-            WithdrawalStrategy order, RothConversionTarget target, ConversionTaxFunding funding)
+        // The households the lean and full runs are compared on (CarryOnTests runs them too)
+        internal static SimulationParameters[] Households()
         {
             // An early retiree (years behind the 59.5 gate, Medicare and IRMAA later) and one retiring at 66, at
             // spending levels where a good share of paths fail
-            var households = new[]
+            return new[]
             {
                 Parameters(new DateOnly(1975, 9, 30), new DateOnly(2027, 1, 1), 95_000),
                 Parameters(new DateOnly(1961, 5, 2), new DateOnly(2027, 7, 1), 130_000),
@@ -195,6 +183,24 @@ namespace MonteCarloSimulation.Core.Tests
                 // Spending events, counted behind the 59.5 gate (BridgeAware) and taking the last years' spending to 0
                 WithEvents(Parameters(new DateOnly(1975, 9, 30), new DateOnly(2027, 1, 1), 95_000))
             };
+        }
+
+        public static TheoryData<WithdrawalStrategy, RothConversionTarget, ConversionTaxFunding> Combinations()
+        {
+            var data = new TheoryData<WithdrawalStrategy, RothConversionTarget, ConversionTaxFunding>();
+            foreach (var order in new[] { WithdrawalStrategy.TaxOptimized, WithdrawalStrategy.ProRata })
+                foreach (var target in new[] { RothConversionTarget.None, RothConversionTarget.Bracket12, RothConversionTarget.Bracket22, RothConversionTarget.Bracket24 })
+                    foreach (var funding in Enum.GetValues<ConversionTaxFunding>())
+                        data.Add(order, target, funding);
+            return data;
+        }
+
+        [Theory]
+        [MemberData(nameof(Combinations))]
+        public void Survives_MatchesSimulate_OutcomeAndFinalBalances(
+            WithdrawalStrategy order, RothConversionTarget target, ConversionTaxFunding funding)
+        {
+            var households = Households();
             var strategy = WithdrawalStrategies.For(order);
             var ceiling = ConversionTargets.CeilingFor(target);
             const int paths = 60;

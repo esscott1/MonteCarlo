@@ -398,7 +398,7 @@ namespace MonteCarloSimulation.Web.Tests
             foreach (Match market in markets)
                 Assert.Equal(market.Groups[1].Value != "p50", market.Value.Contains(@"data-requires=""game"""));
 
-            Assert.All(new[] { "game-scene", "game-charge", "game-speedometer", "game-previous", "game-play", "game-next", "game-speed", "game-status" },
+            Assert.All(new[] { "game-scene", "game-progress", "game-charge", "game-speedometer", "game-previous", "game-play", "game-next", "game-speed", "game-status" },
                 id => Assert.True(HasId(tile, id), id));
 
             int story = html.IndexOf("<script src=\"run-story.js\"></script>"), trip = html.IndexOf("<script src=\"game-trip.js\"></script>"),
@@ -926,7 +926,7 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Contains("return [...RunStory.markets(facts), ...(view.fromOptimize ? [] : [RunStory.tip(facts, view.survivalRange)])];", script);
             Assert.Contains("t('runner.moreDetail')", script);
             Assert.Contains("t('runner.outcome', {", script);
-            Assert.Contains("renderRunDetailTable(run.years, view.parameters.enableRothConversions, view.taxDetail, run.failed)", script);
+            Assert.Contains("renderRunDetailTable(run.years, view.parameters.enableRothConversions, view.taxDetail, run.failed, run)", script);
             Assert.Contains(@"""runner.stillReceive.none"": ""You will be {short} ({percent}%) short of your planned spending: no income or balances remain.""", en);
             Assert.DoesNotContain("runner.realized", script);
         }

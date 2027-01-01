@@ -42,6 +42,18 @@ namespace MonteCarloSimulation.Core
         public double TaxableTax => GrossTaxable - NetTaxable;
         public double CapitalGainsTax => GrossBrokerage - NetBrokerage;
 
+        // The same plan taking no more from any account than the context says it holds: a plan that had to be cut is a
+        // shortfall. (Pro-rata grosses each share up for its tax, which can ask an account for more than it has.)
+        public WithdrawalPlan Capped(in WithdrawalContext c)
+        {
+            double taxable = Math.Min(GrossTaxable, Math.Max(0, c.EligibleTaxable));
+            double brokerage = Math.Min(GrossBrokerage, Math.Max(0, c.Brokerage));
+            double roth = Math.Min(Roth, Math.Max(0, c.EligibleRoth));
+            return taxable == GrossTaxable && brokerage == GrossBrokerage && roth == Roth
+                ? this
+                : FromGross(c, taxable, brokerage, roth, isShortfall: true);
+        }
+
         // Builds a plan from gross draws, attributing the year's tax between Tax Deferred and Brokerage.
         public static WithdrawalPlan FromGross(in WithdrawalContext c, double grossTaxable, double grossBrokerage, double roth, bool isShortfall)
         {

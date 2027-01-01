@@ -4,8 +4,10 @@
 //
 // Each year the car passes a mile marker with the money spent, then a sign with that year's stock, bond and cash
 // returns; a board marks each life phase and event. The charge gauge is the balance against the starting balance, the
-// speedometer the monthly spend against the desired one. A run that lasts arrives at a finish; one that falls short
-// turns the road rough and stops the car with its engine on fire. A visitor without the game feature gets a preview.
+// speedometer the monthly spend against the desired one. A run that lasts arrives at a finish. One that falls short
+// drives on (issue #187): a rough road and smoke in each year that spends less than its plan, a smooth road again when
+// it recovers, to the end of the plan or, when nothing is left and nothing more comes in, into a brick wall. A bar under
+// the scene shows how far along the trip is, and moves it. A visitor without the game feature gets a preview.
 //
 // Time comes from requestAnimationFrame's own timestamps, never from Date (the browser tests hold Date still). With
 // "reduce motion" the trip moves a year at a time with Previous year and Next year instead.
@@ -17,9 +19,9 @@ window.Game = (() => {
     const ROAD_TOP = 176;
     const ROAD_HEIGHT = 44;
     const SECONDS_PER_YEAR = 2;
-    const SPEEDS = [1, 2, 4];
+    const SPEEDS = [0.5, 1, 2, 4];   // the trip opens at the first
     const AFTER_LAST_MARKER = 0.45;  // years of road from the last marker to the finish, or to where the preview pulls over
-    const INTO_SHORTFALL = 0.5;      // how far into its shortfall year the car gets
+    const INTO_WALL = 0.5;           // how far into the wall's year the car gets before the wall
     const MAX_FRAME_MS = 100;        // a frame after the tab was in the background counts as this much at most
     const NAME_LENGTH = 26;
 
@@ -30,7 +32,9 @@ window.Game = (() => {
     let preview = false;
     let position = 0;                // years driven
     let state = 'parked';
-    let speed = 1;
+    let speed = SPEEDS[0];
+    let dragging = false;            // the visitor holds the progress bar's dot
+    let resumeAfterDrag = false;
     let frameId = null;
     let lastStamp = null;
     let drawnWidth = 0;
@@ -62,7 +66,10 @@ window.Game = (() => {
     };
 
     const money = (value) => options.formatMoney(Math.round(value));
-    const percent = (value) => `${value < 0 ? '-' : '+'}${Math.abs(value * 100).toFixed(1)}%`;
+    // A return as it's shown, to a tenth of a percent; below zero only when the shown figure is
+    const tenths = (value) => Math.round(value * 1000);
+    const isNegative = (value) => tenths(value) < 0;
+    const percent = (value) => `${isNegative(value) ? '-' : '+'}${(Math.abs(tenths(value)) / 10).toFixed(1)}%`;
     const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
     const signName = (sign) => (sign.type === 'phase' ? PHASE_NAMES[sign.key]() : sign.name || KIND_NAMES[sign.kind]());
@@ -79,10 +86,11 @@ window.Game = (() => {
     // --- The trip's shape ---
 
     const yearCount = () => trip.years.length;
-    const lastMarker = () => (trip.ending.kind === 'shortfall' ? yearCount() - 1 : yearCount());
-    const endPosition = () => (trip.ending.kind === 'shortfall' ? yearCount() - 1 + INTO_SHORTFALL : yearCount() + AFTER_LAST_MARKER);
+    // The wall stands in its own year, which has no marker: the car gets part of the way into it
+    const lastMarker = () => (trip.ending.kind === 'wall' ? yearCount() - 1 : yearCount());
+    const endPosition = () => (trip.ending.kind === 'wall' ? yearCount() - 1 + INTO_WALL : yearCount() + AFTER_LAST_MARKER);
     const atEnd = () => trip !== null && position >= endPosition();
-    const endState = () => ({ finish: 'finished', shortfall: 'stopped', preview: 'preview-end' }[trip.ending.kind]);
+    const endState = () => ({ finish: 'finished', arrived: 'arrived', wall: 'wall', preview: 'preview-end' }[trip.ending.kind]);
     // The year the car is in: (i, i + 1] is year i, so at a year's marker its own figures still show
     const shownIndex = () => clamp(Math.ceil(position - 1e-9) - 1, 0, yearCount() - 1);
     const carX = () => clamp(drawnWidth * 0.22, 118, 180); // the car is 110 wide and ends here, so it's whole at a phone's width
@@ -98,7 +106,8 @@ window.Game = (() => {
             svg('rect', { class: 'game-post', x: x - 2, y: bottom, width: 4, height: ROAD_TOP - bottom }),
             svg('rect', { class: 'game-board', x: x - width / 2, y: top, width, height, rx: 5 }));
         lines.forEach((line, i) => {
-            const text = svg('text', { x, y: top + 16 + i * 15, 'text-anchor': 'middle', class: line.strong ? 'game-strong' : null, ...line.attributes }, line.text);
+            const classes = [line.strong ? 'game-strong' : '', line.negative ? 'negative' : ''].filter(Boolean).join(' ');
+            const text = svg('text', { x, y: top + 16 + i * 15, 'text-anchor': 'middle', class: classes || null, ...line.attributes }, line.text);
             if (line.title) text.append(svg('title', {}, line.title));
             group.append(text);
         });
@@ -118,9 +127,7 @@ window.Game = (() => {
             svg('circle', { class: 'game-wheel', cx: 85, cy: 38, r: 9 }), svg('circle', { class: 'game-hub', cx: 85, cy: 38, r: 3 }),
             svg('g', { class: 'game-smoke', 'aria-hidden': 'true' },
                 svg('circle', { cx: 100, cy: 12, r: 6 }), svg('circle', { cx: 106, cy: 6, r: 5 }), svg('circle', { cx: 96, cy: 2, r: 4 })),
-            svg('g', { class: 'game-fire', 'aria-hidden': 'true' },
-                svg('path', { class: 'game-flame-outer', d: 'M88 18 Q86 6 94 0 Q93 8 99 4 Q98 -6 104 -10 Q104 0 110 6 Q114 12 110 18 Z' }),
-                svg('path', { class: 'game-flame-inner', d: 'M93 18 Q92 10 97 6 Q98 11 102 8 Q104 13 103 18 Z' })));
+            svg('path', { class: 'game-crash', 'aria-hidden': 'true', d: 'M112 8 L120 14 L130 6 L126 18 L138 22 L126 27 L130 38 L119 31 L112 40 L112 28 Z' }));
     }
 
     // The signs of one year, at their places along the road
@@ -138,16 +145,19 @@ window.Game = (() => {
         }
         if (i >= lastMarker()) return nodes;
         nodes.push(board(start + YEAR_WIDTH, 150, [
-            { text: String(year.calendarYear), strong: true },
+            { text: t('game.marker.year', { year: year.calendarYear, age: year.age }), strong: true },
             { text: t('game.spent', { amount: money(year.spent) }) },
-        ], 'game-marker', { 'data-sign': 'marker', 'data-year': year.calendarYear, 'data-spent': Math.round(year.spent) }));
+        ], 'game-marker', { 'data-sign': 'marker', 'data-year': year.calendarYear, 'data-age': year.age, 'data-spent': Math.round(year.spent) }));
+        // A return below zero is in red, with its minus sign
         const classes = year.returns
-            ? Object.entries(year.returns).map(([name, value]) => [name, percent(value)])
-            : preview ? heldClasses().map((name) => [name, '–']) : [];
+            ? Object.entries(year.returns).map(([name, value]) => [name, percent(value), isNegative(value)])
+            : preview ? heldClasses().map((name) => [name, '–', false]) : [];
         if (classes.length > 0) {
             const attributes = { 'data-sign': 'returns', 'data-year': year.calendarYear };
             classes.forEach(([name, value]) => { attributes[`data-${name}`] = value; });
-            nodes.push(board(start + YEAR_WIDTH + 115, 150, classes.map(([name, value]) => ({ text: CLASS_LABELS[name](value) })), 'game-returns', attributes));
+            nodes.push(board(start + YEAR_WIDTH + 115, 150, classes.map(([name, value, negative]) => ({
+                text: CLASS_LABELS[name](value), negative, attributes: { 'data-class': name },
+            })), 'game-returns', attributes));
         }
         return nodes;
     }
@@ -159,29 +169,54 @@ window.Game = (() => {
             .filter(([, weight]) => !mix || weight > 0).map(([name]) => name);
     }
 
-    // What stands where the trip ends: a chequered post, a warning triangle, or the Plus signpost
+    // A brick wall across the road, just ahead of where the car stops
+    function brickWall() {
+        const x = endPosition() * YEAR_WIDTH + 6;
+        const top = ROAD_TOP - 58;
+        const bottom = ROAD_TOP + ROAD_HEIGHT + 4;
+        const group = svg('g', { class: 'game-end game-end-wall' }, svg('rect', { class: 'game-wall', x, y: top, width: 40, height: bottom - top }));
+        for (let y = top + 12, row = 0; y < bottom; y += 12, row++) {
+            group.append(svg('line', { class: 'game-mortar', x1: x, y1: y, x2: x + 40, y2: y }));
+            for (let joint = x + (row % 2 ? 10 : 20); joint < x + 40; joint += 20) {
+                group.append(svg('line', { class: 'game-mortar', x1: joint, y1: y - 12, x2: joint, y2: y }));
+            }
+        }
+        return group;
+    }
+
+    // What stands where the trip ends: a chequered post (the finish, or the end of a plan that fell short), the brick
+    // wall, or the Plus signpost
     function endingPost() {
-        const x = endPosition() * YEAR_WIDTH + 150;
         const kind = trip.ending.kind;
+        if (kind === 'wall') return brickWall();
+        const x = endPosition() * YEAR_WIDTH + 150;
         const group = svg('g', { class: `game-end game-end-${kind}` }, svg('rect', { class: 'game-post', x: x - 2, y: 96, width: 4, height: ROAD_TOP - 96 }));
-        if (kind === 'finish') {
+        if (kind === 'finish' || kind === 'arrived') {
             for (let row = 0; row < 3; row++) {
                 for (let column = 0; column < 4; column++) {
                     group.append(svg('rect', { class: (row + column) % 2 ? 'game-flag-dark' : 'game-flag-light', x: x + 2 + column * 11, y: 96 + row * 11, width: 11, height: 11 }));
                 }
             }
-        } else if (kind === 'shortfall') {
-            group.append(svg('path', { class: 'game-warning', d: `M${x} 82 L${x + 24} 124 H${x - 24} Z` }), svg('text', { class: 'game-warning-mark', x, y: 119, 'text-anchor': 'middle' }, '!'));
         } else {
             group.append(svg('rect', { class: 'game-plus-board', x: x - 22, y: 82, width: 44, height: 44, rx: 6 }), svg('text', { class: 'game-plus-mark', x, y: 112, 'text-anchor': 'middle' }, '✦'));
         }
         return group;
     }
 
-    // The rough stretch of a shortfall year: a jagged edge and potholes from where it begins
-    function roughRoad() {
-        const from = (yearCount() - 1) * YEAR_WIDTH;
-        const to = endPosition() * YEAR_WIDTH + 400;
+    // The rough stretches: a jagged edge and potholes through each run of years that fell short
+    function roughRoads() {
+        const stretches = [];
+        trip.years.forEach((year, i) => {
+            if (!year.rough) return;
+            const last = stretches[stretches.length - 1];
+            const to = i === yearCount() - 1 && trip.ending.kind === 'wall' ? endPosition() * YEAR_WIDTH + 6 : (i + 1) * YEAR_WIDTH;
+            if (last && last.to === i * YEAR_WIDTH) last.to = to;
+            else stretches.push({ from: i * YEAR_WIDTH, to });
+        });
+        return stretches.map(({ from, to }) => roughRoad(from, to));
+    }
+
+    function roughRoad(from, to) {
         let edge = `M${from} ${ROAD_TOP}`;
         for (let x = from + 12, up = true; x <= to; x += 12, up = !up) edge += ` L${x} ${ROAD_TOP + (up ? -4 : 3)}`;
         const group = svg('g', { class: 'game-rough-road' }, svg('path', { d: `${edge} L${to} ${ROAD_TOP + 8} L${from} ${ROAD_TOP + 8} Z` }));
@@ -202,7 +237,7 @@ window.Game = (() => {
         dashes = svg('line', { class: 'game-dashes', x1: -60, y1: ROAD_TOP + ROAD_HEIGHT / 2, x2: width + 60, y2: ROAD_TOP + ROAD_HEIGHT / 2 });
         world = svg('g', { class: 'game-world' });
         if (trip) {
-            if (trip.ending.kind === 'shortfall') world.append(roughRoad());
+            world.append(...roughRoads());
             trip.years.forEach((year, i) => world.append(...yearSigns(year, i)));
             world.append(endingPost());
         }
@@ -216,13 +251,12 @@ window.Game = (() => {
     function endingText() {
         const ending = trip.ending;
         if (ending.kind === 'finish') return t('game.finish', { year: ending.year, age: ending.age, amount: money(ending.balance) });
-        if (ending.kind === 'shortfall') {
-            return [
-                t('game.shortfall', { year: ending.year, age: ending.age, amount: money(ending.short), percent: Math.round(ending.share * 100) }),
-                ending.stillReceived > 0 ? t('game.stillReceived', { amount: money(ending.stillReceived) }) : t('game.noIncome'),
-                ending.locked ? t('game.locked') : '',
-            ].filter(Boolean).join(' ');
+        if (ending.kind === 'arrived') {
+            return t(ending.shortYears === 1 ? 'game.arrived.one' : 'game.arrived', {
+                year: ending.year, age: ending.age, amount: money(ending.balance), count: ending.shortYears,
+            });
         }
+        if (ending.kind === 'wall') return t('game.wall', { year: ending.year, age: ending.age });
         return '';
     }
 
@@ -250,7 +284,9 @@ window.Game = (() => {
     }
 
     function statusText(year, charge) {
-        const parts = [t('game.status', { year: year.calendarYear, age: year.age, spent: money(year.monthlySpent), desired: money(year.monthlyDesired) })];
+        const parts = [t(year.rough ? 'game.status.short' : 'game.status', {
+            year: year.calendarYear, age: year.age, spent: money(year.monthlySpent), desired: money(year.monthlyDesired),
+        })];
         if (charge !== null) parts.push(`${t('game.charge', { percent: Math.round(charge * 100) })}.`);
         if (year.returns) parts.push(Object.entries(year.returns).map(([name, value]) => CLASS_LABELS[name](percent(value))).join(', ') + '.');
         if (year.signs.length > 0) parts.push(year.signs.map(signName).join(', ') + '.');
@@ -280,6 +316,10 @@ window.Game = (() => {
         el.next.disabled = trip === null || atEnd();
         el.play.textContent = state === 'driving' ? t('game.pause') : trip && atEnd() ? t('game.replay') : t('game.play');
         el.speed.textContent = t('game.speed', { times: speed });
+        el.speed.dataset.speed = String(speed);
+        el.progress.disabled = trip === null;
+        el.progress.max = String(trip ? endPosition() : 1);
+        if (!dragging || !trip) el.progress.value = String(trip ? position : 0);
         el.gauges.hidden = trip === null;
         el.yearLabel.hidden = trip === null;
         if (!trip) {
@@ -287,6 +327,7 @@ window.Game = (() => {
             el.scene.dataset.rough = 'false';
             el.ending.hidden = true;
             el.status.textContent = '';
+            el.progress.removeAttribute('aria-valuetext');
             return;
         }
 
@@ -298,6 +339,7 @@ window.Game = (() => {
         el.scene.dataset.year = String(year.calendarYear);
         el.scene.dataset.rough = String(year.rough && position > i);
         el.yearLabel.textContent = t('game.yearAge', { year: year.calendarYear, age: year.age });
+        el.progress.setAttribute('aria-valuetext', t('game.progress.value', { year: year.calendarYear, age: year.age }));
 
         // The charge runs from last year's end (the starting balance in the first year) to this year's
         const before = i === 0 ? trip.startBalance : trip.years[i - 1].balance;
@@ -308,7 +350,7 @@ window.Game = (() => {
         el.chargeBalance.textContent = t('game.balance', { amount: money(balance) });
         el.charge.dataset.charge = charge === null ? '' : String(Math.round(charge * 100));
         el.charge.dataset.balance = String(Math.round(balance));
-        const sources = year.recharge.map((source) => SOURCE_NAMES[source]());
+        const sources = year.recharge.map((source) => t('game.source.amount', { name: SOURCE_NAMES[source.key](), amount: money(source.amount) }));
         el.charge.classList.toggle('recharging', sources.length > 0);
         el.recharge.hidden = sources.length === 0;
         el.recharge.textContent = sources.length > 0 ? t('game.recharging', { sources: sources.join(', ') }) : '';
@@ -382,6 +424,33 @@ window.Game = (() => {
         update();
     }
 
+    // The progress bar: the trip moved to a point the visitor chose. With reduced motion it lands on a whole year (or the
+    // end); a trip being played goes on from there.
+    function seek(to) {
+        if (!trip) return;
+        let target = clamp(to, 0, endPosition());
+        if (reducedMotion()) {
+            const lastWhole = Math.min(lastMarker(), yearCount() - 1);
+            target = target > (lastWhole + endPosition()) / 2 ? endPosition() : Math.min(Math.round(target), lastWhole);
+        }
+        position = target;
+        if (atEnd()) {
+            stop();
+            state = endState();
+        } else if (state !== 'driving') {
+            state = position === 0 ? 'parked' : 'paused';
+        }
+        update();
+    }
+
+    function resume() {
+        if (!trip || reducedMotion() || atEnd()) return;
+        state = 'driving';
+        stop();
+        update();
+        frameId = requestAnimationFrame(frame);
+    }
+
     // A new trip from the results on screen: for new results, another market or a change of tier
     function rebuild({ restart }) {
         preview = !Paywall.can(FEATURE);
@@ -430,7 +499,7 @@ window.Game = (() => {
         el = {
             tabs: [id('tab-graph'), id('tab-game')], panel: id('panel-game'), note: id('game-note'), markets: id('game-markets'),
             scene: id('game-scene'), empty: id('game-empty'), ending: id('game-ending'), yearLabel: id('game-year'),
-            play: id('game-play'), speed: id('game-speed'), previous: id('game-previous'), next: id('game-next'),
+            play: id('game-play'), speed: id('game-speed'), previous: id('game-previous'), next: id('game-next'), progress: id('game-progress'),
             gauges: id('game-gauges'), charge: id('game-charge'), chargeFill: id('game-charge-fill'), chargeText: id('game-charge-text'),
             chargeBalance: id('game-charge-balance'), recharge: id('game-recharge'), speedometer: id('game-speedometer'),
             needle: id('game-needle'), desiredMark: id('game-desired-mark'), spentText: id('game-spent-text'),
@@ -466,6 +535,42 @@ window.Game = (() => {
         });
         el.previous.addEventListener('click', () => step(-1));
         el.next.addEventListener('click', () => step(1));
+
+        // The progress bar. Holding its dot pauses the trip, moving it moves the trip, and letting go plays on if it was
+        // playing. The arrow keys move a year, Home and End go to the start and the end.
+        el.progress.addEventListener('pointerdown', () => {
+            dragging = true;
+            resumeAfterDrag = state === 'driving';
+            if (resumeAfterDrag) {
+                stop();
+                state = 'paused';
+                update();
+            }
+        });
+        el.progress.addEventListener('input', () => seek(Number(el.progress.value)));
+        const letGo = () => {
+            if (!dragging) return;
+            dragging = false;
+            if (resumeAfterDrag) resume();
+            else update();
+            resumeAfterDrag = false;
+        };
+        el.progress.addEventListener('change', letGo);
+        el.progress.addEventListener('pointerup', letGo);
+        el.progress.addEventListener('pointercancel', letGo);
+        el.progress.addEventListener('keydown', (e) => {
+            if (!trip) return;
+            const move = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+            if (!move && e.key !== 'Home' && e.key !== 'End') return;
+            e.preventDefault();
+            if (move) step(move);
+            else {
+                stop();
+                position = e.key === 'Home' ? 0 : endPosition();
+                state = atEnd() ? endState() : 'parked';
+                update();
+            }
+        });
 
         // A finished run replaces the trip; a run that failed validation or the request keeps the last one
         document.addEventListener('runner:result', (e) => {
