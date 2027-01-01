@@ -17,13 +17,17 @@ namespace MonteCarloSimulation.Web.Tests
         private sealed record Response(SimulationParameters Parameters, SimulationRunOutput Output);
 
         // The previous FreeRunView.From, verbatim apart from returning the bytes Results.Json wrote
-        private static byte[] Reference(SimulationParameters parameters, SimulationRunOutput output, JsonSerializerOptions options, int teaserYears)
+        // (since the Game tab, a year also loses its class returns, in every year, unless the visitor has that feature; and
+        // teaserYears null is a visitor with the tax detail, whose response keeps it all and has no flags)
+        private static byte[] Reference(
+            SimulationParameters parameters, SimulationRunOutput output, JsonSerializerOptions options, int? teaserYears, bool classReturns = false)
         {
             string lifetimeIrmaa = JsonNamingPolicy.CamelCase.ConvertName(nameof(RunSummary.LifetimeIrmaaSurcharges));
             string yearField = JsonNamingPolicy.CamelCase.ConvertName(nameof(RunYearDetail.Year));
             void Strip(JsonObject year)
             {
-                if (year[yearField]!.GetValue<int>() < teaserYears) return;
+                if (!classReturns) foreach (var field in FreeRunView.ClassReturnFields) year.Remove(field);
+                if (teaserYears is null || year[yearField]!.GetValue<int>() < teaserYears) return;
                 foreach (var field in FreeRunView.TaxDetailFields) year.Remove(field);
             }
 
@@ -31,15 +35,18 @@ namespace MonteCarloSimulation.Web.Tests
             var result = root["output"]!.AsObject();
             foreach (var run in result["result"]!["runs"]!.AsArray())
             {
-                run!.AsObject().Remove(lifetimeIrmaa);
+                if (teaserYears is not null) run!.AsObject().Remove(lifetimeIrmaa);
                 foreach (var year in run["years"]!.AsArray()) Strip(year!.AsObject());
             }
             if (result["lastSuccessfulRun"] is JsonArray last)
             {
                 foreach (var year in last) Strip(year!.AsObject());
             }
-            root["taxDetail"] = false;
-            root["taxDetailYears"] = teaserYears;
+            if (teaserYears is not null)
+            {
+                root["taxDetail"] = false;
+                root["taxDetailYears"] = teaserYears;
+            }
             return JsonSerializer.SerializeToUtf8Bytes(root, options);
         }
 
@@ -90,6 +97,56 @@ namespace MonteCarloSimulation.Web.Tests
 
             foreach (int teaserYears in new[] { 0, 1, 3, 100 })
                 Assert.Equal(Reference(parameters, output, AppOptions, teaserYears), Direct(parameters, output, teaserYears));
+        }
+
+        // The tax detail and the class returns are separate features: each combination a visitor can have is written in one
+        // pass and matches the reference, and both together is the app's own plain response
+        [Theory]
+        [InlineData(110_000)]
+        [InlineData(900_000)]
+        public void EachCombinationOfTheTwoFeatures_MatchesTheReference(double withdrawal)
+        {
+            var parameters = Parameters(withdrawal, true, FilingStatus.Single);
+            var output = MonteCarloEngine.Run(parameters);
+            byte[] Written(int? teaserYears, bool classReturns) => teaserYears is int years
+                ? JsonSerializer.SerializeToUtf8Bytes(
+                    new FreeRunResponse(parameters, output, TaxDetail: false, years), FreeRunView.OptionsFor(AppOptions, years, classReturns))
+                : JsonSerializer.SerializeToUtf8Bytes(
+                    new TrimmedRunResponse(parameters, output), FreeRunView.OptionsFor(AppOptions, null, classReturns));
+
+            foreach (int? teaserYears in new int?[] { 3, null })
+                foreach (bool classReturns in new[] { false, true })
+                    Assert.Equal(Reference(parameters, output, AppOptions, teaserYears, classReturns), Written(teaserYears, classReturns));
+            Assert.Equal(
+                JsonSerializer.SerializeToUtf8Bytes(new Response(parameters, output), AppOptions), Written(null, true));
+        }
+
+        [Fact]
+        public void WithoutTheGameFeature_NoYearHasAClassReturn_AndWithIt_EveryYearDoes()
+        {
+            var parameters = Parameters(110_000, true, FilingStatus.Single);
+            var output = MonteCarloEngine.Run(parameters);
+            IEnumerable<JsonElement> Years(JsonDocument json)
+            {
+                var result = json.RootElement.GetProperty("output");
+                foreach (var run in result.GetProperty("result").GetProperty("runs").EnumerateArray())
+                    foreach (var year in run.GetProperty("years").EnumerateArray()) yield return year;
+                if (result.GetProperty("lastSuccessfulRun").ValueKind == JsonValueKind.Array)
+                    foreach (var year in result.GetProperty("lastSuccessfulRun").EnumerateArray()) yield return year;
+            }
+
+            using var free = JsonDocument.Parse(Direct(parameters, output, 3));
+            Assert.All(Years(free), year => Assert.All(FreeRunView.ClassReturnFields, field => Assert.False(year.TryGetProperty(field, out _), field)));
+
+            using var plus = JsonDocument.Parse(JsonSerializer.SerializeToUtf8Bytes(new Response(parameters, output), AppOptions));
+            var mix = parameters.AssetMix!;
+            Assert.All(Years(plus), year =>
+            {
+                double blended = mix.StockWeight * year.GetProperty("stockReturn").GetDouble()
+                    + mix.BondWeight * year.GetProperty("bondReturn").GetDouble()
+                    + mix.CashWeight * year.GetProperty("cashReturn").GetDouble();
+                Assert.Equal(year.GetProperty("rateOfReturn").GetDouble(), blended);
+            });
         }
 
         [Fact]
