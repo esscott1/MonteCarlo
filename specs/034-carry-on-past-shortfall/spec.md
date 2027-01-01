@@ -6,7 +6,7 @@
 
 **Created**: 2027-01-01
 
-**Status**: Ready for the owner's review
+**Status**: Approved by the owner 2027-01-01
 
 **Input**: The owner's confirmed summary of 2027-01-01, with the owner's answers of the same day. Where this differs from the issue's text, this spec rules.
 
@@ -34,6 +34,8 @@
 ### Session 2027-01-01
 
 The owner confirmed the draft's defaults.
+
+- Found while planning: today a run's first short year can still convert to Roth and harvest gains. The owner's answer above (a year that can't meet the plan does neither) now covers that year too, so its figures can differ from today's (FR-009). Otherwise a conversion made in a short year before 59½ would unlock money the next year.
 
 - Q: When does the car hit the wall? → A: In the first year from which the portfolio is at $0 and no income or money arrives again, to the end of the plan. A year with nothing to spend while income starts later is driven at $0 with smoke.
 - Q: Does a year that meets the plan again go back to normal? → A: Yes. It converts, harvests and contributes like any other year; only short years skip those.
@@ -211,13 +213,13 @@ Under the charge gauge, the recharge line names each income of the year with its
 - **FR-003**: A year that can't meet its plan MUST make no Roth conversion, no 0% gain harvest and no Roth contribution. A later year that meets its plan behaves as any year does today.
 - **FR-004**: No balance may fall below $0 in any year of a run that has carried on.
 - **FR-005**: The rules of each year apply after a shortfall as before it: returns, the 59½ rule, required minimum distributions, the Medicare surcharge, money arriving, planned annuity purchases, pay and Social Security.
-- **FR-006**: Each year of a run's results MUST say what was planned and what was actually spent, and whether the year fell short.
+- **FR-006**: A run's results MUST hold, for every year, what was planned and what the year received, and MUST say which years fell short, so that what was actually spent can be shown for each.
 
 **What stays the same**
 
 - **FR-007**: A run that fell short in any year MUST count as one that didn't survive, and its failure year MUST be its first short year.
 - **FR-008**: These MUST be identical to before for the same inputs and markets: every survival rate; the Spending Optimizer's, the runner's Optimize's, Optimize Social Security's and the stop-work solver's answers; the Strategy Lab's measurements; and the withdrawal order and conversion line the app picks.
-- **FR-009**: The balance chart, the average ending balance, the average failure year, lifetime tax, the Medicare surcharge total and every other summary figure MUST be calculated as today: from a run's years up to and including its first short year, with the run counted as $0 from then on.
+- **FR-009**: The balance chart, the average ending balance, the average failure year, lifetime tax, the Medicare surcharge total and every other summary figure MUST be calculated as today: from a run's years up to and including its first short year, with the run counted as $0 from then on. One thing in them moves: today a run's first short year can still make a Roth conversion and a gain harvest, and under FR-003 it no longer does, so that one year's taxes and balances, and the run's totals that include them, can differ. Every year before it, and whether and when the run fell short, are identical.
 - **FR-010**: A run's line in the per-run table MUST keep today's figures and still say it fell short in its first short year. Sorting that table MUST order runs as today.
 - **FR-011**: The results summary's plain-words account of the run, the failure trace and what Gordon says MUST stay about the first short year, worded as today.
 - **FR-012**: A run that lasted the plan MUST be identical to before in every figure.
@@ -226,7 +228,7 @@ Under the charge gauge, the recharge line names each income of the year with its
 
 - **FR-013**: The year table of a run that fell short MUST list every year to the end of the plan, for every tier.
 - **FR-014**: Every year that fell short, the first included, MUST have an orange background in the light and dark themes, with its text still easy to read.
-- **FR-015**: Every short year MUST say how far short of the plan it fell, in dollars and as a share, and what it still received, in the words the first short year uses today. The colour is never the only sign.
+- **FR-015**: Every short year's row MUST say how far short of the plan it fell, in dollars and as a share, so the colour is never the only sign. The first short year keeps today's full sentence, with what the year still received.
 - **FR-016**: A Free visitor's later years MUST follow the same tax-detail preview as the rest of the table.
 - **FR-016a**: Under the year table of a run that fell short, one line MUST say that the chart and the averages count the run as $0 from its first short year on, naming that year.
 
@@ -286,7 +288,7 @@ Under the charge gauge, the recharge line names each income of the year with its
 
 ### Measurable Outcomes
 
-- **SC-001**: For the same inputs and markets, 100% of survival rates, failure years, summary figures, chart points and per-run figures are identical to before.
+- **SC-001**: For the same inputs and markets, 100% of survival rates and failure years, and every figure of every year before a run's first short year, are identical to before. Chart points are identical. A run's first short year, and the totals that include it, differ only where that year used to convert or harvest (FR-009).
 - **SC-002**: The Spending Optimizer's default result, the stop-work solver's answers and the Strategy Lab's engine check are identical to before.
 - **SC-003**: 100% of runs that fell short have a year table that reaches the plan's last year.
 - **SC-004**: In 100% of later years: spending is never above the plan, no balance is below $0, and the money spent, taxes and withdrawals add up as they do in every other year.
@@ -308,7 +310,7 @@ Under the charge gauge, the recharge line names each income of the year with its
 - **Money spent in a short year** is what reaches the visitor after tax that year. A Medicare surcharge due that year is paid first, as it is today.
 - **"Everything it can reach"** follows today's rules for what a year may withdraw: before 59½, Brokerage and the Roth's contributions only.
 - **Which years are short.** A year is short when its spending is below the plan by any amount, judged as today's first shortfall is. A year that today fails for another reason in the same rules (a planned purchase's tax that can't be paid) counts as short too.
-- **Random markets.** A run that falls short now draws a return for each later year, so a scenario's later runs see different random markets than they would have. Each run's market is still drawn the same way, so the rates and averages are unchanged in what they measure; "identical to before" is judged run by run on the same market.
+- **Random markets.** The later years' returns are drawn apart from the rest, so every run sees the same market up to its first short year as it would have before, and the runs after it are untouched.
 - **The searches stop at the first shortfall**, as today: they only need to know whether a run survived.
 - **The chart's and summary's $0** after a failure stays a deliberate simplification, even where the year table now shows money in those years. The line under such a run's year table says so (FR-016a).
 - **The per-run table's ending balance** for a run that fell short stays today's figure, not the balance at the end of the plan.
