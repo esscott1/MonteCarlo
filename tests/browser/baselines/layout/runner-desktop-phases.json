@@ -1,0 +1,51 @@
+{
+  "page": "Scenario runner",
+  "size": "1280x900",
+  "variant": null,
+  "tab": "phases",
+  "section": ".tabs-tile",
+  "elements": {
+    "section": {
+      "x": 0,
+      "y": 0,
+      "width": 473.5,
+      "height": 465.5
+    },
+    "tablist": {
+      "x": 13,
+      "y": 13,
+      "width": 447.5,
+      "height": 73
+    },
+    "panel": {
+      "x": 13,
+      "y": 98,
+      "width": 447.5,
+      "height": 354.5
+    },
+    "control:slowGoAge": {
+      "x": 109,
+      "y": 209.5,
+      "width": 46,
+      "height": 23.5
+    },
+    "label:slowGoAge": {
+      "x": 25.5,
+      "y": 209.5,
+      "width": 129.5,
+      "height": 23.5
+    },
+    "control:laterLifeAge": {
+      "x": 109,
+      "y": 265.5,
+      "width": 46,
+      "height": 23.5
+    },
+    "label:laterLifeAge": {
+      "x": 25.5,
+      "y": 265.5,
+      "width": 129.5,
+      "height": 23.5
+    }
+  }
+}

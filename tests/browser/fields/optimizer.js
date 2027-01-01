@@ -1,11 +1,12 @@
 // Every named input of the Optimizer's form (#optimal-form), for the field tests (flows/fields-optimizer.spec.js) and the
 // coverage guard (flows/guards.spec.js). Reviewed against master on 2026-12-28 (after #151, #153 and #156: seven tabs,
-// Graduated Withdrawals before Annuity). The shape is data-model.md's "Field inventory", described in support/fields.js.
+// Life Phases, since #167, before Annuity). The shape is data-model.md's "Field inventory", described in support/fields.js.
 // A new input on the page fails the coverage guard until it has an entry here.
 //
 // Samples stay valid whatever today's date is: they sit inside ranges set by the page's own defaults (the plan starting
 // 2027-01-01, the default at the suite's fixed page clock, born 1969-07-07, to age 95), never by today.
 import { ROWS } from '../support/fields.js';
+import eventFields from './events.js';
 
 export default [
     // Above the tabs: the simulated markets and the survival range
@@ -81,21 +82,8 @@ export default [
     { name: 'employmentStartDate', tab: 'panel-employment', kind: 'date', valid: { value: '2027-06-01' }, invalid: { value: '1960-01-01', key: 'inputs.date.range' } },
     { name: 'employmentEndDate', tab: 'panel-employment', kind: 'date', valid: { value: '2030-06-30' }, invalid: { value: '2026-06-01', key: 'inputs.date.range' } },
 
-    // Graduated Withdrawals: each row is a signed change; its date and year count follow each other
-    {
-        name: 'graduatedChange{i}', tab: 'panel-graduated', kind: 'money', requires: 'graduated-withdrawals', rows: ROWS.graduated,
-        valid: { value: '-500', shows: '-500' }, invalid: { value: '', validity: 'valueMissing' },
-    },
-    {
-        name: 'graduatedDate{i}', tab: 'panel-graduated', kind: 'date', requires: 'graduated-withdrawals', rows: ROWS.graduated,
-        valid: { value: '2031-01-01' }, dependent: { graduatedYear0: '4' },
-        invalid: { value: '2027-06-01', key: 'inputs.date.range' },
-    },
-    {
-        name: 'graduatedYear{i}', tab: 'panel-graduated', kind: 'number', requires: 'graduated-withdrawals', rows: ROWS.graduated,
-        valid: { value: '6' }, dependent: { graduatedDate0: '2033-01-01' },
-        invalid: { value: '0', key: 'inputs.graduated.yearRange' },
-    },
+    // Life Phases, the same on both pages
+    ...eventFields,
 
     // Annuity: read-only for every tier, showing what the Optimizer decided, with two controls (Consider buying an
     // annuity, and Pro's Gender radios, which a Plus visitor finds locked)
