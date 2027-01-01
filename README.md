@@ -181,7 +181,7 @@ No GitHub Actions workflow is triggered by issue events, so an issue never reach
 
 ## English and Spanish
 
-The splash (home) page, the Optimizer, the Scenario runner and Model Info read in English or Spanish: the **Español /
+The splash (home) page, the Optimizer, the Scenario runner, Play the game and Model Info read in English or Spanish: the **Español /
 English** button in the header switches, and the choice is remembered. The site always starts in English. The Observe
 and Translations pages and the passphrase box stay in English.
 
@@ -267,6 +267,12 @@ instead.
   Plus and Pro (the `game` feature) choose among the worst case, the 10th, 50th and 90th percentiles and the best
   case, ranked as the results summary ranks them. A Free visitor sees the first 3 years of the 50th percentile, without
   the returns or event signs, and each year's three returns are sent only to visitors with the feature.
+- **Play the game** (the splash page's third tile, [play.html](MonteCarloSimulation.Web/wwwroot/play.html)) is the same
+  trip seen through the windshield. Park outside the bank, upload the inputs saved on the Scenario runner, and drive:
+  each year's mile marker and returns sign come up the road, the rear-view mirror shows the year just passed, and the
+  dashboard has the charge gauge and the speedometer. At the end the plan can be saved or opened in the Scenario
+  runner. A Free visitor gets the Game tab's preview: the first 3 years of the 50th percentile. The file is read in
+  the browser and kept for the tab's session only.
 - **The Free Optimizer** runs 167 simulated markets and takes one Social Security amount, the benefit at 67; the
   amounts at 62 and 70 follow SSA's rules (70% and 124% of it). Its answer is a teaser: the recommended monthly spend
   as a $500 range ("about $6,000–$6,500 a month"), without the exact amount, the best claiming age, the comparison of

@@ -52,5 +52,5 @@ cd tests/browser && npm test
 
 ## Measurements to record in the pull requests
 
-- A: time from choosing a file to the first frame of the road (local, Release).
+- A: time from choosing a file to the first frame of the road (local, Release). **Measured (January 2027):** the browser suite's Release app as a Plus visitor, the version 3 example file (an annuity priced from the rates, 99 runs), 12 uploads in Chromium: 0.32 s fastest, 0.34 s median of the last seven, 0.84 to 0.87 s for the first five.
 - C: `/api/game/drive` for the default plan with four decisions, fastest of 20; and the engine's own run time before and after (`EngineFingerprint` unchanged, seeded engine runs bit-identical).
