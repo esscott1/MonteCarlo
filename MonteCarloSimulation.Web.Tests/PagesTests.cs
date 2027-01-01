@@ -152,32 +152,64 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.DoesNotContain(@"data-i18n=""optimal.pathsHint""", html);
         }
 
-        // The Optimal page's Graduated Withdrawals tab (#156, Plus): signed monthly changes, by year or date, each row with its
-        // age, running change and result lines; the arithmetic is graduated-plan.js, loaded before optimal.js; the hand-off
-        // gives the runner the plan's monthly totals, which app.js puts in its rows
-        [Fact]
-        public async Task OptimalPage_GraduatedWithdrawals_AreSignedChanges_HandedToTheRunnerAsTotals()
+        // The Life Phases tab (#167), the same on both pages: the phases are every visitor's, so the tab has no Plus pill; the
+        // events are Plus, their badge on their own section, and each kind's fields are in its template
+        [Theory]
+        [InlineData("/index.html", "/app.js")]
+        [InlineData("/optimal.html", "/optimal.js")]
+        public async Task LifePhases_HasItsPhasesAndEvents_OnBothPages(string path, string script)
         {
-            string html = await GetAsync("/optimal.html");
+            string html = await GetAsync(path);
+            Assert.Matches(@"id=""tab-phases"" aria-controls=""panel-phases""[^>]*data-i18n=""phases.tab"">[^<]+</button>", html);
 
-            Assert.Matches(@"id=""tab-graduated""[^>]*><span data-i18n=""runner.tab.graduated"">[^<]*</span> <span class=""paid-badge tab-badge"" data-feature=""graduated-withdrawals"" data-display-only hidden></span></button>", html);
-            string panel = Regex.Match(html, @"id=""panel-graduated""(.*?)(?=<div class=""tab-panel)", RegexOptions.Singleline).Groups[1].Value;
-            Assert.Contains(@"id=""graduated-add"" data-requires=""graduated-withdrawals""", panel);
-            Assert.Contains(@"name=""graduatedChange"" pattern=""-?[0-9,]*[0-9][0-9,]*\.?[0-9]*""", panel);
-            Assert.Matches(@"name=""graduatedChange""[^>]* data-signed [^>]*required data-requires=""graduated-withdrawals""", panel);
-            Assert.Contains(@"name=""graduatedDate""", panel);
-            Assert.Contains(@"name=""graduatedYear""", panel);
-            Assert.All(new[] { "graduated-when", "graduated-running", "graduated-result" }, line => Assert.Contains($@"class=""subgroup-hint {line}""", panel));
+            string panel = Regex.Match(html, @"id=""panel-phases""(.*?)(?=<div class=""tab-panel)", RegexOptions.Singleline).Groups[1].Value;
+            string events = panel[panel.IndexOf(@"<section class=""events""", StringComparison.Ordinal)..];
+            string phases = panel[..^events.Length];
+            Assert.Equal(new[] { "working", "goGo", "slowGo", "laterLife" }, Regex.Matches(phases, @"data-phase=""(\w+)""").Select(m => m.Groups[1].Value));
+            Assert.Contains(@"name=""slowGoAge"" value=""75""", phases);
+            Assert.Contains(@"name=""laterLifeAge"" value=""85""", phases);
+            Assert.DoesNotContain("data-requires", phases);
+            Assert.DoesNotContain("paid-badge", phases);
 
-            int plan = html.IndexOf("<script src=\"graduated-plan.js\"></script>");
-            Assert.True(plan >= 0 && plan < html.IndexOf("<script src=\"optimal.js\"></script>"));
+            Assert.Contains(@"<span class=""paid-badge"" data-feature=""graduated-withdrawals"" hidden></span>", events);
+            Assert.Matches(@"id=""event-add"" data-requires=""graduated-withdrawals""", events);
+            Assert.Matches(@"id=""event-kind""[^>]*data-requires=""graduated-withdrawals""", events);
+            Assert.Contains(@"<div class=""event-rows"" id=""event-rows""></div>", events);
+            foreach (var (kind, fields, future) in new[]
+            {
+                ("mortgage", new[] { "eventDate", "eventChange", "eventFutureDollars" }, true),
+                ("medicare", new[] { "eventPremium", "eventCosts", "eventFutureDollars" }, false),
+                ("other", new[] { "eventName", "eventDate", "eventChange", "eventFutureDollars" }, false)
+            })
+            {
+                Assert.Contains($@"<option value=""{kind}""", events);
+                string row = Regex.Match(events, $@"<template id=""event-{kind}-template"">(.*?)</template>", RegexOptions.Singleline).Groups[1].Value;
+                Assert.Equal(fields, Regex.Matches(row, @"<input [^>]*name=""(\w+)""").Select(m => m.Groups[1].Value));
+                Assert.All(Regex.Matches(row, "<input [^>]*>"), input => Assert.Contains(@"data-requires=""graduated-withdrawals""", input.Value));
+                // A mortgage's dollars are the day's own; the others' are today's
+                Assert.Equal(future, Regex.IsMatch(row, @"name=""eventFutureDollars"" checked"));
+            }
+            Assert.Contains($@"maxlength=""{SpendingEventRequest.MaxNameLength}""", events);
 
-            string optimal = await GetAsync("/optimal.js");
-            Assert.Contains("withdrawalChanges: Paywall.can('graduated-withdrawals') ? readChanges() : []", optimal);
-            Assert.Contains("withdrawalChanges: GraduatedPlan.totals(startMonthly(r), changesOf(q))", optimal);
-            Assert.Contains("setWithdrawalChanges(h.withdrawalChanges ?? [])", await GetAsync("/app.js"));
-            // A signed money field keeps its minus while typing; others drop it as before
+            int shared = html.IndexOf("<script src=\"spending-events.js\"></script>");
+            Assert.True(shared > html.IndexOf("<script src=\"life-phases.js\"></script>") && shared < html.IndexOf($"<script src=\"{script[1..]}\"></script>"));
+            Assert.Contains("spendingEvents: SpendingEvents.read()", await GetAsync(script));
+            Assert.Contains($"const MAX_EVENTS = {Core.SpendingEvent.MaxEvents};", await GetAsync("/spending-events.js"));
+            Assert.Contains($"const MAX_EVENTS = {Core.SpendingEvent.MaxEvents};", await GetAsync("/scenario-link.js"));
+            // A signed money field keeps its minus while typing; others drop it
             Assert.Contains("input.dataset.signed !== undefined", await GetAsync("/inputs.js"));
+        }
+
+        // The Medicare estimate's amounts are the model's
+        [Theory]
+        [InlineData("/index.html")]
+        [InlineData("/optimal.html")]
+        public async Task LifePhases_MedicareEstimate_MatchesTheModel(string path)
+        {
+            static string Dollars(double amount) => amount.ToString("0.00##", CultureInfo.InvariantCulture).Replace(".00", "");
+            Assert.Contains(
+                $@"data-part-b=""{Dollars(Core.MedicareCosts.PartB)}"" data-part-d=""{Dollars(Core.MedicareCosts.PartD)}"" data-supplement=""{Dollars(Core.MedicareCosts.Supplement)}""",
+                await GetAsync(path));
         }
 
         [Fact]
@@ -185,9 +217,9 @@ namespace MonteCarloSimulation.Web.Tests
         {
             string html = await GetAsync("/optimal.html");
 
-            // The runner's tabs, in order (Graduated Withdrawals since #156, its rows changes rather than totals); the first is selected
+            // The runner's tabs, in order (Life Phases the same on both pages); the first is selected
             var tabs = Regex.Matches(html, @"role=""tab"" id=""(tab-\w+)"" aria-controls=""(panel-\w+)"" aria-selected=""(\w+)""");
-            Assert.Equal(new[] { "tab-demographics", "tab-assets", "tab-money", "tab-income", "tab-employment", "tab-graduated", "tab-annuity" }, tabs.Select(m => m.Groups[1].Value));
+            Assert.Equal(new[] { "tab-demographics", "tab-assets", "tab-money", "tab-income", "tab-employment", "tab-phases", "tab-annuity" }, tabs.Select(m => m.Groups[1].Value));
             Assert.Equal(new[] { "true", "false", "false", "false", "false", "false", "false" }, tabs.Select(m => m.Groups[3].Value));
             // The Annuity tab is Plus: a pill in its label, only to look at (the tab is already a button); its text in a
             // span, so switching language doesn't replace the pill
@@ -274,12 +306,11 @@ namespace MonteCarloSimulation.Web.Tests
 
             // Seven tabs, in order, each controlling its panel (Annuity last); the first is selected
             var tabs = Regex.Matches(html, @"role=""tab"" id=""(tab-\w+)"" aria-controls=""(panel-\w+)"" aria-selected=""(\w+)""");
-            Assert.Equal(new[] { "tab-demographics", "tab-assets", "tab-money", "tab-income", "tab-employment", "tab-graduated", "tab-annuity" }, tabs.Select(m => m.Groups[1].Value));
+            Assert.Equal(new[] { "tab-demographics", "tab-assets", "tab-money", "tab-income", "tab-employment", "tab-phases", "tab-annuity" }, tabs.Select(m => m.Groups[1].Value));
             Assert.Equal(new[] { "true", "false", "false", "false", "false", "false", "false" }, tabs.Select(m => m.Groups[3].Value));
-            // The Annuity and Graduated Withdrawals tabs are Plus: a pill in each label, only to look at (the tab is already
+            // The Annuity tab is Plus: a pill in its label, only to look at (the tab is already
             // a button); its text in a span, so switching language doesn't replace the pill
             Assert.Matches(@"id=""tab-annuity""[^>]*><span data-i18n=""runner.tab.annuity"">[^<]*</span> <span class=""paid-badge tab-badge"" data-feature=""annuity"" data-display-only hidden></span></button>", html);
-            Assert.Matches(@"id=""tab-graduated""[^>]*><span data-i18n=""runner.tab.graduated"">[^<]*</span> <span class=""paid-badge tab-badge"" data-feature=""graduated-withdrawals"" data-display-only hidden></span></button>", html);
             foreach (Match tab in tabs)
                 Assert.True(HasId(html, tab.Groups[2].Value));
 
@@ -304,15 +335,6 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.All(new[] { "annuityMonthlyAmount", "annuityInvestment", "annuityPaidWith", "annuityPurchaseDate", "annuityType", "annuityStartDate", "annuityCola", "annuitySex" },
                 name => Assert.Contains($@"name=""{name}""", Panel("panel-annuity")));
             Assert.Contains(@"id=""annuity-add""", Panel("panel-annuity"));
-            // Graduated Withdrawals: its rows' fields in their template (app.js numbers them), Add to make one, a badge spot
-            // that stays visible once enabled, and no rows to start
-            string graduated = Panel("panel-graduated");
-            Assert.All(new[] { "graduatedAmount", "graduatedYear" }, name => Assert.Contains($@"name=""{name}""", graduated));
-            Assert.Contains(@"<template id=""graduated-row-template"">", graduated);
-            // #153: each row's date field, a paid input like the rest, before its years field
-            Assert.Matches(@"<input type=""date"" name=""graduatedDate""[^>]*required data-requires=""graduated-withdrawals"">[\s\S]*name=""graduatedYear""", graduated);
-            Assert.Contains(@"<span class=""paid-badge"" data-feature=""graduated-withdrawals"" hidden></span>", graduated);
-            Assert.Matches(@"<div class=""graduated-rows"" id=""graduated-rows""></div>", graduated);
 
             // Asset Classes: each class's allocation (60/30/10), return and std. dev. (8/19, 4.5/4, 3.5/1),
             // and the stock-bond correlation (0.1)
@@ -534,8 +556,6 @@ namespace MonteCarloSimulation.Web.Tests
             {
                 // A Free visitor can't add an annuity: Add annuity is locked (paywall.js disables a locked button)
                 Assert.Matches(@"id=""annuity-add"" data-requires=""annuity""", html);
-                // Nor a withdrawal change
-                Assert.Matches(@"id=""graduated-add"" data-requires=""graduated-withdrawals""", html);
                 Assert.Matches(@"name=""annuityCola""[^>]*data-requires=""annuity-cola"" data-free-value=""false""", html);
             }
             // Both pages: the annuitant's gender (Pro) locks at Male
@@ -923,7 +943,7 @@ namespace MonteCarloSimulation.Web.Tests
             // The link's format lives in scenario-link.js, loaded before the page script
             int link = html.IndexOf(@"<script src=""scenario-link.js"">");
             Assert.InRange(link, 1, html.IndexOf(@"<script src=""app.js"">"));
-            Assert.Contains("ScenarioLink.encode(view.request)", script);
+            Assert.Contains("ScenarioLink.encode(view.request, view.phaseAges)", script);
             // Opened once the locks are on, so a Free visitor's locked inputs keep their Free values
             Assert.Contains("Paywall.ready.then(applySharedScenario);", script);
             Assert.Contains("&shared=1&return=", script);
@@ -1101,12 +1121,12 @@ namespace MonteCarloSimulation.Web.Tests
                 var names = Regex.Matches(html, @"<input type=""date"" name=""([a-zA-Z]+)""").Select(m => m.Groups[1].Value).ToList();
                 Assert.NotEmpty(names);
                 Assert.All(names, name => Assert.Contains(name, kinds));
-                Assert.Matches(@"<script src=""date-fields.js""></script>\s*<script src=""inputs.js""></script>", html);
+                Assert.Matches(@"<script src=""date-fields.js""></script>\s*<script src=""life-phases.js""></script>\s*<script src=""inputs.js""></script>", html);
                 Assert.Contains("Inputs.initDateFields(", await GetAsync(script));
             }
-            Assert.Equal(8, Regex.Matches(await GetAsync("/index.html"), @"<input type=""date""").Count);
-            // Plan start, Birthdate, Job start and end, and the Graduated Withdrawals row template's date (#156)
-            Assert.Equal(5, Regex.Matches(await GetAsync("/optimal.html"), @"<input type=""date""").Count);
+            Assert.Equal(9, Regex.Matches(await GetAsync("/index.html"), @"<input type=""date""").Count);
+            // Plan start, Birthdate, Job start and end, and the two event templates with a date (#167)
+            Assert.Equal(6, Regex.Matches(await GetAsync("/optimal.html"), @"<input type=""date""").Count);
         }
 
         // The first year the plan may start: the page's ranges and the server's rule agree

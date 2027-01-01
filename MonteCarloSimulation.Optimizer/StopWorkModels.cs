@@ -3,7 +3,7 @@ namespace MonteCarloSimulation.Optimizer
     // How many more years of work does this monthly spend need (StopWorkSolver)? Inputs are the household as the Scenario
     // runner's Optimize takes it: its job's pay and start date are used and the job's end date ignored, since that's what
     // is solved for, and its survival range isn't read. MonthlySpend is today's dollars a month from the plan start (the
-    // starting amount: graduated withdrawals move with it as in Optimize), SurvivalTarget a percent, decimals allowed.
+    // starting amount: spending events keep their own dollars, as in Optimize), SurvivalTarget a percent, decimals allowed.
     public sealed record StopWorkQuestion(OptimizationInputs Inputs, double MonthlySpend, double SurvivalTarget = StopWorkSolver.DefaultTarget);
 
     // Years: that many more years are needed. StopNow: affordable without any work in the plan. NotReachable: not

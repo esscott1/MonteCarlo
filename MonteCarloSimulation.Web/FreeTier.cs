@@ -72,16 +72,14 @@ namespace MonteCarloSimulation.Web
             return errors;
         }
 
-        // The Graduated Withdrawals tab is Plus, on the Scenario runner and the Optimal page: every row is refused without it
-        public static Dictionary<string, string> LockedWithdrawalChanges(RunRequest request, Access access) =>
-            LockedWithdrawalChanges(request.WithdrawalChanges, access);
-
-        public static Dictionary<string, string> LockedWithdrawalChanges(IReadOnlyList<WithdrawalChangeRequest> rows, Access access)
+        // The Life Phases tab's events are Plus, on the Scenario runner and the Spending Optimizer: each is refused without
+        // it. The phases are only names, and never sent.
+        public static Dictionary<string, string> LockedSpendingEvents(IReadOnlyList<SpendingEventRequest> rows, Access access)
         {
             var errors = new Dictionary<string, string>();
             if (access.Can(Features.GraduatedWithdrawals)) return errors;
             for (int i = 0; i < rows.Count; i++)
-                errors[$"withdrawalChanges[{i}]"] = "Life Phases is a Plus feature.";
+                errors[$"spendingEvents[{i}]"] = "Life Phases events are a Plus feature.";
             return errors;
         }
 

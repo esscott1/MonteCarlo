@@ -75,10 +75,9 @@ for (const p of PAGES) {
         test('the job, the life phases and the last year money can arrive follow the default', async ({ plusPage: page }) => {
             await at(page, '2027-03-15');
             await p.open(page);
-            await openTab(page, 'tab-graduated');
-            await page.locator('#graduated-add').click();
-            const years = Number(await field(page, 'graduatedYear0').inputValue());
-            await expect(field(page, 'graduatedDate0')).toHaveValue(`${2027 + years}-01-01`);
+            await openTab(page, 'tab-phases');
+            await page.locator('#event-add').click();
+            await expect(field(page, 'eventDate0')).toHaveAttribute('min', '2027-03-01');
 
             // To age 95 is 38 years: a plan starting March 1 ends inside its 39th calendar year; one starting January 1 has only 38
             await openTab(page, 'tab-income');

@@ -44,7 +44,7 @@ namespace MonteCarloSimulation.Core
         // earlier (Part B +81.20/+202.90/+324.60/+446.30/+487.00, Part D +14.50/+37.50/+60.40/+83.30/+91.00).
         // Source: CMS 2026 premiums (reported by Kiplinger, irmaagroup.com). The top tier starts at 500,000
         // inclusive; every other tier at "more than" its threshold - the difference doesn't matter in a
-        // continuous model.
+        // continuous model. MedicareCosts holds the same year's base premiums: update both together.
         public static readonly IReadOnlyList<IrmaaTier> MedicareIrmaaSingle2026 = new List<IrmaaTier>
         {
             new(109000, 81.20 + 14.50),

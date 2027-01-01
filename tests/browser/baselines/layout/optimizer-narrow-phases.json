@@ -1,0 +1,51 @@
+{
+  "page": "Optimizer",
+  "size": "820x1000",
+  "variant": null,
+  "tab": "phases",
+  "section": ".tabs-tile",
+  "elements": {
+    "section": {
+      "x": 0,
+      "y": 0,
+      "width": 788,
+      "height": 376.5
+    },
+    "tablist": {
+      "x": 13,
+      "y": 13,
+      "width": 762,
+      "height": 73
+    },
+    "panel": {
+      "x": 13,
+      "y": 98,
+      "width": 762,
+      "height": 266
+    },
+    "control:slowGoAge": {
+      "x": 548.5,
+      "y": 183,
+      "width": 46,
+      "height": 23.5
+    },
+    "label:slowGoAge": {
+      "x": 465,
+      "y": 183,
+      "width": 129.5,
+      "height": 23.5
+    },
+    "control:laterLifeAge": {
+      "x": 545,
+      "y": 212.5,
+      "width": 46,
+      "height": 23.5
+    },
+    "label:laterLifeAge": {
+      "x": 461.5,
+      "y": 212.5,
+      "width": 129.5,
+      "height": 23.5
+    }
+  }
+}

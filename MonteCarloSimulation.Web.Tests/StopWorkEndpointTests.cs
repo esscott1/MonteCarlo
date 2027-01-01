@@ -263,7 +263,7 @@ namespace MonteCarloSimulation.Web.Tests
                 ("stockReturn", 0.09),
                 ("annualStandardDeduction", 20_000),
                 ("moneyArrivals", new JsonArray(new JsonObject { ["amount"] = 1_000, ["years"] = 2 })),
-                ("withdrawalChanges", new JsonArray(new JsonObject { ["year"] = 3, ["amount"] = 60_000 })),
+                ("spendingEvents", new JsonArray(new JsonObject { ["kind"] = "mortgage", ["date"] = "2030-01-01", ["monthlyChange"] = -500 })),
                 ("annuities", new JsonArray(new JsonObject
                 {
                     ["monthlyAmount"] = 1_000, ["investment"] = 200_000, ["type"] = "spia", ["cola"] = true, ["paidWith"] = "afterTax", ["purchaseDate"] = "2028-01-01"
@@ -274,7 +274,7 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Equal(HttpStatusCode.Forbidden, status);
             AssertError(body, field, "The stop-work date solver is a Plus feature.");
             var errors = JsonDocument.Parse(body).RootElement.GetProperty("errors");
-            foreach (string key in new[] { "enableRothConversions", "stockReturn", "annualStandardDeduction", "moneyArrivals[0].amount", "withdrawalChanges[0]", "annuities", "annuities[0].cola" })
+            foreach (string key in new[] { "enableRothConversions", "stockReturn", "annualStandardDeduction", "moneyArrivals[0].amount", "spendingEvents[0]", "annuities", "annuities[0].cola" })
                 Assert.True(errors.TryGetProperty(key, out _), key);
         }
     }

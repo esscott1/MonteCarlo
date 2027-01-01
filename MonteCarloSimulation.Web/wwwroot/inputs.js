@@ -26,8 +26,8 @@ window.Inputs = (() => {
     // the cursor sitting after the same digit it followed before reformatting.
     // Tracks which side of the decimal point the cursor is on, since a plain
     // digit-count-before-cursor can't tell "just before the dot" apart from
-    // "just after it" and would otherwise misplace the next typed character. A field marked data-signed (the Optimizer's
-    // withdrawal changes) keeps a leading minus; every other money field drops it, as before.
+    // "just after it" and would otherwise misplace the next typed character. A field marked data-signed (a Life
+    // Phases event's change) keeps a leading minus; every other money field drops it, as before.
     function formatMoneyInputLive(input) {
         const value = input.value;
         const cursorPos = input.selectionStart ?? value.length;
@@ -474,6 +474,8 @@ window.Inputs = (() => {
         }
         updateSocialSecurityAge(form);
         refreshPlanAge(form, options.messages, how);
+        // The Life Phases tab follows the same dates, the job and the filing status
+        window.SpendingEvents?.refresh();
     }
 
     // options.facts(input): an annuity row's facts for its date fields ({ owned, purchaseDate }); options.rules: more
@@ -757,6 +759,7 @@ window.Inputs = (() => {
                 lastDay: employmentInput(form, 'EndDate').value,
             },
             standardDeduction: money('annualStandardDeduction'),
+            ...window.SpendingEvents.readForFile(),
         };
     }
 
@@ -826,6 +829,8 @@ window.Inputs = (() => {
         // The visitor's own, so it no longer follows the plan start
         start.dataset.chosen = 'true';
         employmentInput(form, 'EndDate').value = shared.job.lastDay;
+
+        if (window.SpendingEvents.fillFromFile(shared, can(window.SpendingEvents.FEATURE))) left.push('events');
         return left;
     }
 

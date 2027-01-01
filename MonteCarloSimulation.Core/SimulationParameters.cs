@@ -7,16 +7,9 @@ namespace MonteCarloSimulation.Core
         public int Iterations { get; set; }
         // Annual spending, in today's (2026) dollars.
         public double Withdrawal { get; set; }
-        // Graduated withdrawals (WithdrawalChange): from each change's model year on, its amount replaces Withdrawal
-        // until a later change. In any order. Empty: Withdrawal every year.
-        public IReadOnlyList<WithdrawalChange> WithdrawalChanges { get; set; } = [];
-        // Multiplies every changed amount. Only the Optimizer's PathSimulator sets it, to the spend it tries divided by the
-        // template's Withdrawal, so a search over the starting amount scales the whole graduated plan by one factor.
-        internal double WithdrawalChangeScale { get; set; } = 1;
-        // True (only the Optimizer sets it, through WithdrawalOffsets.Apply, for the Optimizer page's monthly changes):
-        // each change's Amount is the cumulative offset from Withdrawal, and the year spends max(0, Withdrawal + Amount),
-        // so a search over Withdrawal keeps every change at its exact dollars. The scale is then unused.
-        internal bool WithdrawalChangesAreOffsets { get; set; }
+        // Dated changes in spending (the Life Phases tab's events), each added to the year's spending from its date on
+        // (SpendingEvent). In any order. Empty: Withdrawal every year.
+        public IReadOnlyList<SpendingEvent> SpendingEvents { get; set; } = [];
         public DateOnly Birthdate { get; set; }
         // The simulation starts here: withdrawals begin on this date, and the balances below are as of it.
         public DateOnly RetirementDate { get; set; }

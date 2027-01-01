@@ -27,7 +27,7 @@ test('the constants', () => {
     assert.equal(EARLIEST, '1900-01-01');
     assert.equal(LATEST, '2200-12-31');
     assert.deepEqual(plain(KINDS), ['birthdate', 'retirementDate', 'socialSecurityStartDate', 'employmentStartDate',
-        'employmentEndDate', 'annuityPurchaseDate', 'annuityStartDate', 'graduatedDate']);
+        'employmentEndDate', 'annuityPurchaseDate', 'annuityStartDate', 'eventDate']);
 });
 
 test('plausible dates: a real yyyy-mm-dd date from 1900 through 2200', () => {
@@ -104,12 +104,11 @@ test('the purchase date: the plan start to the day before the plan ends', () => 
     assert.deepEqual(bounds('annuityPurchaseDate', { retirementDate: '0002-01-01', years: 30 }), { min: EARLIEST, max: LATEST });
 });
 
-test("a withdrawal change's date: January 1 of the plan's second calendar year to January 1 of its last year", () => {
-    assert.deepEqual(bounds('graduatedDate', { retirementDate: '2026-07-01', years: 30 }), { min: '2027-01-01', max: '2056-01-01' });
-    // A plan that ends on January 1 has no days in that year, so its last year is the one before (MoneyArrival.LastYear)
-    assert.deepEqual(bounds('graduatedDate'), { min: '2028-01-01', max: '2056-01-01' });
-    assert.deepEqual(bounds('graduatedDate', { retirementDate: '2027-01-01' }), { min: '2028-01-01', max: LATEST });
-    assert.deepEqual(bounds('graduatedDate', { retirementDate: '0002-01-01', years: 30 }), { min: EARLIEST, max: LATEST });
+test("an event's date: inside the plan, like a purchase", () => {
+    assert.deepEqual(bounds('eventDate'), { min: '2027-01-01', max: '2056-12-31' });
+    assert.deepEqual(bounds('eventDate', { retirementDate: '2027-03-15', years: 30 }), { min: '2027-03-15', max: '2057-03-14' });
+    assert.deepEqual(bounds('eventDate', { retirementDate: '2027-01-01' }), { min: '2027-01-01', max: LATEST });
+    assert.deepEqual(bounds('eventDate', { retirementDate: '0002-01-01', years: 30 }), { min: EARLIEST, max: LATEST });
 });
 
 test("a DIA's start: after its purchase and within two years of it", () => {
