@@ -445,7 +445,22 @@ window.Inputs = (() => {
             : '';
     }
 
-    // Recomputes every date field's bounds and message, Your Money's line, and Plan through age (showMessage's options)
+    // The visitor's age on the Social Security start date, beside it (the Scenario runner only), hidden while either date
+    // is empty, half typed or out of range. Runs after the dates' own checks.
+    function updateSocialSecurityAge(form) {
+        const line = form.querySelector('#ss-age');
+        if (!line) return;
+        const { birthdate, socialSecurityStartDate: start } = form.elements;
+        const age = textLoaded && [birthdate, start].every((date) => date.value && date.validity.valid)
+            ? window.DateFields.ageOn(birthdate.value, start.value) : null;
+        line.hidden = age === null;
+        if (age === null) line.textContent = '';
+        else if (age.months === 0) line.textContent = t('runner.ssAge', { years: age.years });
+        else line.textContent = t(age.months === 1 ? 'runner.ssAgeMonth' : 'runner.ssAgeMonths', age);
+    }
+
+    // Recomputes every date field's bounds and message, Your Money's line, the age at the Social Security start, and Plan
+    // through age (showMessage's options)
     function refreshDateFields(form, { left = null, quiet = false, language = false } = {}) {
         const options = dateOptionsFor(form);
         const how = { left, quiet, language };
@@ -457,6 +472,7 @@ window.Inputs = (() => {
             if (input.name === 'retirementDate') updateBalancesAsOf(form, input, bounds);
             showMessage(input, dateMessage(form, input, bounds), options.messages, how);
         }
+        updateSocialSecurityAge(form);
         refreshPlanAge(form, options.messages, how);
     }
 

@@ -224,9 +224,12 @@
                         <label><span data-i18n="runner.initialSs">Initial SS (monthly)</span>
                             <input type="text" inputmode="decimal" class="money-input" name="socialSecurityMonthlyAmount" pattern="[0-9,]*\.?[0-9]*" value="2,750" data-i18n-title="runner.ssTitle" title="Monthly benefit in today's dollars (as on your SSA statement)." required>
                         </label>
-                        <label><span data-i18n="runner.ssStart">Social Security Start</span>
-                            <input type="date" name="socialSecurityStartDate" value="2031-07-07" data-i18n-title="runner.ssStartTitle" title="Date of your first payment; between ages 62 and 70. Defaults to your 62nd birthday." required>
-                        </label>
+                        <div class="date-with-age">
+                            <label><span data-i18n="runner.ssStart">Social Security Start</span>
+                                <input type="date" name="socialSecurityStartDate" value="2031-07-07" aria-describedby="ss-age" data-i18n-title="runner.ssStartTitle" title="Date of your first payment; between ages 62 and 70. Defaults to your 62nd birthday." required>
+                            </label>
+                            <span class="subgroup-hint" id="ss-age" hidden></span>
+                        </div>
                         <p class="ss-optimize">
                             <button type="button" id="optimize-ss" class="secondary-button" aria-haspopup="dialog" aria-expanded="false" aria-controls="ss-flyout" data-i18n="runner.optimizeSs">Optimize Social Security</button>
                             <span class="paid-badge" data-feature="optimizer-full" hidden></span>

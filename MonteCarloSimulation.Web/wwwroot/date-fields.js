@@ -72,6 +72,16 @@ window.DateFields = (() => {
         return addYears(birthdate, age) > date ? age - 1 : age;
     }
 
+    // The age on a date in completed years and months ({ years, months }), or null as wholeAge. The months are added to the
+    // birthdate itself, so a short month completes on its last day and the next one on the birth day again.
+    function ageOn(birthdate, date) {
+        const years = wholeAge(birthdate, date);
+        if (years === null) return null;
+        let months = 0;
+        while (months < 11 && addMonths(birthdate, years * 12 + months + 1) <= date) months++;
+        return { years, months };
+    }
+
     // The years from the plan's start to its anniversary that falls while the visitor is this age, or null
     function yearsToAge(birthdate, start, age) {
         const from = wholeAge(birthdate, start);
@@ -151,6 +161,6 @@ window.DateFields = (() => {
     return {
         FIRST_TAX_YEAR, FIRST_PLAN_START, EARLIEST, LATEST, KINDS,
         isPlausible, addYears, addMonths, addDays, today, defaultPlanStart, range, inRange,
-        wholeAge, yearsToAge, ageAfterYears, planAgeRange,
+        wholeAge, ageOn, yearsToAge, ageAfterYears, planAgeRange,
     };
 })();

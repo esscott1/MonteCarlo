@@ -437,6 +437,19 @@ body.wide {
     gap: 0.25rem;
 }
 
+/* The Social Security start date with the visitor's age then beside it, level with the date, or under it when there's no
+   room (inputs.js updateSocialSecurityAge) */
+.date-with-age {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.25rem 0.75rem;
+}
+
+.date-with-age > .subgroup-hint {
+    padding-bottom: 0.25rem;
+}
+
 /* The Optimal page's Remove button, on its own line under the Annuity tab's status, as wide as its text */
 #annuity-remove {
     justify-self: start;
