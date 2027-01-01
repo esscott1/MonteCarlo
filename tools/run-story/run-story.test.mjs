@@ -118,7 +118,9 @@ test('the ranking runs from the soonest shortfall to the highest ending balance,
     const runs = view(4).output.result.runs;
     const shuffled = [runs[7], runs[2], runs[9], runs[0], runs[5], runs[3], runs[8], runs[1], runs[6], runs[4]];
     const before = [...shuffled];
-    assert.deepEqual(ranked(shuffled), runs);
+    const order = ranked(shuffled);
+    assert.equal(order.length, runs.length);
+    order.forEach((run, i) => assert.equal(run, runs[i]));
     assert.deepEqual(shuffled, before);
     assert.equal(at(runs, 0.5), runs[4]);
     assert.equal(at(runs, 0.1), runs[0]);

@@ -2853,3 +2853,385 @@ a.gordon-choice {
         height: auto;
     }
 }
+
+/* The chart tile's two tabs (game.js): Graph, the balance chart, and Game, one run played as a road trip */
+.tile-tabs {
+    margin-bottom: 0.6rem;
+}
+
+.tile-panel {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.tile-panel[hidden] {
+    display: none;
+}
+
+/* The Game tab's scene: sky, hills, ground and road, lighter by day and darker in dark mode */
+:root {
+    --game-sky: #dbeafe;
+    --game-hills: #bfe3c6;
+    --game-ground: #a3d3a1;
+    --game-road: #4b5563;
+    --game-dash: #f8fafc;
+    --game-sun: #fbbf24;
+    --game-smoke: #6b7280;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --game-sky: #1b2a41;
+        --game-hills: #1f3d2e;
+        --game-ground: #24492f;
+        --game-road: #0f1722;
+        --game-dash: #cbd5e1;
+        --game-sun: #e2e8f0;
+        --game-smoke: #9ca3af;
+    }
+}
+
+/* The same, when the header's toggle chose dark (theme.js) */
+:root[data-theme="dark"] {
+    --game-sky: #1b2a41;
+    --game-hills: #1f3d2e;
+    --game-ground: #24492f;
+    --game-road: #0f1722;
+    --game-dash: #cbd5e1;
+    --game-sun: #e2e8f0;
+    --game-smoke: #9ca3af;
+}
+
+.game-markets {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem;
+    margin-bottom: 0.5rem;
+}
+
+.game-markets [role="radio"] {
+    padding: 0.3rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.8rem;
+    cursor: pointer;
+}
+
+.game-markets [role="radio"][aria-checked="true"] {
+    border-color: var(--button);
+    background: var(--button);
+    color: var(--button-text);
+}
+
+.game-markets [role="radio"]:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+
+.game-scene {
+    position: relative;
+    height: 250px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+    background: var(--game-sky);
+}
+
+.game-svg {
+    display: block;
+}
+
+.game-svg text {
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 11px;
+    fill: var(--text);
+}
+
+.game-svg text.game-strong {
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.game-sky { fill: var(--game-sky); }
+.game-sun { fill: var(--game-sun); }
+.game-hills { fill: var(--game-hills); }
+.game-ground { fill: var(--game-ground); }
+.game-road { fill: var(--game-road); }
+
+.game-dashes {
+    stroke: var(--game-dash);
+    stroke-width: 3;
+    stroke-dasharray: 26 22;
+}
+
+.game-rough-road path { fill: var(--game-road); }
+.game-rough-road ellipse { fill: var(--game-sky); opacity: 0.35; }
+
+.game-post { fill: var(--muted); }
+
+.game-board {
+    fill: var(--surface);
+    stroke: var(--border);
+}
+
+.game-marker .game-board {
+    fill: var(--free);
+    stroke: none;
+}
+
+.game-marker text { fill: var(--surface); }
+
+.game-returns .game-board {
+    fill: var(--button);
+    stroke: none;
+}
+
+.game-returns text { fill: var(--button-text); }
+
+.game-flag-dark { fill: var(--text); }
+.game-flag-light { fill: var(--surface); }
+.game-warning { fill: var(--band-lower); stroke: var(--text); }
+.game-svg text.game-warning-mark { font-size: 24px; font-weight: 700; }
+.game-plus-board { fill: var(--button); }
+.game-svg text.game-plus-mark { font-size: 24px; fill: var(--button-text); }
+
+.game-body,
+.game-cabin { fill: var(--accent); }
+.game-window { fill: var(--game-sky); }
+.game-bolt { fill: var(--game-sun); }
+.game-light { fill: var(--game-sun); }
+.game-wheel { fill: var(--text); }
+.game-hub { fill: var(--border); }
+
+/* Smoke from under the hood while the road is rough; fire once the car has stopped */
+.game-smoke,
+.game-fire {
+    display: none;
+}
+
+.game-smoke circle { fill: var(--game-smoke); }
+.game-flame-outer { fill: var(--band-lower); }
+.game-flame-inner { fill: var(--game-sun); }
+
+.game-scene[data-rough="true"] .game-smoke,
+.game-scene[data-state="stopped"] .game-smoke,
+.game-scene[data-state="stopped"] .game-fire {
+    display: inline;
+}
+
+.game-scene[data-rough="true"][data-state="driving"] .game-car-body {
+    animation: game-shake 0.16s linear infinite;
+}
+
+.game-smoke circle {
+    animation: game-smoke 1.3s ease-out infinite;
+}
+
+.game-smoke circle:nth-child(2) { animation-delay: 0.4s; }
+.game-smoke circle:nth-child(3) { animation-delay: 0.8s; }
+
+.game-fire {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: game-flicker 0.35s ease-in-out infinite alternate;
+}
+
+@keyframes game-shake {
+    0% { transform: translateY(0); }
+    50% { transform: translateY(-2px); }
+    100% { transform: translateY(1px); }
+}
+
+@keyframes game-smoke {
+    0% { transform: translate(0, 0); opacity: 0.85; }
+    100% { transform: translate(-16px, -26px); opacity: 0; }
+}
+
+@keyframes game-flicker {
+    0% { transform: scale(1, 0.9); }
+    100% { transform: scale(1.06, 1.12); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .game-scene .game-car-body,
+    .game-smoke circle,
+    .game-fire {
+        animation: none !important;
+    }
+}
+
+/* Over the scene: the year the car is in, the line before the first run, and the sign the trip ends at */
+.game-year,
+.game-empty,
+.game-ending {
+    position: absolute;
+    margin: 0;
+    font-size: 0.8rem;
+}
+
+.game-year {
+    top: 0.4rem;
+    left: 0.5rem;
+    padding: 0.1rem 0.45rem;
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 600;
+}
+
+.game-empty {
+    top: 2.2rem;
+    left: 0;
+    right: 0;
+    text-align: center;
+    color: var(--text);
+}
+
+.game-ending {
+    top: 2rem;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(100% - 1.5rem);
+    padding: 0.45rem 0.7rem;
+    border: 2px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--text);
+    text-align: center;
+    box-sizing: border-box;
+}
+
+.game-ending[data-sign="finish"] { border-color: var(--positive); }
+.game-ending[data-sign="shortfall"] { border-color: var(--danger); }
+.game-ending[data-sign="plus"] { border-color: var(--button); font-weight: 600; }
+
+.game-year[hidden],
+.game-empty[hidden],
+.game-ending[hidden] {
+    display: none;
+}
+
+/* Under the scene: the charge gauge at the left, the speedometer at the right, the controls between them */
+.game-dashboard {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+}
+
+.game-gauges {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 0.75rem;
+}
+
+.game-gauges[hidden] {
+    display: none;
+}
+
+.game-gauges p {
+    margin: 0;
+}
+
+.game-speedometer {
+    text-align: right;
+}
+
+.game-gauge-main {
+    font-size: 0.95rem;
+    font-weight: 700;
+}
+
+.game-gauge-sub {
+    font-size: 0.8rem;
+    color: var(--muted);
+}
+
+.game-battery {
+    width: 130px;
+    height: 20px;
+    border: 2px solid var(--text);
+    border-radius: 4px;
+    padding: 2px;
+    box-sizing: border-box;
+    margin-bottom: 0.25rem;
+}
+
+.game-battery-fill {
+    height: 100%;
+    border-radius: 2px;
+    background: var(--positive);
+}
+
+.game-charge.recharging .game-recharge {
+    color: var(--positive);
+    font-weight: 600;
+}
+
+.game-dial {
+    width: 110px;
+    display: block;
+    margin-left: auto;
+}
+
+.game-dial-arc {
+    fill: none;
+    stroke: var(--border);
+    stroke-width: 7;
+    stroke-linecap: round;
+}
+
+.game-dial-desired {
+    stroke: var(--positive);
+    stroke-width: 4;
+}
+
+.game-dial-needle {
+    stroke: var(--text);
+    stroke-width: 3;
+    stroke-linecap: round;
+}
+
+.game-dial-hub {
+    fill: var(--text);
+}
+
+.game-speedometer.short .game-gauge-main {
+    color: var(--danger);
+}
+
+.game-controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.4rem;
+}
+
+/* Each year in words: for screen readers always, and shown when the trip moves a year at a time (reduced motion) */
+.game-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.game-stepping .game-status {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0.5rem 0 0;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+    font-size: 0.85rem;
+}
