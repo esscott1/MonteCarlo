@@ -20,6 +20,17 @@ namespace MonteCarloSimulation.Core
             RothBasis = p.InitialRothBasis
         };
 
+        public static Accounts Empty() => new();
+
+        public void CopyFrom(Accounts other)
+        {
+            Taxable = other.Taxable;
+            Brokerage = other.Brokerage;
+            BrokerageBasis = other.BrokerageBasis;
+            Roth = other.Roth;
+            RothBasis = other.RothBasis;
+        }
+
         public double Total => Taxable + Brokerage + Roth;
 
         // What the balances are worth after the tax still owed on them: Tax Deferred at 78% (income tax to come),
@@ -47,6 +58,16 @@ namespace MonteCarloSimulation.Core
             Taxable *= (1 + rate);
             Brokerage *= (1 + rate);
             Roth *= (1 + rate);
+        }
+
+        // For a run that carries on past a year that fell short (issue #187): nothing is left below $0 for the next year
+        public void FloorAtZero()
+        {
+            Taxable = Math.Max(0, Taxable);
+            Brokerage = Math.Max(0, Brokerage);
+            BrokerageBasis = Math.Clamp(BrokerageBasis, 0, Brokerage);
+            Roth = Math.Max(0, Roth);
+            RothBasis = Math.Clamp(RothBasis, 0, Roth);
         }
 
         public void WithdrawTaxable(double gross) => Taxable -= gross;

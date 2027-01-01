@@ -13,12 +13,29 @@ namespace MonteCarloSimulation.Core
         // with a choice made each year.
         public static RunSummary Simulate(
             SimulationParameters parameters, IReadOnlyList<RetirementYear> timeline, IWithdrawalStrategy strategy, Random random,
-            ConversionCeiling? conversionCeiling, out Accounts finalAccounts, ConversionSchedule? conversionSchedule = null)
+            ConversionCeiling? conversionCeiling, out Accounts finalAccounts, ConversionSchedule? conversionSchedule = null,
+            Random? afterShortfall = null)
         {
             finalAccounts = Accounts.FromParameters(parameters);
             var years = new List<RunYearDetail>(timeline.Count);
-            int? failureYear = Run(parameters, timeline, strategy, random, default, conversionCeiling, conversionSchedule, finalAccounts, years);
-            return new RunSummary { Years = years, FailureYear = failureYear };
+            var carryOn = afterShortfall is null ? null : new CarryOn(afterShortfall);
+            int? failureYear = Run(parameters, timeline, strategy, random, default, conversionCeiling, conversionSchedule, finalAccounts, years, carryOn);
+            return carryOn is null || failureYear is null
+                ? new RunSummary { Years = years, FailureYear = failureYear }
+                : new RunSummary { Years = years, FailureYear = failureYear, LaterYears = carryOn.LaterYears, ShortYears = carryOn.ShortYears };
+        }
+
+        // A run that carries on past its first short year (the Scenario runner's, issue #187): the years after it, which of
+        // its years fell short, and where the later years' returns come from. They're drawn apart from the run's own Random,
+        // which the engine shares between iterations, so every run sees the market it always did up to its first short year.
+        private sealed class CarryOn(Random random)
+        {
+            public Random Random { get; } = random;
+            public List<RunYearDetail> LaterYears { get; } = [];
+            public List<ShortYear> ShortYears { get; } = [];
+            // The balances (and annuity shares) at the start of the year being simulated, to run it again as a short year
+            public Accounts Saved { get; } = Accounts.Empty();
+            public double[]? SavedShares { get; set; }
         }
 
         // The same run, for searches that rerun a market path many times and need only its outcome: `returns` holds
@@ -76,11 +93,14 @@ namespace MonteCarloSimulation.Core
 
         // The year loop shared by both modes. Each year's return comes from `random` when given, else from `returns`;
         // `years` collects the year-by-year report when given. Returns the failure year, or null if the run survives.
+        // Without `carryOn` the run ends with its failure year; with it, the run goes on to the end of the plan, each later
+        // year reported in carryOn.LaterYears, and the failure year is the first year that fell short.
         private static int? Run(
             SimulationParameters parameters, IReadOnlyList<RetirementYear> timeline, IWithdrawalStrategy strategy,
             Random? random, ReadOnlySpan<double> returns, ConversionCeiling? conversionCeiling, ConversionSchedule? conversionSchedule,
-            Accounts accounts, List<RunYearDetail>? years)
+            Accounts accounts, List<RunYearDetail>? years, CarryOn? carryOn = null)
         {
+            int? failureYear = null;
             // Medicare IRMAA looks back two years (MedicareIrmaa.LookbackYears); the model's first two years have no
             // lookback inside it
             double magiLastYear = 0, magiTwoYearsAgo = 0;
@@ -92,31 +112,53 @@ namespace MonteCarloSimulation.Core
                 // The report keeps each asset class's return; the draws are the same either way
                 ClassReturns? classes = null;
                 double rate;
-                if (random is null)
+                var source = failureYear is null ? random : carryOn!.Random;
+                if (source is null)
                     rate = returns[retirementYear.Index];
                 else if (years is not null && parameters.AssetMix is { } mix)
                 {
-                    rate = mix.DrawReturn(random, out var drawn);
+                    rate = mix.DrawReturn(source, out var drawn);
                     classes = drawn;
                 }
                 else
-                    rate = DrawReturn(parameters, random);
+                    rate = DrawReturn(parameters, source);
                 double? lookbackMagi = retirementYear.Index >= MedicareIrmaa.LookbackYears ? magiTwoYearsAgo : null;
+                if (carryOn is not null)
+                {
+                    carryOn.Saved.CopyFrom(accounts);
+                    if (shares is not null) shares.CopyTo(carryOn.SavedShares ??= new double[shares.Length], 0);
+                }
 
                 var step = SimulateYear(
                     parameters, strategy, conversionCeiling, conversionSchedule, accounts, retirementYear,
                     BridgeNeed(parameters, timeline, retirementYear), lookbackMagi, rate, shares);
+                // Whether the year fails is judged exactly as without carrying on. A year that does is then run again from
+                // its starting balances as a short year: it takes what each account really holds, converts, harvests and
+                // contributes nothing, and leaves nothing below $0 for the next year to start from.
+                if (step.Failed && carryOn is not null)
+                {
+                    accounts.CopyFrom(carryOn.Saved);
+                    if (shares is not null) carryOn.SavedShares!.CopyTo(shares, 0);
+                    step = SimulateYear(
+                        parameters, strategy, conversionCeiling, conversionSchedule, accounts, retirementYear,
+                        BridgeNeed(parameters, timeline, retirementYear), lookbackMagi, rate, shares, shortYear: true);
+                    accounts.FloorAtZero();
+                }
                 magiTwoYearsAgo = magiLastYear;
                 magiLastYear = step.Magi;
-                years?.Add(Report(retirementYear, rate, classes, step, accounts, shares));
+                (failureYear is null ? years : carryOn!.LaterYears)?.Add(Report(retirementYear, rate, classes, step, accounts, shares));
 
                 // A run fails the instant any bucket (or the total) goes negative, or the eligible buckets
                 // can't cover the year's need - even while age-locked money keeps the total positive.
                 if (step.Failed)
-                    return retirementYear.Index;
+                {
+                    if (carryOn is null) return retirementYear.Index;
+                    failureYear ??= retirementYear.Index;
+                    carryOn.ShortYears.Add(new ShortYear(retirementYear.Index, step.Spent));
+                }
             }
 
-            return null;
+            return failureYear;
         }
 
         // What one year did, for the report: everything Report needs that the balances don't show.
@@ -139,13 +181,18 @@ namespace MonteCarloSimulation.Core
             bool Failed)
         {
             public double Magi => OrdinaryIncome + RealizedGains + HarvestedGains;
+
+            // What the year actually spent: its planned spending less whatever of the year's need (spending plus any
+            // Medicare surcharge, which is paid first) its income and withdrawals left unmet
+            public double Spent => Math.Max(0, Spending - Math.Max(0, Rmd.Need - Plan.NetTaxable - Plan.NetBrokerage - Plan.Roth));
         }
 
         // Advances the balances through one year. Everything that changes the run's state happens here; Report only
         // describes it.
         private static YearStep SimulateYear(
             SimulationParameters parameters, IWithdrawalStrategy strategy, ConversionCeiling? conversionCeiling, ConversionSchedule? conversionSchedule,
-            Accounts accounts, RetirementYear year, double bridgeNeed, double? lookbackMagi, double rate, double[]? shares)
+            Accounts accounts, RetirementYear year, double bridgeNeed, double? lookbackMagi, double rate, double[]? shares,
+            bool shortYear = false)
         {
             // Today's-dollar inputs, inflated to this calendar year. Spending and returns are prorated for a partial
             // year; the tax year's deduction and brackets are not (they're annual). Social Security counts the
@@ -207,16 +254,25 @@ namespace MonteCarloSimulation.Core
             var plan = strategy.Plan(new WithdrawalContext(
                 rmd.Need, baseOrdinaryIncome, taxYear,
                 accounts.EligibleTaxable(ageEligible), accounts.Brokerage, accounts.BrokerageGainFraction, accounts.EligibleRoth(ageEligible)));
+            // A short year of a run that carries on takes no more from an account than it holds (after a loss, Roth can hold
+            // less than its basis)
+            if (shortYear)
+                plan = plan.Capped(new WithdrawalContext(
+                    rmd.Need, baseOrdinaryIncome, taxYear,
+                    accounts.EligibleTaxable(ageEligible), accounts.Brokerage, accounts.BrokerageGainFraction,
+                    Math.Min(accounts.Roth, accounts.EligibleRoth(ageEligible))));
 
             accounts.WithdrawTaxable(plan.GrossTaxable);
             accounts.SellBrokerage(plan.GrossBrokerage);
             accounts.WithdrawRoth(plan.Roth);
+            // A short year makes no conversion, harvest or Roth contribution: the run no longer ends there, and a conversion
+            // lands in Roth as basis, which would open locked money to the years after
 
             // The RMD itself is never converted: the conversion fills on top of it. A schedule picks this year's ceiling.
             var ceiling = !parameters.EnableRothConversions ? null
                 : conversionSchedule is null ? conversionCeiling
                 : conversionSchedule(year, accounts);
-            var conversion = ceiling is not null
+            var conversion = ceiling is not null && !shortYear
                 ? RothConversion.Apply(accounts, taxYear, baseOrdinaryIncome + plan.GrossTaxable, plan.RealizedGains, ceiling,
                     new ConversionFunding(parameters.ConversionTaxFunding, ageEligible, bridgeNeed))
                 : RothConversion.None;
@@ -238,7 +294,7 @@ namespace MonteCarloSimulation.Core
             // app's rule) a Brokerage sale while its gains are taxed at 0%, those gains joining the year's. Not in a year
             // that has already failed.
             var contribution = wage.Gross > 0 && parameters.RothContributions != RothContributionRule.None
-                && !plan.IsShortfall && !purchase.Short && !accounts.AnyNegative
+                && !shortYear && !plan.IsShortfall && !purchase.Short && !accounts.AnyNegative
                 ? RothContributionYear.Contribute(accounts, year, taxYear, wage.Gross,
                     wage.Surplus + ss.Surplus + annuity.Surplus + rmd.Surplus, ordinaryIncome, conversion.Amount, realizedGains,
                     parameters.RothContributions)
@@ -246,7 +302,7 @@ namespace MonteCarloSimulation.Core
             if (contribution.SaleGains != 0) realizedGains += contribution.SaleGains;
 
             // Leftover 0% room: realize more gains tax-free by selling and rebuying (a basis step-up, no cash)
-            double harvestedGains = strategy.HarvestsZeroRateGains
+            double harvestedGains = strategy.HarvestsZeroRateGains && !shortYear
                 ? GainHarvest.Apply(accounts, taxYear, ordinaryIncome, realizedGains)
                 : 0;
 
@@ -273,7 +329,7 @@ namespace MonteCarloSimulation.Core
 
             return new YearStep(
                 spending, irmaa, wage, ss, annuity, rmd, periodRate, taxableStartOfYear, plan, conversion, ordinaryIncome, realizedGains, harvestedGains,
-                purchase, contribution, Failed: accounts.AnyNegative || plan.IsShortfall || purchase.Short);
+                purchase, contribution, Failed: shortYear || accounts.AnyNegative || plan.IsShortfall || purchase.Short);
         }
 
         // The year-by-year report for a year SimulateYear just advanced: `accounts` hold its year-end balances.
@@ -371,6 +427,7 @@ namespace MonteCarloSimulation.Core
                 AnnuityTax = annuity.Tax,
                 AnnuityPayments = purchases.Payments,
                 AnnuityIncomeEach = purchases.IncomeEach,
+                AnnuityPaymentsEach = purchases.PaymentsEach,
                 AnnuityPurchasedEach = purchases.PurchasedEach,
                 AnnuityPurchaseShareEach = purchases.ShareEach,
                 AnnuityPurchaseTax = purchase.Tax,
@@ -392,15 +449,16 @@ namespace MonteCarloSimulation.Core
 
         // The year's annuity figures for the report: none without annuities, else each annuity's payments at the share this
         // run bought, and the price each purchase paid this year.
-        private readonly record struct Purchases(int Payments, AmountList IncomeEach, AmountList PurchasedEach, AmountList ShareEach)
+        private readonly record struct Purchases(int Payments, AmountList IncomeEach, AmountList PaymentsEach, AmountList PurchasedEach, AmountList ShareEach)
         {
             public static Purchases For(RetirementYear year, double[]? shares)
             {
                 if (year.Planned is not { } planned || shares is null)
-                    return new Purchases(0, AmountList.Empty, AmountList.Empty, AmountList.Empty);
+                    return new Purchases(0, AmountList.Empty, AmountList.Empty, AmountList.Empty, AmountList.Empty);
 
                 int count = planned.Income.Length, payments = 0;
                 var income = new double[count];
+                var paid = new double[count];
                 var purchased = new double[count];
                 var share = new double[count];
                 for (int i = 0; i < count; i++)
@@ -408,7 +466,11 @@ namespace MonteCarloSimulation.Core
                     if (shares[i] > 0)
                     {
                         income[i] = planned.Income[i].Income * shares[i];
-                        if (planned.Income[i].Income > 0) payments = Math.Max(payments, planned.Income[i].Payments);
+                        if (planned.Income[i].Income > 0)
+                        {
+                            payments = Math.Max(payments, planned.Income[i].Payments);
+                            paid[i] = planned.Income[i].Payments;
+                        }
                     }
                 }
                 foreach (var scheduled in planned.Purchases)
@@ -416,7 +478,7 @@ namespace MonteCarloSimulation.Core
                     purchased[scheduled.AnnuityIndex] += shares[scheduled.AnnuityIndex] * scheduled.Price;
                     share[scheduled.AnnuityIndex] = shares[scheduled.AnnuityIndex];
                 }
-                return new Purchases(payments, new AmountList(income), new AmountList(purchased), new AmountList(share));
+                return new Purchases(payments, new AmountList(income), new AmountList(paid), new AmountList(purchased), new AmountList(share));
             }
         }
 
