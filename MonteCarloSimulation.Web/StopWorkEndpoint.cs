@@ -17,7 +17,7 @@ namespace MonteCarloSimulation.Web
             var locked = FreeTier.LockedStopWork(request, access);
             foreach (var (key, message) in FreeTier.LockedInputs(request, access, freeDefaults)) locked[key] = message;
             foreach (var (key, message) in FreeTier.LockedAnnuity(request, access)) locked[key] = message;
-            foreach (var (key, message) in FreeTier.LockedWithdrawalChanges(request, access)) locked[key] = message;
+            foreach (var (key, message) in FreeTier.LockedSpendingEvents(request.SpendingEvents, access)) locked[key] = message;
             if (locked.Count > 0) return FreeTier.Refused(locked);
             FreeTier.SplitAccounts(request, access, freeDefaults);
 

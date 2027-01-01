@@ -12,7 +12,7 @@ window.DateFields = (() => {
     const LATEST = '2200-12-31';
     // Every date field, by its name without a row's index
     const KINDS = ['birthdate', 'retirementDate', 'socialSecurityStartDate', 'employmentStartDate', 'employmentEndDate',
-        'annuityPurchaseDate', 'annuityStartDate', 'graduatedDate'];
+        'annuityPurchaseDate', 'annuityStartDate', 'eventDate'];
 
     // A complete yyyy-mm-dd date that exists, with a year from 1900 through 2200. While a visitor types, a date field can
     // hold a year such as 0002 for a moment; only a plausible date is followed, looked up or used for a range.
@@ -136,16 +136,9 @@ window.DateFields = (() => {
             case 'employmentEndDate':
                 return { min: bound(start && addDays(start, 1), EARLIEST), max: end ?? LATEST };
             case 'annuityPurchaseDate':
+            case 'eventDate':
+                // Inside the plan: from its start to the day before it ends
                 return { min: start ?? EARLIEST, max: bound(end && addDays(end, -1), LATEST) };
-            case 'graduatedDate': {
-                // A Graduated Withdrawals change starts on January 1 of year 1 to the plan's last model year: the plan end's
-                // year, or the year before when the plan ends on January 1 (MoneyArrival.LastYear)
-                const lastYear = end && Number(end.slice(0, 4)) - (end.endsWith('-01-01') ? 1 : 0);
-                return {
-                    min: bound(start && `${Number(start.slice(0, 4)) + 1}-01-01`, EARLIEST),
-                    max: bound(end && `${lastYear}-01-01`, LATEST),
-                };
-            }
             case 'annuityStartDate': {
                 const bought = isPlausible(facts.purchaseDate) ? facts.purchaseDate : null;
                 return { min: bound(bought && addDays(bought, 1), EARLIEST), max: bound(bought && addYears(bought, 2), LATEST) };

@@ -221,7 +221,7 @@ namespace MonteCarloSimulation.Optimizer.Tests
         }
 
         public static TheoryData<string> Variants => new(
-            "job starts later", "graduated", "married", "several arrivals", "one planned", "three planned", "one replaced", "too young to buy", "mid-year start");
+            "job starts later", "events", "married", "several arrivals", "one planned", "three planned", "one replaced", "too young to buy", "mid-year start");
 
         // A shorter plan than the main household's, with its money arriving sooner, so running every year stays quick
         private static SimulationParameters ShortHousehold()
@@ -241,8 +241,8 @@ namespace MonteCarloSimulation.Optimizer.Tests
                 case "job starts later":
                     t.Employment = new Employment(10_000, new DateOnly(2029, 6, 1), new DateOnly(2035, 1, 1));
                     break;
-                case "graduated":
-                    t.WithdrawalChanges = [new WithdrawalChange(3, 72_000), new WithdrawalChange(6, 60_000)];
+                case "events":
+                    t.SpendingEvents = [new SpendingEvent(new DateOnly(2030, 1, 1), -6_000, true), new SpendingEvent(new DateOnly(2033, 5, 1), 9_000, false)];
                     break;
                 case "married":
                     t.FilingStatus = FilingStatus.MarriedJoint;

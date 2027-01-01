@@ -14,7 +14,7 @@ const SIZES = {
     narrow: { width: 820, height: 1000 },
 };
 
-const TABS = ['demographics', 'assets', 'money', 'income', 'employment', 'graduated', 'annuity'];
+const TABS = ['demographics', 'assets', 'money', 'income', 'employment', 'phases', 'annuity'];
 
 const pages = [
     {
@@ -37,7 +37,7 @@ async function show(page, p, size, variant) {
 function fieldTargets(fields, filter) {
     const targets = {};
     for (const entry of fields.filter(filter)) {
-        const name = entry.name.replace('{i}', '0');
+        const name = entry.name.replace('{i}', String(entry.at ?? 0));
         const control = `[name="${name}"]`;
         targets[`control:${name}`] = control;
         targets[`label:${name}`] = { selector: control, closest: 'label' };

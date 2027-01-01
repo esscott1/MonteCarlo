@@ -1,6 +1,6 @@
 // Checks the Scenario runner's shared links (wwwroot/scenario-link.js; run by ci.yml: node --test): a request survives
 // the round trip, a damaged link is refused whole, each version's order never drifts (version 1 links still open, as
-// one row each, version 1 and 2 links with no job, and versions 1 to 3 with no withdrawal changes), and the paid
+// one row each, version 1 and 2 links with no job, and versions 1 to 4 with no events), and the paid
 // features a link's inputs use follow the server's Free-tier rules.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -28,7 +28,9 @@ const pageDefaults = {
     moneyArrivals: [{ amount: 1000000, years: 10, kind: 'afterTax' }],
     annuities: [],
     employment: null,
-    withdrawalChanges: [],
+    spendingEvents: [],
+    // Not part of a request: encode takes them beside it, and decode gives them with it
+    phaseAges: { slowGoAge: 75, laterLifeAge: 85 },
 };
 
 // A job: $9,500 a month from the plan start to the last day of June 2031
@@ -68,19 +70,25 @@ const oldRows = { ...rows, annuities: [rows.annuities[1]] };
 
 const toBase64Url = (text) => btoa(text).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 // Rebuilds a hash of a version from its values, so a test can damage one
-const hashOf = (values, version = 4) => `s=${version}.${toBase64Url(values.join('~'))}`;
+const hashOf = (values, version = 5) => `s=${version}.${toBase64Url(values.join('~'))}`;
 const valuesOf = (hash) => atob(hash.slice(4).replaceAll('-', '+').replaceAll('_', '/')).split('~');
 
 // The version-1 link of the page's defaults, made before version 2 (pinned: its order never changes)
 const PINNED_V1 = 's=1.NDB-MjB-ODAwMH4xOTY5MDcwN34yMDI3MDEwMX5zfjEwMDAwMDB-MTUwMDB-NTAwMH4xMDAwMDB-MzAwMDAwfjF-Mjc1MH4yMDMxMDcwN34xMDAwMDAwfjEwfjE2MDAwfjYwfjMwfjEwfjh-MTl-NC41fjR-My41fjF-MC4xfjA';
 // The version-3 link of rows with a job, written before #159 (pinned: its order never changes)
 const PINNED_V3 = 's=3.NDB-MjB-ODAwMH4xOTY5MDcwN34yMDI3MDEwMX5zfjEwMDAwMDB-MTUwMDB-NTAwMH4xMDAwMDB-MzAwMDAwfjF-Mjc1MH4yMDMxMDcwN34xNjAwMH42MH4zMH4xMH44fjE5fjQuNX40fjMuNX4xfjAuMX4yfjEwMDAwMDB-MTB-YX4zNTAwMDB-NH50fjJ-MjYwMH40MDAwMDB-c35-MX4wfjJ-b35-MTgwMC41fjI1MDAwMH5kfjIwMjkwMzE1fjB-MX4yfmJ-MjAyODA2MDF-OTUwMH4yMDI3MDEwMX4yMDMxMDYzMA';
-// Two withdrawal changes, in the page's order: $6,500 a month from year 15, then $8,000 from year 5
-const changes = [{ year: 15, amount: 6500 * 12 }, { year: 5, amount: 8000 * 12 }];
+// One event of each kind; the name holds what a link must escape
+const events = [
+    { kind: 'mortgage', date: '2036-05-01', monthlyChange: -500, futureDollars: true },
+    { kind: 'medicare', date: '2034-07-01', premium: 1400, costs: 432, futureDollars: false },
+    { kind: 'other', date: '2030-01-01', monthlyChange: 300.5, name: 'Año ~ viajes ✈️', futureDollars: false },
+];
 // The version-4 link of rows with a job and the two changes, written before #159: owned and Brokerage letters (pinned)
 const PINNED_V4_OLD = 's=4.NDB-MjB-ODAwMH4xOTY5MDcwN34yMDI3MDEwMX5zfjEwMDAwMDB-MTUwMDB-NTAwMH4xMDAwMDB-MzAwMDAwfjF-Mjc1MH4yMDMxMDcwN34xNjAwMH42MH4zMH4xMH44fjE5fjQuNX40fjMuNX4xfjAuMX4yfjEwMDAwMDB-MTB-YX4zNTAwMDB-NH50fjJ-MjYwMH40MDAwMDB-c35-MX4wfjJ-b35-MTgwMC41fjI1MDAwMH5kfjIwMjkwMzE1fjB-MX4yfmJ-MjAyODA2MDF-OTUwMH4yMDI3MDEwMX4yMDMxMDYzMH4yfjY1MDB-MTV-ODAwMH41';
-// The version-4 link of rows with a job and the two changes as written since #159 (pinned: its order never changes)
+// The version-4 link of rows with a job and two spending changes as written from #159 to #167 (pinned: its order never changes)
 const PINNED_V4 = 's=4.NDB-MjB-ODAwMH4xOTY5MDcwN34yMDI3MDEwMX5zfjEwMDAwMDB-MTUwMDB-NTAwMH4xMDAwMDB-MzAwMDAwfjF-Mjc1MH4yMDMxMDcwN34xNjAwMH42MH4zMH4xMH44fjE5fjQuNX40fjMuNX4xfjAuMX4yfjEwMDAwMDB-MTB-YX4zNTAwMDB-NH50fjJ-MjYwMH40MDAwMDB-c35-MX4wfjJ-dH4yMDI3MDEwMX4xODAwLjV-MjUwMDAwfmR-MjAyOTAzMTV-MH4xfjJ-YX4yMDI4MDYwMX45NTAwfjIwMjcwMTAxfjIwMzEwNjMwfjJ-NjUwMH4xNX44MDAwfjU';
+// The version-5 link of rows with a job, ages 72 and 88 and the events (pinned: its order never changes)
+const PINNED_V5 = 's=5.NDB-MjB-ODAwMH4xOTY5MDcwN34yMDI3MDEwMX5zfjEwMDAwMDB-MTUwMDB-NTAwMH4xMDAwMDB-MzAwMDAwfjF-Mjc1MH4yMDMxMDcwN34xNjAwMH42MH4zMH4xMH44fjE5fjQuNX40fjMuNX4xfjAuMX4yfjEwMDAwMDB-MTB-YX4zNTAwMDB-NH50fjJ-MjYwMH40MDAwMDB-c35-MX4wfjJ-dH4yMDI3MDEwMX4xODAwLjV-MjUwMDAwfmR-MjAyOTAzMTV-MH4xfjJ-YX4yMDI4MDYwMX45NTAwfjIwMjcwMTAxfjIwMzEwNjMwfjcyfjg4fjN-bX4yMDM2MDUwMX4xfi01MDB-ZH4yMDM0MDcwMX4wfjE0MDB-NDMyfm9-MjAzMDAxMDF-MH4zMDAuNX5BJUMzJUIxbyUyMCU3RSUyMHZpYWplcyUyMCVFMiU5QyU4OCVFRiVCOCU4Rg';
 // Version 1 with its annuity: the flag set and the annuity's values after it
 const v1WithAnnuity = (annuityValues) => hashOf([...valuesOf(PINNED_V1).slice(0, -1), '1', ...annuityValues], 1);
 
@@ -100,42 +108,70 @@ test('a request survives the round trip, with 0 to 3 arrivals and 0 to 3 annuiti
         { ...pageDefaults, employment: job },
         { ...rows, employment: { ...job, monthlyGross: 12000.5 } },
         { ...pageDefaults, moneyArrivals: [], employment: job },
-        ...[1, 2, 5].map((n) => ({ ...pageDefaults, withdrawalChanges: [1, 2, 3, 4, 5].slice(0, n).map((y) => ({ year: y * 6, amount: (7000 + y * 250.5) * 12 })) })),
-        { ...rows, employment: job, withdrawalChanges: changes },
+        ...[1, 2, 3].map((n) => ({ ...pageDefaults, spendingEvents: events.slice(0, n) })),
+        { ...pageDefaults, spendingEvents: Array.from({ length: 7 }, (_, i) => ({ ...events[2], name: `Event ${i}` })) },
+        { ...rows, employment: job, spendingEvents: events },
     ]) {
         assert.deepEqual(plain(decode(encode(request))), request);
         assert.deepEqual(plain(decode(`#${encode(request)}`)), request);
     }
 });
 
-test('a link writes version 4', () => {
-    assert.match(encode(pageDefaults), /^s=4\.[A-Za-z0-9_-]+$/);
+test('a link writes version 5', () => {
+    assert.match(encode(pageDefaults), /^s=5\.[A-Za-z0-9_-]+$/);
 });
 
-test('withdrawal changes follow the job: a count, then each one\'s monthly amount and year', () => {
-    // None: just 0
-    assert.equal(valuesOf(encode(pageDefaults)).at(-1), '0');
-    assert.deepEqual(valuesOf(encode({ ...pageDefaults, withdrawalChanges: changes })).slice(-5), ['2', '6500', '15', '8000', '5']);
+test('the phase ages and events follow the job: a count, then each one by its kind', () => {
+    assert.deepEqual(valuesOf(encode(pageDefaults)).slice(-3), ['75', '85', '0']);
+    assert.deepEqual(valuesOf(encode({ ...pageDefaults, spendingEvents: events.slice(0, 2) })).slice(-12),
+        ['75', '85', '2', 'm', '20360501', '1', '-500', 'd', '20340701', '0', '1400', '432']);
+    const other = valuesOf(encode({ ...pageDefaults, spendingEvents: [events[2]] })).slice(-5);
+    assert.deepEqual(other.slice(0, 4), ['o', '20300101', '0', '300.5']);
+    assert.match(other[4], /^[\x21-\x7D]+$/, 'a name is escaped, ~ included');
     // A request without the field at all has none
-    const { withdrawalChanges, ...older } = pageDefaults;
+    const { spendingEvents, ...older } = pageDefaults;
     assert.deepEqual(plain(decode(encode(older))), pageDefaults);
-    // More than five are cut to five
-    const six = [1, 2, 3, 4, 5, 6].map((year) => ({ year, amount: 60000 }));
-    assert.equal(plain(decode(encode({ ...pageDefaults, withdrawalChanges: six }))).withdrawalChanges.length, 5);
 });
 
-test('version 4 keeps its order: a link made today still opens the same scenario', () => {
-    const scenario = { ...rows, employment: job, withdrawalChanges: changes };
-    assert.equal(encode(scenario), PINNED_V4);
-    assert.deepEqual(plain(decode(PINNED_V4)), scenario);
+test('a link keeps the phase ages it was given', () => {
+    const phaseAges = { slowGoAge: 72, laterLifeAge: 88 };
+    assert.deepEqual(plain(decode(encode(pageDefaults, phaseAges))), { ...pageDefaults, phaseAges });
+});
+
+test('version 5 keeps its order: a link made today still opens the same scenario', () => {
+    const phaseAges = { slowGoAge: 72, laterLifeAge: 88 };
+    const scenario = { ...rows, employment: job, spendingEvents: events, phaseAges };
+    assert.equal(encode(scenario, phaseAges), PINNED_V5);
+    assert.deepEqual(plain(decode(PINNED_V5)), scenario);
+});
+
+test('a name cut inside an emoji still makes a link', () => {
+    const opened = plain(decode(encode({ ...pageDefaults, spendingEvents: [{ ...events[2], name: 'Trip \uD83D' }] })));
+    assert.equal(opened.spendingEvents[0].name, 'Trip \uFFFD');
+});
+
+test('a version 4 link still opens, its spending changes left out', () => {
+    assert.deepEqual(plain(decode(PINNED_V4)), { ...rows, employment: job });
     // One written before #159 opens without its owned annuity, its Brokerage purchase bought with after-tax money
-    assert.deepEqual(plain(decode(PINNED_V4_OLD)), { ...oldRows, employment: job, withdrawalChanges: changes });
+    assert.deepEqual(plain(decode(PINNED_V4_OLD)), { ...oldRows, employment: job });
+    // The changes are still checked: a bad count, too many, a bad amount or year, one missing
+    const values = valuesOf(PINNED_V4);
+    const countAt = values.length - 5;
+    for (const bad of [
+        values.map((v, i) => (i === countAt ? '6' : v)),
+        values.map((v, i) => (i === countAt ? '3' : v)),
+        values.map((v, i) => (i === countAt + 1 ? 'x' : v)),
+        values.map((v, i) => (i === countAt + 2 ? '' : v)),
+        values.slice(0, -1),
+    ]) {
+        assert.equal(decode(hashOf(bad, 4)), null, bad.slice(countAt).join('~'));
+    }
 });
 
 test('a job with no pay writes no dates, and opens as no job', () => {
     for (const employment of [null, { ...job, monthlyGross: 0 }, { monthlyGross: 0, startDate: '', endDate: '' }]) {
         const values = valuesOf(encode({ ...pageDefaults, employment }));
-        assert.equal(values.at(-2), '0');
+        assert.equal(values.at(-4), '0');
         assert.equal(values.length, valuesOf(encode(pageDefaults)).length);
         assert.equal(plain(decode(encode({ ...pageDefaults, employment }))).employment, null);
     }
@@ -143,10 +179,10 @@ test('a job with no pay writes no dates, and opens as no job', () => {
     const { employment, ...older } = pageDefaults;
     assert.deepEqual(plain(decode(encode(older))), pageDefaults);
     // With pay: the pay, then the dates
-    assert.deepEqual(valuesOf(encode({ ...pageDefaults, employment: job })).slice(-4, -1), ['9500', '20270101', '20310630']);
+    assert.deepEqual(valuesOf(encode({ ...pageDefaults, employment: job })).slice(-6, -3), ['9500', '20270101', '20310630']);
 });
 
-test('a version 3 link still opens, with no withdrawal changes', () => {
+test('a version 3 link still opens, with no events', () => {
     assert.deepEqual(plain(decode(PINNED_V3)), { ...oldRows, employment: job });
     // It's version 4's link without the changes
     assert.deepEqual(valuesOf(PINNED_V3), valuesOf(PINNED_V4_OLD).slice(0, -5));
@@ -156,7 +192,7 @@ test('a version 2 link still opens, with no job', () => {
     const pinned = 's=2.NDB-MjB-ODAwMH4xOTY5MDcwN34yMDI3MDEwMX5zfjEwMDAwMDB-MTUwMDB-NTAwMH4xMDAwMDB-MzAwMDAwfjF-Mjc1MH4yMDMxMDcwN34xNjAwMH42MH4zMH4xMH44fjE5fjQuNX40fjMuNX4xfjAuMX4yfjEwMDAwMDB-MTB-YX4zNTAwMDB-NH50fjJ-MjYwMH40MDAwMDB-c35-MX4wfjJ-b35-MTgwMC41fjI1MDAwMH5kfjIwMjkwMzE1fjB-MX4yfmJ-MjAyODA2MDE';
     assert.deepEqual(plain(decode(pinned)), oldRows);
     assert.equal(plain(decode(pinned)).employment, null);
-    assert.deepEqual(plain(decode(pinned)).withdrawalChanges, []);
+    assert.deepEqual(plain(decode(pinned)).spendingEvents, []);
 });
 
 test('a version 1 link still opens: its inheritance as one row, its annuity (already owned) left out', () => {
@@ -175,26 +211,26 @@ test('a version 1 link still opens: its inheritance as one row, its annuity (alr
 });
 
 test('the COLA has one rate: a link writes 2%, and any number still opens, at 2%', () => {
-    // The rate is the fifth value from the end, before what paid, the purchase date, the job's 0 and the changes' 0
+    // The rate is the seventh value from the end, before what paid, the purchase date, the job's 0, the phase ages and the events' 0
     const values = valuesOf(encode(withAnnuities(spia({ cola: true }))));
-    assert.equal(values.at(-5), '2');
-    assert.deepEqual(plain(decode(hashOf(values.map((v, i, all) => (i === all.length - 5 ? '3' : v))))), withAnnuities(spia({ cola: true })));
-    assert.equal(decode(hashOf(values.map((v, i, all) => (i === all.length - 5 ? 'x' : v)))), null);
+    assert.equal(values.at(-7), '2');
+    assert.deepEqual(plain(decode(hashOf(values.map((v, i, all) => (i === all.length - 7 ? '3' : v))))), withAnnuities(spia({ cola: true })));
+    assert.equal(decode(hashOf(values.map((v, i, all) => (i === all.length - 7 ? 'x' : v)))), null);
 });
 
 test('a SPIA leaves out the start date it does not use', () => {
     const values = valuesOf(encode(withAnnuities(spia({ startDate: '2030-01-01' }))));
-    assert.equal(values.at(-8), '');
+    assert.equal(values.at(-10), '');
 });
 
 test('every annuity is bought with Tax Deferred or after-tax money, on its purchase date', () => {
     for (const [paidWith, letter] of [['taxDeferred', 't'], ['afterTax', 'a']]) {
         const annuity = spia({ paidWith, purchaseDate: '2031-07-01' });
         const values = valuesOf(encode(withAnnuities(annuity)));
-        assert.equal(values.at(-4), letter, paidWith);
-        assert.equal(values.at(-3), '20310701', paidWith);
+        assert.equal(values.at(-6), letter, paidWith);
+        assert.equal(values.at(-5), '20310701', paidWith);
         // The old tax-deferred flag still has its place: whether Tax Deferred money pays
-        assert.equal(values.at(-7), paidWith === 'taxDeferred' ? '1' : '0', paidWith);
+        assert.equal(values.at(-9), paidWith === 'taxDeferred' ? '1' : '0', paidWith);
         assert.deepEqual(plain(decode(encode(withAnnuities(annuity)))), withAnnuities(annuity));
     }
     // Brokerage and Roth are after-tax money; a request without paidWith, or with anything else, is Tax Deferred money
@@ -204,15 +240,16 @@ test('every annuity is bought with Tax Deferred or after-tax money, on its purch
     }
     // An unknown letter or a bad date is refused whole
     const values = valuesOf(encode(withAnnuities(spia({ paidWith: 'afterTax', purchaseDate: '2031-07-01' }))));
-    assert.equal(decode(hashOf(values.map((v, i, all) => (i === all.length - 4 ? 'x' : v)))), null);
-    assert.equal(decode(hashOf(values.map((v, i, all) => (i === all.length - 3 ? '20310231' : v)))), null);
+    assert.equal(decode(hashOf(values.map((v, i, all) => (i === all.length - 6 ? 'x' : v)))), null);
+    assert.equal(decode(hashOf(values.map((v, i, all) => (i === all.length - 5 ? '20310231' : v)))), null);
 });
 
 // A link written before #159, of rows with its annuity paid with `letter` and the purchase date `date` (yyyymmdd, or ''),
 // as version 2, 3 or 4
 function olderLink(annuity, letter, date, version) {
-    const values = valuesOf(encode({ ...rows, annuities: [annuity] }));
-    const job = values.length - 2; // no job: one 0, then no changes: another 0
+    // Without the phase ages: no job's 0, then no changes' (or events') 0
+    const values = valuesOf(encode({ ...rows, annuities: [annuity] })).toSpliced(-3, 2);
+    const job = values.length - 2;
     values[job - 2] = letter;
     values[job - 1] = date;
     return hashOf(values.slice(0, version === 2 ? job : version === 3 ? job + 1 : values.length), version);
@@ -249,7 +286,7 @@ test('a damaged link is refused whole', () => {
     const base = 25; // the fields before the arrival count
     const damaged = (index, value) => hashOf(good.map((v, i) => (i === index ? value : v)));
     for (const hash of [
-        '', '#', 's=2.', 's=5.' + encode(pageDefaults).slice(4), 'x=2.' + encode(pageDefaults).slice(4), 's=2.not*base64',
+        '', '#', 's=2.', 's=6.' + encode(pageDefaults).slice(4), 'x=2.' + encode(pageDefaults).slice(4), 's=2.not*base64',
         encode(pageDefaults) + '%',
         hashOf(good.slice(0, -1)),                 // a value missing
         hashOf([...good, '0']),                    // one too many
@@ -268,7 +305,7 @@ test('a damaged link is refused whole', () => {
     assert.equal(decode(damaged(second + 4, 'yes')), null, 'a bad flag');
     // The job: a bad or negative pay, pay without its dates, a bad date, dates after no pay
     const withJob = valuesOf(encode({ ...rows, employment: job }));
-    const jobAt = withJob.length - 4;
+    const jobAt = withJob.length - 6;
     for (const values of [
         withJob.map((v, i) => (i === jobAt ? 'x' : v)),
         withJob.map((v, i) => (i === jobAt ? '-1' : v)),
@@ -279,22 +316,18 @@ test('a damaged link is refused whole', () => {
     ]) {
         assert.equal(decode(hashOf(values)), null, values.slice(jobAt).join('~'));
     }
-    // A version 2 link is read without one, and a version 3 link without the changes
+    // A version 2 link is read without one, and a version 3 link without what follows it
     assert.equal(decode(hashOf(good, 2)), null, 'a version 2 link has no job value');
-    assert.equal(decode(hashOf(good, 3)), null, 'a version 3 link has no changes');
-    // The changes: a bad count, too many, a bad amount or year, one missing
-    const withChanges = valuesOf(encode({ ...rows, withdrawalChanges: changes }));
-    const countAt = withChanges.length - 5;
-    for (const values of [
-        withChanges.map((v, i) => (i === countAt ? '6' : v)),
-        withChanges.map((v, i) => (i === countAt ? '3' : v)),
-        withChanges.map((v, i) => (i === countAt ? 'x' : v)),
-        withChanges.map((v, i) => (i === countAt + 1 ? 'x' : v)),
-        withChanges.map((v, i) => (i === countAt + 2 ? '' : v)),
-        withChanges.slice(0, -1),
-    ]) {
-        assert.equal(decode(hashOf(values)), null, values.slice(countAt).join('~'));
+    assert.equal(decode(hashOf(good, 3)), null, 'a version 3 link has nothing after the job');
+    // The phase ages and events: a bad age or count, an unknown kind, a bad date, flag, amount or name, one missing
+    const withEvents = valuesOf(encode({ ...rows, spendingEvents: events }));
+    const countAt = withEvents.length - 15;
+    assert.equal(withEvents[countAt], '3');
+    for (const [offset, value] of [[-2, 'x'], [-1, ''], [0, '8'], [0, '2'], [0, '4'], [0, 'x'], [1, 'z'], [2, '20360231'], [3, '2'], [4, 'x'],
+        [8, ''], [9, 'x'], [14, ''], [14, '%E0%A4%A'], [14, 'x'.repeat(41)]]) {
+        assert.equal(decode(hashOf(withEvents.map((v, i) => (i === countAt + offset ? value : v)))), null, `${offset}: ${value}`);
     }
+    assert.equal(decode(hashOf(withEvents.slice(0, -1))), null);
 });
 
 test('a row past the horizon still decodes: the form refuses it', () => {
@@ -333,8 +366,8 @@ test('each paid input names its feature', () => {
     // The page's own defaults use Plus inputs: conversions, the inheritance and a basis split of their own
     assert.deepEqual(plain(featuresNeeded(pageDefaults, defaults)), ['roth-conversions', 'inheritance', 'account-basis-split']);
     // Withdrawal changes, any number of them
-    assert.deepEqual(plain(featuresNeeded({ ...freeRequest, withdrawalChanges: changes.slice(0, 1) }, defaults)), ['graduated-withdrawals']);
-    assert.deepEqual(plain(featuresNeeded({ ...freeRequest, withdrawalChanges: [] }, defaults)), []);
+    assert.deepEqual(plain(featuresNeeded({ ...freeRequest, spendingEvents: events.slice(0, 1) }, defaults)), ['graduated-withdrawals']);
+    assert.deepEqual(plain(featuresNeeded({ ...freeRequest, spendingEvents: [] }, defaults)), []);
     // A version 1 link's inheritance is a row like any other
     assert.deepEqual(plain(featuresNeeded(decode(PINNED_V1), defaults)), ['roth-conversions', 'inheritance', 'account-basis-split']);
 });

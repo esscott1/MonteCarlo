@@ -1,10 +1,12 @@
 // A Scenario runner link (Share scenario): the inputs of a run, as /api/run takes them, packed into the page's hash -
-// index.html#s=4.<base64url> - so the link holds every number and nothing is stored. The values only, no field names,
+// index.html#s=5.<base64url> - so the link holds every number and nothing is stored. The values only, no field names,
 // joined by ~ in a version's fixed order. A version's order never changes: a new input means a new version beside it,
-// which old links still decode with. Version 4 (written now): version 3's values, then the Graduated Withdrawals tab's
-// changes (a count, 0 to 5, then each one's WITHDRAWAL_CHANGE_FIELDS: its monthly amount and its year). Version 3 (read
+// which old links still decode with. Version 5 (written now): version 3's values, then the Life Phases tab: its two phase
+// ages (names for the page to show: they change no result) and its events, a count (0 to 7), then each one's kind (EVENT_KINDS), date,
+// future dollars and own values. Version 4 (read only): version 3's values, then the spending changes events replaced (a
+// count, 0 to 5, then each one's OLD_CHANGE_FIELDS), which are checked and left out. Version 3 (read
 // only): version 2's values, then the job - its gross monthly pay, and when that's above 0 its start and end dates
-// (EMPLOYMENT_FIELDS); it opens with no withdrawal changes, as do versions 1 and 2. Version 2 (read only): FIELDS, then the
+// (EMPLOYMENT_FIELDS). Versions 1 to 4 open with the page's own ages and no events. Version 2 (read only): FIELDS, then the
 // money-arriving rows (a count, then each row's ARRIVAL_FIELDS) and the annuities (a count, then each one's
 // ANNUITY_FIELDS); it opens with no job. Version 1 (read only): one inheritance among its fields and an annuity whose
 // values follow when it's included; it opens as one row of each, with no job.
@@ -14,7 +16,7 @@
 // Also which paid features a link's inputs use (mirroring FreeTier.LockedInputs/LockedAnnuity and SplitAccounts), so
 // app.js can send a visitor without them to the access page first. No page text here; app.js says what happened.
 window.ScenarioLink = (function () {
-    const VERSION = '4';
+    const VERSION = '5';
     const MAX_ROWS = 3;
 
     // [request field, how it's written]: num as is, monthly the annual amount ÷ 12 (as the page shows it), pct a fraction
@@ -44,9 +46,20 @@ window.ScenarioLink = (function () {
     const ANNUITY_FIELDS = [...V1_ANNUITY_FIELDS, ['paidWith', PAID_WITH], ['purchaseDate', 'date?']];
     // Version 3's job, after the annuities: the pay, then its dates only when there's pay
     const EMPLOYMENT_FIELDS = [['monthlyGross', 'num'], ['startDate', 'date'], ['endDate', 'date']];
-    // Version 4's withdrawal changes, after the job: each one's amount per month (as the page shows it) and its year
-    const WITHDRAWAL_CHANGE_FIELDS = [['amount', 'monthly'], ['year', 'num']];
-    const MAX_WITHDRAWAL_CHANGES = 5;
+    // Version 5's events, after the job and the phase ages: each kind's letter, and its values after the date and the
+    // future-dollars flag. A name is percent-encoded, ~ included, so it can't break the list of values.
+    const EVENT_KINDS = { mortgage: 'm', medicare: 'd', other: 'o' };
+    const EVENT_FIELDS = {
+        mortgage: [['monthlyChange', 'num']],
+        medicare: [['premium', 'num'], ['costs', 'num']],
+        other: [['monthlyChange', 'num'], ['name', 'name']],
+    };
+    const MAX_EVENTS = 7;
+    const PHASE_AGE_FIELDS = [['slowGoAge', 'num'], ['laterLifeAge', 'num']];
+    const DEFAULT_PHASE_AGES = { slowGoAge: 75, laterLifeAge: 85 };
+    // Version 4's changes
+    const OLD_CHANGE_FIELDS = [['amount', 'monthly'], ['year', 'num']];
+    const MAX_OLD_CHANGES = 5;
 
     // Version 1's order: FIELDS with the one inheritance after the Social Security start date and the annuity flag last,
     // then, when it's flagged, the annuity's values (V1_ANNUITY_FIELDS)
@@ -69,6 +82,8 @@ window.ScenarioLink = (function () {
             case 'cola': return '2';
             case 'date': return value.replaceAll('-', '');
             case 'date?': return value ? value.replaceAll('-', '') : '';
+            // A name cut inside an emoji can't be encoded as it is
+            case 'name': return encodeURIComponent(value.toWellFormed?.() ?? value).replaceAll('~', '%7E');
         }
     }
 
@@ -84,6 +99,14 @@ window.ScenarioLink = (function () {
             const date = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
             return date.getUTCMonth() === +m[2] - 1 && date.getUTCDate() === +m[3] ? `${m[1]}-${m[2]}-${m[3]}` : undefined;
         }
+        if (how === 'name') {
+            try {
+                const name = decodeURIComponent(text);
+                return name.trim() !== '' && name.length <= 40 ? name : undefined;
+            } catch {
+                return undefined;
+            }
+        }
         if (how === 'cola') return NUMBER.test(text) ? null : undefined;
         if (!NUMBER.test(text)) return undefined;
         const n = Number(text);
@@ -94,11 +117,11 @@ window.ScenarioLink = (function () {
     const toBase64Url = (text) => btoa(text).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
     const fromBase64Url = (text) => atob(text.replaceAll('-', '+').replaceAll('_', '/'));
 
-    // The hash (without #) for a request as the page sends it to /api/run
-    function encode(request) {
+    // The hash (without #) for a request as the page sends it to /api/run, and the phase ages on the page
+    function encode(request, phaseAges = DEFAULT_PHASE_AGES) {
         const arrivals = (request.moneyArrivals ?? []).slice(0, MAX_ROWS);
         const annuities = (request.annuities ?? []).slice(0, MAX_ROWS);
-        const changes = (request.withdrawalChanges ?? []).slice(0, MAX_WITHDRAWAL_CHANGES);
+        const events = (request.spendingEvents ?? []).slice(0, MAX_EVENTS);
         const values = [
             ...FIELDS.map(([name, how]) => write(request[name], how)),
             String(arrivals.length),
@@ -110,8 +133,12 @@ window.ScenarioLink = (function () {
             ...(request.employment?.monthlyGross > 0
                 ? EMPLOYMENT_FIELDS.map(([name, how]) => write(request.employment[name], how))
                 : ['0']),
-            String(changes.length),
-            ...changes.flatMap((change) => WITHDRAWAL_CHANGE_FIELDS.map(([name, how]) => write(change[name], how))),
+            ...PHASE_AGE_FIELDS.map(([name, how]) => write(phaseAges[name], how)),
+            String(events.length),
+            ...events.flatMap((event) => [
+                write(event.kind, EVENT_KINDS), write(event.date, 'date'), write(event.futureDollars, 'bool'),
+                ...EVENT_FIELDS[event.kind].map(([name, how]) => write(event[name], how)),
+            ]),
         ];
         return `s=${VERSION}.${toBase64Url(values.join('~'))}`;
     }
@@ -144,10 +171,27 @@ window.ScenarioLink = (function () {
         return true;
     }
 
-    // A count of rows: 0 to 3 (0 to 5 withdrawal changes), nothing else
+    // A count of rows: 0 to 3 (or to another most), nothing else
     const count = (text, max = MAX_ROWS) => (/^\d$/.test(text ?? '') && Number(text) <= max ? Number(text) : undefined);
 
-    // Versions 2, 3 and 4: version 3 adds the job after the annuities, and version 4 the withdrawal changes after the job
+    // Version 5's events starting at at: { events, at (after them) }, or null
+    function readEvents(values, at) {
+        const n = count(values[at++], MAX_EVENTS);
+        if (n === undefined) return null;
+        const events = [];
+        for (let i = 0; i < n; i++) {
+            const event = {};
+            if (!readInto(event, [['kind', EVENT_KINDS], ['date', 'date'], ['futureDollars', 'bool']], values, at)) return null;
+            const fields = EVENT_FIELDS[event.kind];
+            if (!readInto(event, fields, values, at + 3)) return null;
+            at += 3 + fields.length;
+            events.push(event);
+        }
+        return { events, at };
+    }
+
+    // Versions 2 to 5: version 3 adds the job after the annuities, version 4 the old changes after the job, and version 5
+    // the phase ages and events in their place
     function decodeV2(values, version) {
         const request = {};
         if (!readInto(request, FIELDS, values, 0)) return null;
@@ -170,7 +214,8 @@ window.ScenarioLink = (function () {
         if (request.annuities.some((annuity) => annuity.type === 'dia' && !annuity.startDate)) return null;
         request.annuities = request.annuities.map(purchaseOf).filter(Boolean);
         request.employment = null;
-        request.withdrawalChanges = [];
+        request.spendingEvents = [];
+        request.phaseAges = { ...DEFAULT_PHASE_AGES };
         if (version !== '2') {
             const pay = read(values[at], 'num');
             if (pay === undefined || pay < 0) return null;
@@ -184,8 +229,14 @@ window.ScenarioLink = (function () {
             }
         }
         if (version === '4') {
-            request.withdrawalChanges = rows(WITHDRAWAL_CHANGE_FIELDS, MAX_WITHDRAWAL_CHANGES);
-            if (!request.withdrawalChanges) return null;
+            if (!rows(OLD_CHANGE_FIELDS, MAX_OLD_CHANGES)) return null;
+        }
+        if (version === '5') {
+            if (!readInto(request.phaseAges, PHASE_AGE_FIELDS, values, at)) return null;
+            const read = readEvents(values, at + PHASE_AGE_FIELDS.length);
+            if (!read) return null;
+            request.spendingEvents = read.events;
+            at = read.at;
         }
         return at === values.length ? request : null;
     }
@@ -204,7 +255,8 @@ window.ScenarioLink = (function () {
         request.moneyArrivals = newMoney !== 0 ? [{ amount: newMoney, years: yearNewMoney, kind: 'afterTax' }] : [];
         request.annuities = [];
         request.employment = null;
-        request.withdrawalChanges = [];
+        request.spendingEvents = [];
+        request.phaseAges = { ...DEFAULT_PHASE_AGES };
         return request;
     }
 
@@ -212,7 +264,7 @@ window.ScenarioLink = (function () {
     // is taken whole or not at all.
     function decode(hash) {
         const m = /^#?s=(\d+)\.([A-Za-z0-9_-]+)$/.exec(hash || '');
-        if (!m || !['1', '2', '3', VERSION].includes(m[1])) return null;
+        if (!m || !['1', '2', '3', '4', VERSION].includes(m[1])) return null;
         let values;
         try {
             values = fromBase64Url(m[2]).split('~');
@@ -237,7 +289,7 @@ window.ScenarioLink = (function () {
         if (Object.keys(defaults.assetMix).some((name) => Math.abs(request[name] - defaults.assetMix[name]) > 1e-9)) needed.push('custom-returns');
         if (annuities.length > 0) needed.push('annuity');
         if (annuities.some((annuity) => annuity.cola)) needed.push('annuity-cola');
-        if ((request.withdrawalChanges ?? []).length > 0) needed.push('graduated-withdrawals');
+        if ((request.spendingEvents ?? []).length > 0) needed.push('graduated-withdrawals');
         const shares = defaults.shares;
         if (shares) {
             const roth = request.initialRothBasis + request.initialRothUnrealizedGain;

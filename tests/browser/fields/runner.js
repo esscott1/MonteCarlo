@@ -6,6 +6,7 @@
 // Samples are chosen so they stay valid whatever today's date is: they sit inside ranges set by the page's own defaults
 // (the plan starting 2027-01-01, the default at the suite's fixed page clock, born 1969-07-07, to age 95), never by today.
 import { ROWS } from '../support/fields.js';
+import eventFields from './events.js';
 
 const rows = {
     ...ROWS,
@@ -87,21 +88,8 @@ export default [
     { name: 'employmentStartDate', tab: 'panel-employment', kind: 'date', valid: { value: '2027-06-01' }, invalid: { value: '1960-01-01', key: 'inputs.date.range' } },
     { name: 'employmentEndDate', tab: 'panel-employment', kind: 'date', valid: { value: '2030-06-30' }, invalid: { value: '2026-06-01', key: 'inputs.date.range' } },
 
-    // Graduated Withdrawals: each row's date and year count follow each other
-    {
-        name: 'graduatedAmount{i}', tab: 'panel-graduated', kind: 'money', requires: 'graduated-withdrawals', rows: rows.graduated,
-        valid: { value: '6000', shows: '6,000' }, invalid: { value: '', validity: 'valueMissing' },
-    },
-    {
-        name: 'graduatedDate{i}', tab: 'panel-graduated', kind: 'date', requires: 'graduated-withdrawals', rows: rows.graduated,
-        valid: { value: '2031-01-01' }, dependent: { graduatedYear0: '4' },
-        invalid: { value: '2027-06-01', key: 'inputs.date.range' },
-    },
-    {
-        name: 'graduatedYear{i}', tab: 'panel-graduated', kind: 'number', requires: 'graduated-withdrawals', rows: rows.graduated,
-        valid: { value: '6' }, dependent: { graduatedDate0: '2033-01-01' },
-        invalid: { value: '0', key: 'inputs.graduated.yearRange' },
-    },
+    // Life Phases, the same on both pages
+    ...eventFields,
 
     // Annuity. The Gender radios are Pro's and hidden on this page, so a Plus visitor finds them locked.
     { name: 'annuitySex', tab: 'panel-annuity', kind: 'radio', requires: 'annuity-gender', valid: { value: 'female' } },

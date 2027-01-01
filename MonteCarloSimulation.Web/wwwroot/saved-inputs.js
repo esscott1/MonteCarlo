@@ -15,16 +15,15 @@ window.SavedInputs = (() => {
         rothConversions: { name: () => t('inputs.file.kind.rothConversions') },
         moneyArriving: { name: () => t('inputs.file.kind.moneyArriving') },
         standardDeduction: { name: () => t('inputs.file.kind.standardDeduction') },
+        events: { name: () => t('inputs.file.kind.events') },
         spending: { own: 'runner', name: () => t('inputs.file.kind.spending') },
         iterations: { own: 'runner', name: () => t('inputs.file.kind.iterations') },
         ssClaim: { own: 'runner', name: () => t('inputs.file.kind.ssClaim') },
         annuities: { own: 'runner', rows: 'annuities', name: () => t('inputs.file.kind.annuities') },
         annuityCola: { own: 'runner', within: 'annuities', name: () => t('inputs.file.kind.annuityCola') },
-        lifePhaseTotals: { own: 'runner', rows: 'lifePhases', name: () => t('inputs.file.kind.lifePhaseTotals') },
         ssEstimates: { own: 'optimizer', name: () => t('inputs.file.kind.ssEstimates') },
         optimizerSettings: { own: 'optimizer', name: () => t('inputs.file.kind.optimizerSettings') },
         annuityChoice: { own: 'optimizer', name: () => t('inputs.file.kind.annuityChoice') },
-        lifePhaseChanges: { own: 'optimizer', rows: 'lifePhases', name: () => t('inputs.file.kind.lifePhaseChanges') },
     };
     const inOrder = (kinds) => Object.keys(KINDS).filter((kind) => kinds.includes(kind));
 
@@ -38,7 +37,7 @@ window.SavedInputs = (() => {
     const listOf = (kinds) => new Intl.ListFormat(I18n.language, { type: 'conjunction' }).format(kinds.map((kind) => KINDS[kind].name()));
 
     // The form's controls whose click changes the inputs without an event of their own
-    const ROW_BUTTONS = '.arrival-add, .arrival-remove, #annuity-add, .annuity-remove, #graduated-add, .graduated-remove, #optimize-run';
+    const ROW_BUTTONS = '.arrival-add, .arrival-remove, #annuity-add, .annuity-remove, #event-add, .event-remove, #optimize-run';
 
     // options:
     //   form   the page's form, holding the controls' row
@@ -54,8 +53,8 @@ window.SavedInputs = (() => {
         const noteLine = form.querySelector('#inputs-file-note');
         const undoButton = form.querySelector('#inputs-undo');
 
-        // What the note says, kept so a language switch can word it again: null, { kind: 'loaded', name, unused, locked },
-        // { kind: 'undone' } or { kind: 'notInputs' | 'damaged' | 'newer', name }
+        // What the note says, kept so a language switch can word it again: null,
+        // { kind: 'loaded', name, unused, locked, oldChanges }, { kind: 'undone' } or { kind: 'notInputs' | 'damaged' | 'newer', name }
         let note = null;
         let undo = null;
         let filling = false;
@@ -69,6 +68,7 @@ window.SavedInputs = (() => {
                     t('inputs.file.loaded', { file: note.name }),
                     note.unused.length ? t('inputs.file.otherPage', { list: listOf(note.unused) }) : '',
                     note.locked.length ? t('inputs.file.locked', { list: listOf(note.locked) }) : '',
+                    note.oldChanges ? t('inputs.file.oldChanges') : '',
                 ].filter(Boolean).join(' ');
                 case 'undone': return t('inputs.file.undone');
                 case 'notInputs': return t('inputs.file.notInputs', { file: note.name });
@@ -114,7 +114,7 @@ window.SavedInputs = (() => {
             const before = read();
             const putBack = keep();
             const locked = whileFilling(() => fill(file.inputs));
-            show({ kind: 'loaded', name, unused: file.page === page ? [] : unusedKinds(file), locked: inOrder(locked) }, () => {
+            show({ kind: 'loaded', name, unused: file.page === page ? [] : unusedKinds(file), locked: inOrder(locked), oldChanges: !!file.oldChanges }, () => {
                 whileFilling(() => {
                     fill(before);
                     putBack();

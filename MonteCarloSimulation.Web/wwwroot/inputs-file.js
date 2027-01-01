@@ -6,7 +6,7 @@
 // up to it as they're read, so a file saved today always opens.
 window.InputsFile = (() => {
     const FORMAT = 'financial-freedom-planner-inputs';
-    const VERSION = 1;
+    const VERSION = 2;
     // Characters in one text field. The writer cuts a longer entry, so a file it saves always loads.
     const MAX_TEXT = 100;
     const PAGES = ['runner', 'optimizer'];
@@ -49,7 +49,7 @@ window.InputsFile = (() => {
     // `total`: what a Free visitor entered, who has no split of their own
     const account = group({ basis: text, gain: text, total: optional(text) });
 
-    const SHARED = group({
+    const SHARED_V1 = {
         balancesAsOf: text,
         birthdate: text,
         filingStatus: choice('single', 'married'),
@@ -67,10 +67,25 @@ window.InputsFile = (() => {
         moneyArriving: rows(1, 3, group({ amount: text, years: text, kind: choice('afterTax', 'taxDeferred') })),
         job: group({ monthlyPay: text, startDate: text, lastDay: text }),
         standardDeduction: text,
-    });
+    };
+
+    // The Life Phases tab (version 2): the two phase ages, and the events. Medicare's date follows the birthdate, so it isn't
+    // saved, and its costs are only when they're the visitor's own rather than the estimate.
+    const EVENTS = {
+        mortgage: group({ kind: text, date: text, monthlyChange: text, futureDollars: flag }),
+        medicare: group({ kind: text, premium: text, costs: optional(text), futureDollars: flag }),
+        other: group({ kind: text, name: text, date: text, monthlyChange: text, futureDollars: flag }),
+    };
+    const event = (value, writing) => EVENTS[choice(...Object.keys(EVENTS))(value?.kind)](value, writing);
+    const events = (value, writing) => {
+        const list = rows(0, 7, event)(value, writing);
+        if (list.filter((row) => row.kind === 'medicare').length > 1) throw new Unfit();
+        return list;
+    };
+    const SHARED = group({ ...SHARED_V1, lifePhases: group({ slowGoAge: text, laterLifeAge: text }), events });
 
     const OWN = {
-        runner: group({
+        runner: {
             monthlySpending: text,
             iterations: text,
             socialSecurity: group({ startDate: text, monthlyAmount: text }),
@@ -80,9 +95,8 @@ window.InputsFile = (() => {
                 type: choice('spia', 'dia'), price: text, paidWith: choice('taxDeferred', 'afterTax'), purchaseDate: text,
                 startDate: optional(text), cola: flag, ownQuote: flag, monthlyPayment: optional(text), rateSex: optional(sex),
             }, (a) => (a.type !== 'dia' || a.startDate !== undefined) && (!a.ownQuote || a.monthlyPayment !== undefined))),
-            lifePhases: rows(0, 5, group({ monthlyAmount: text, year: text, date: text })),
-        }),
-        optimizer: group({
+        },
+        optimizer: {
             simulatedMarkets: choice('500', '333', '167'),
             minimumConfidence: text,
             maximumConfidence: text,
@@ -90,11 +104,23 @@ window.InputsFile = (() => {
             socialSecurity: group({ at62: text, at67: text, at70: text }),
             considerAnnuities: flag,
             annuityGender: sex,
-            lifePhases: rows(0, 5, group({ monthlyChange: text, year: text, date: text })),
-        }),
+        },
+    };
+    // Version 1's spending changes, which each page had its own kind of. They aren't converted: a file with some says so.
+    const V1_CHANGES = {
+        runner: rows(0, 5, group({ monthlyAmount: text, year: text, date: text })),
+        optimizer: rows(0, 5, group({ monthlyChange: text, year: text, date: text })),
     };
 
-    const inputsOf = (page) => group({ shared: SHARED, [page]: OWN[page] });
+    const inputsOf = (page) => group({ shared: SHARED, [page]: group(OWN[page]) });
+
+    // A version 1 file's inputs as version 2 has them: the page's own phase ages and no events
+    function readV1(page, value) {
+        const inputs = group({ shared: group(SHARED_V1), [page]: group({ ...OWN[page], lifePhases: V1_CHANGES[page] }) })(value);
+        const { lifePhases: changes, ...own } = inputs[page];
+        const shared = { ...inputs.shared, lifePhases: { slowGoAge: '75', laterLifeAge: '85' }, events: [] };
+        return { inputs: { shared, [page]: own }, ...(changes.length > 0 ? { oldChanges: true } : {}) };
+    }
 
     // The file's text. `day` is yyyy-mm-dd; `inputs` is { shared, runner } or { shared, optimizer }.
     function build(page, day, inputs) {
@@ -104,7 +130,8 @@ window.InputsFile = (() => {
 
     const fileName = (page, day) => `financial-freedom-${page}-inputs-${day}.json`;
 
-    // { file: { page, saved, inputs } }, or { error }: 'notInputs' (some other file), 'damaged', or 'newer' (saved by a
+    // { file: { page, saved, inputs } }, with oldChanges: true when a version 1 file had spending changes (left out), or
+    // { error }: 'notInputs' (some other file), 'damaged', or 'newer' (saved by a
     // version of the site this page doesn't know)
     function parse(content) {
         const json = String(content).replace(/^\uFEFF/, '').trim();
@@ -117,9 +144,10 @@ window.InputsFile = (() => {
         }
         if (data.format !== FORMAT) return { error: 'notInputs' };
         if (Number.isInteger(data.version) && data.version > VERSION) return { error: 'newer' };
-        if (data.version !== VERSION || !PAGES.includes(data.page)) return { error: 'damaged' };
+        if (![1, VERSION].includes(data.version) || !PAGES.includes(data.page)) return { error: 'damaged' };
         try {
-            return { file: { page: data.page, saved: text(data.saved), inputs: inputsOf(data.page)(data.inputs) } };
+            const read = data.version === 1 ? readV1(data.page, data.inputs) : { inputs: inputsOf(data.page)(data.inputs) };
+            return { file: { page: data.page, saved: text(data.saved), ...read } };
         } catch (err) {
             if (err instanceof Unfit) return { error: 'damaged' };
             throw err;

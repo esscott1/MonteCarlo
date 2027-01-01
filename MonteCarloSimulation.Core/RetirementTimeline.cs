@@ -12,7 +12,8 @@ namespace MonteCarloSimulation.Core
     // Social Security and Medicare tax on it (all 0 without a job). In a year with wages, RothContributionLimit is the most
     // the household may put into Roth IRAs (RothIraLimits: one IRA, two when married, each with the catch-up from the year
     // it turns 50) and RothPhaseOutLow/High the income range that phases it out, all inflated like the brackets (0 in
-    // years without wages).
+    // years without wages). EventSpending is what the spending events (SpendingEvent) add to or take off the year's spending,
+    // in the year's own dollars (0 without any).
     internal sealed record RetirementYear(
         int Index,
         int CalendarYear,
@@ -35,7 +36,7 @@ namespace MonteCarloSimulation.Core
         double RothContributionLimit = 0,
         double RothPhaseOutLow = 0,
         double RothPhaseOutHigh = 0,
-        double? WithdrawalChange = null)
+        double EventSpending = 0)
     {
         // The 59.5 early-withdrawal gate, judged at the start of the year: turning 59.5 mid-year unlocks
         // Tax Deferred and Roth gains from the following year.
@@ -136,28 +137,35 @@ namespace MonteCarloSimulation.Core
                         ? new PlannedYear(plannedIncome, ScheduledIn(annuities, start, stop, nextYearStart.DayNumber - yearStart.DayNumber))
                         : null,
                     wageMonths, wageIncome, payrollTax, rothLimit, rothPhaseOutLow, rothPhaseOutHigh,
-                    WithdrawalChangeIn(parameters.WithdrawalChanges, years.Count)));
+                    EventSpendingIn(parameters.SpendingEvents, inflationFactor, start, stop, nextYearStart.DayNumber - yearStart.DayNumber)));
             }
 
             return years;
         }
 
-        // The graduated withdrawal in force in model year `index`: the amount of the change with the latest year at or
-        // before it, or null when none has started (the year spends Withdrawal).
-        private static double? WithdrawalChangeIn(IReadOnlyList<WithdrawalChange> changes, int index)
+        // The events' part of the spending in [from, to), in that year's dollars: each one's annual amount, inflated unless
+        // it's in future dollars, for the days from its date on.
+        private static double EventSpendingIn(IReadOnlyList<SpendingEvent> events, double inflationFactor, DateOnly from, DateOnly to, int daysInYear)
         {
-            int bestYear = -1;
-            double? amount = null;
-            for (int i = 0; i < changes.Count; i++)
+            double total = 0;
+            for (int i = 0; i < events.Count; i++)
             {
-                var change = changes[i];
-                if (change.Year <= index && change.Year > bestYear)
-                {
-                    bestYear = change.Year;
-                    amount = change.Amount;
-                }
+                var spendingEvent = events[i];
+                var first = spendingEvent.Date > from ? spendingEvent.Date : from;
+                if (first >= to) continue;
+                double inForce = (double)(to.DayNumber - first.DayNumber) / daysInYear;
+                total += spendingEvent.Amount * (spendingEvent.FutureDollars ? 1 : inflationFactor) * inForce;
             }
-            return amount;
+            return total;
+        }
+
+        // The first calendar year whose events take off more than its spending, so it spends 0, or null when none does.
+        public static int? SpendingBelowZeroYear(SimulationParameters parameters, IReadOnlyList<RetirementYear> timeline)
+        {
+            if (parameters.SpendingEvents.Count == 0) return null;
+            foreach (var year in timeline)
+                if (parameters.Withdrawal * year.InflationFactor * year.Fraction + year.EventSpending < 0) return year.CalendarYear;
+            return null;
         }
 
         // The purchases dated in [from, to), in the annuities' order.

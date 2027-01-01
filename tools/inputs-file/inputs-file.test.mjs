@@ -1,5 +1,6 @@
 // Checks the saved inputs file (wwwroot/inputs-file.js; run by ci.yml: node --test): what it writes, what it accepts and
-// what it refuses. The two example files are version 1 as saved on each page; they must open in every later version.
+// what it refuses. The example files are each version as saved on each page; they must open in every later version.
+// Version 1 had spending changes on each page, which version 2's events replaced: they're left out, and the file says so.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -15,7 +16,7 @@ const { InputsFile } = context.window;
 const plain = (value) => JSON.parse(JSON.stringify(value));
 const parse = (content) => plain(InputsFile.parse(content));
 
-const example = (page) => readFileSync(join(here, `version-1-${page}.json`), 'utf8');
+const example = (page, version = 2) => readFileSync(join(here, `version-${version}-${page}.json`), 'utf8');
 const EXAMPLES = { runner: example('runner'), optimizer: example('optimizer') };
 const PAGES = Object.keys(EXAMPLES);
 const data = (page) => JSON.parse(EXAMPLES[page]);
@@ -28,7 +29,7 @@ function changed(page, change) {
 }
 
 for (const page of PAGES) {
-    test(`${page}: the version 1 example opens unchanged`, () => {
+    test(`${page}: the version 2 example opens unchanged`, () => {
         const { page: from, saved, inputs } = data(page);
         assert.deepEqual(parse(EXAMPLES[page]), { file: { page: from, saved, inputs } });
     });
@@ -36,6 +37,21 @@ for (const page of PAGES) {
     test(`${page}: building from the example's inputs gives the example`, () => {
         const file = data(page);
         assert.equal(InputsFile.build(page, file.saved, file.inputs), EXAMPLES[page].replace(/\r\n/g, '\n'));
+    });
+
+    test(`${page}: a version 1 file opens with the page's own phase ages and no events, its changes left out`, () => {
+        const old = JSON.parse(example(page, 1));
+        const expected = (file) => {
+            const { lifePhases, ...own } = file.inputs[page];
+            return { page, saved: file.saved, inputs: { shared: { ...file.inputs.shared, lifePhases: { slowGoAge: '75', laterLifeAge: '85' }, events: [] }, [page]: own } };
+        };
+        assert.deepEqual(parse(example(page, 1)), { file: { ...expected(old), oldChanges: true } });
+        // Without any, there's nothing to say
+        old.inputs[page].lifePhases = [];
+        assert.deepEqual(parse(JSON.stringify(old)), { file: expected(old) });
+        // Still taken whole or not at all
+        delete old.inputs[page].lifePhases;
+        assert.deepEqual(parse(JSON.stringify(old)), { error: 'damaged' });
     });
 }
 
@@ -61,7 +77,8 @@ test('names the version does not know are ignored', () => {
     const text = changed('runner', (f, i) => {
         f.extra = 1;
         i.shared.extra = { a: 1 };
-        i.runner.lifePhases[0].extra = true;
+        i.shared.events[0].extra = true;
+        i.runner.lifePhases = 7;
         i.optimizer = { nonsense: true };
     });
     assert.deepEqual(parse(text), parse(EXAMPLES.runner));
@@ -101,8 +118,8 @@ test('a file cut short is damaged', () => {
 });
 
 test('a later version is newer; any other wrong version is damaged', () => {
-    for (const version of [2, 99]) assert.deepEqual(parse(changed('runner', (f) => { f.version = version; })), { error: 'newer' });
-    for (const version of [0, -1, 1.5, 2.5, '1', '2', null]) {
+    for (const version of [3, 99]) assert.deepEqual(parse(changed('runner', (f) => { f.version = version; })), { error: 'newer' });
+    for (const version of [0, -1, 1.5, 2.5, '1', '2', '3', null]) {
         assert.deepEqual(parse(changed('runner', (f) => { f.version = version; })), { error: 'damaged' }, JSON.stringify(version));
     }
     assert.deepEqual(parse(changed('runner', (f) => { delete f.version; })), { error: 'damaged' });
@@ -126,12 +143,13 @@ const at = (file, path) => path.reduce((o, name) => o[name], file);
 
 for (const page of PAGES) {
     test(`${page}: every field but the optional ones is required, and has its own type`, () => {
-        // The example's DIA with the visitor's own quote needs both of its optional fields, so none here may go
+        // The example's DIA with the visitor's own quote needs both of its optional fields, so none there may go;
+        // Medicare's costs may, when they follow the estimate
         for (const [path, value] of places(data(page)).filter(([p]) => p.length > 0 && p[0] !== 'format')) {
             const name = path.at(-1);
             const parent = path.slice(0, -1);
             // A row taken out is just fewer rows, tested below
-            if (!/^\d+$/.test(name)) damaged(page, (f) => { delete at(f, parent)[name]; }, `${path.join('.')} missing`);
+            if (!/^\d+$/.test(name) && name !== 'costs') damaged(page, (f) => { delete at(f, parent)[name]; }, `${path.join('.')} missing`);
             for (const wrong of [null, 7, [7], typeof value === 'boolean' ? 'true' : true]) {
                 if (name === 'version') continue;
                 damaged(page, (f) => { at(f, parent)[name] = wrong; }, `${path.join('.')} = ${JSON.stringify(wrong)}`);
@@ -144,6 +162,7 @@ test('an unknown choice is damaged', () => {
     damaged('runner', (f, i) => { i.shared.filingStatus = 'head'; });
     damaged('runner', (f, i) => { i.shared.moneyArriving[0].kind = 'roth'; });
     damaged('runner', (f, i) => { i.runner.annuities[0].type = 'fixed'; });
+    for (const kind of ['college', 'toString']) damaged('runner', (f, i) => { i.shared.events[0].kind = kind; });
     damaged('runner', (f, i) => { i.runner.annuities[0].paidWith = 'roth'; });
     damaged('runner', (f, i) => { i.runner.annuities[0].rateSex = 'other'; });
     damaged('optimizer', (f, i) => { i.optimizer.simulatedMarkets = '1000'; });
@@ -160,7 +179,7 @@ test('too many or too few rows are damaged; the most rows load', () => {
     const times = (list, n) => Array.from({ length: n }, () => list[0]);
     const limits = [
         ['runner', 'shared', 'moneyArriving', 1, 3], ['runner', 'runner', 'annuities', 0, 3],
-        ['runner', 'runner', 'lifePhases', 0, 5], ['optimizer', 'optimizer', 'lifePhases', 0, 5],
+        ['runner', 'shared', 'events', 0, 7], ['optimizer', 'shared', 'events', 0, 7],
     ];
     for (const [page, part, list, min, max] of limits) {
         for (const count of [min, max]) {
@@ -170,4 +189,8 @@ test('too many or too few rows are damaged; the most rows load', () => {
         if (min > 0) damaged(page, (f, i) => { i[part][list] = []; }, `${list}: none`);
         damaged(page, (f, i) => { i[part][list] = times(i[part][list], max + 1); }, `${list}: ${max + 1}`);
     }
+});
+
+test('Medicare can be in a file once', () => {
+    damaged('runner', (f, i) => { i.shared.events.push(i.shared.events[1]); });
 });

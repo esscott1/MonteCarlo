@@ -16,7 +16,7 @@ const otherThan = (cfg) => (cfg === RUNNER ? OPTIMIZER : RUNNER);
 const TIERS = [['Free', (body) => ({ freePage }) => body(freePage)], ['Plus', (body) => ({ plusPage }) => body(plusPage)]];
 
 const SAVED_DAY = '2027-01-15'; // the suite's page clock
-const example = (page) => JSON.parse(fs.readFileSync(new URL(`../../../tools/inputs-file/version-1-${page}.json`, import.meta.url), 'utf8'));
+const example = (page, version = 2) => JSON.parse(fs.readFileSync(new URL(`../../../tools/inputs-file/version-${version}-${page}.json`, import.meta.url), 'utf8'));
 
 const field = (page, name) => page.locator(`:is(#run-form, #optimal-form) [name="${name}"]`);
 const note = (page) => page.locator('#inputs-file-note');
@@ -80,7 +80,7 @@ for (const cfg of PAGES) {
 
             const { name, content, data } = await save(page);
             expect(name).toBe(`financial-freedom-${cfg.page}-inputs-${SAVED_DAY}.json`);
-            expect(data).toMatchObject({ format: 'financial-freedom-planner-inputs', version: 1, page: cfg.page, saved: SAVED_DAY });
+            expect(data).toMatchObject({ format: 'financial-freedom-planner-inputs', version: 2, page: cfg.page, saved: SAVED_DAY });
             expect(Object.keys(data.inputs)).toEqual(['shared', cfg.page]);
 
             await cfg.open(page);
@@ -277,6 +277,21 @@ test('optimizer: the file holds the visitor\'s mix and no annuity the Optimizer 
     expect((await save(page)).data).toEqual(data);
 });
 
+// --- A file from before the events (version 1) ---
+
+for (const cfg of PAGES) {
+    test(`${cfg.page}: a version 1 file still opens, saying its spending changes were left out`, async ({ plusPage: page }) => {
+        await cfg.open(page);
+        await openTab(page, 'tab-phases');
+        await setField(page, 'slowGoAge', '70');
+        await load(page, 'old.json', example(cfg.page, 1));
+        await expect(note(page)).toHaveText(`${loadedNote('old.json')} ${text('en', 'inputs.file.oldChanges')}`);
+        await expect(field(page, 'initialTaxableBalance')).toHaveValue('500,000');
+        await expect(field(page, 'slowGoAge')).toHaveValue('75');
+        await expect(page.locator('.event-row')).toHaveCount(0);
+    });
+}
+
 // --- User Story 2: a file that can't be read ---
 
 for (const cfg of PAGES) {
@@ -293,7 +308,7 @@ for (const cfg of PAGES) {
             ['big.json', Buffer.alloc(1024 * 1024 + 1, ' '), 'notInputs'],
             ['cut.json', good.slice(0, good.length / 2), 'damaged'],
             ['missing.json', JSON.stringify({ ...example(cfg.page), inputs: {} }), 'damaged'],
-            ['later.json', JSON.stringify({ ...example(cfg.page), version: 2 }), 'newer'],
+            ['later.json', JSON.stringify({ ...example(cfg.page), version: 3 }), 'newer'],
             ['<img src=x onerror=alert(1)>.json', '[]', 'notInputs'],
         ];
         for (const [name, content, reason] of bad) {
@@ -316,11 +331,11 @@ for (const cfg of PAGES) {
 // --- User Story 3: the other page's file ---
 
 const SHARED_FIELDS = runnerFields.map((e) => e.name.replace('{i}', '0')).filter((name) =>
-    optimizerFields.some((e) => e.name.replace('{i}', '0') === name) && !/^(annuity|graduated)/.test(name));
+    optimizerFields.some((e) => e.name.replace('{i}', '0') === name) && !/^annuity/.test(name));
 const pick = (state, names) => Object.fromEntries(names.map((name) => [name, state[name]]));
 const OWN_KINDS = {
-    runner: ['spending', 'iterations', 'ssClaim', 'annuities', 'lifePhaseTotals'],
-    optimizer: ['ssEstimates', 'optimizerSettings', 'annuityChoice', 'lifePhaseChanges'],
+    runner: ['spending', 'iterations', 'ssClaim', 'annuities'],
+    optimizer: ['ssEstimates', 'optimizerSettings', 'annuityChoice'],
 };
 
 for (const cfg of PAGES) {
@@ -340,7 +355,11 @@ for (const cfg of PAGES) {
         expect(SHARED_FIELDS.length).toBeGreaterThan(20);
         expect(pick(after, SHARED_FIELDS)).toEqual(pick(theirs, SHARED_FIELDS));
         expect(pick(after, ['arrivalAmount2', 'arrivalYears2', 'arrivalKind2'])).toEqual(pick(theirs, ['arrivalAmount2', 'arrivalYears2', 'arrivalKind2']));
-        const own = Object.keys(before).filter((n) => !SHARED_FIELDS.includes(n) && !n.startsWith('arrival'));
+        // Every event, whichever inputs its kind has
+        const events = Object.keys(theirs).filter((n) => n.startsWith('event'));
+        expect(events.length).toBeGreaterThan(20);
+        expect(pick(after, events)).toEqual(pick(theirs, events));
+        const own = Object.keys(before).filter((n) => !SHARED_FIELDS.includes(n) && !/^(arrival|event)/.test(n));
         expect(own.length).toBeGreaterThan(5);
         expect(pick(after, own)).toEqual(pick(before, own));
         await expect(note(page)).toHaveText(loadedNote(name, { unused: OWN_KINDS[other.page] }));
@@ -352,18 +371,18 @@ for (const cfg of PAGES) {
 
         // Rows are named only when the file has some
         const bare = JSON.parse(content);
-        Object.assign(bare.inputs[other.page], { lifePhases: [] }, other === RUNNER ? { annuities: [] } : {});
+        if (other === RUNNER) bare.inputs.runner.annuities = [];
         await load(page, 'bare.json', bare);
         await expect(note(page)).toHaveText(loadedNote('bare.json', {
-            unused: OWN_KINDS[other.page].filter((kind) => kind !== 'annuities' && !kind.startsWith('lifePhase')),
+            unused: OWN_KINDS[other.page].filter((kind) => kind !== 'annuities'),
         }));
     });
 }
 
 // --- User Story 4: a Free visitor and a Plus file ---
 
-const PLUS_SHARED = ['assetReturns', 'accountSplit', 'rothConversions', 'moneyArriving', 'standardDeduction'];
-const PLUS_OWN = { runner: ['annuities', 'lifePhaseTotals'], optimizer: ['optimizerSettings', 'annuityChoice', 'lifePhaseChanges'] };
+const PLUS_SHARED = ['assetReturns', 'accountSplit', 'rothConversions', 'moneyArriving', 'standardDeduction', 'events'];
+const PLUS_OWN = { runner: ['annuities'], optimizer: ['optimizerSettings', 'annuityChoice'] };
 
 // The page's example with every Plus input changed from its Free value
 function plusFile(page) {
@@ -386,7 +405,7 @@ for (const cfg of PAGES) {
         expect(after.rothTotal).toBe('37,500');
         expect(after.brokerageTotal).toBe('450,000');
         expect(after.initialTaxableBalance).toBe('500,000');
-        await expect(page.locator('.annuity-row, .graduated-row')).toHaveCount(0);
+        await expect(page.locator('.annuity-row, .event-row')).toHaveCount(0);
 
         const path = cfg === RUNNER ? '/api/run' : '/api/optimal';
         const answer = page.waitForResponse((r) => new URL(r.url()).pathname === path);
@@ -437,7 +456,7 @@ for (const cfg of PAGES) {
         await cfg.open(page);
         await setLanguage(page, 'en');
         await load(page, name, content);
-        const unused = OWN_KINDS[other.page].filter((kind) => kind !== 'annuities' && !kind.startsWith('lifePhase'));
+        const unused = OWN_KINDS[other.page].filter((kind) => kind !== 'annuities');
         await expect(note(page)).toHaveText(loadedNote(name, { unused }));
         await setLanguage(page, 'es');
         await expect(note(page)).toHaveText(loadedNote(name, { unused }, 'es'));

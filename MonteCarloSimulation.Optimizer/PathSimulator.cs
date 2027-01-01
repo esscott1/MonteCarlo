@@ -21,8 +21,6 @@ namespace MonteCarloSimulation.Optimizer
         private readonly ConversionCeiling? _ceiling;
         private readonly double _initialUpperBound;
         private readonly double[][] _paths;
-        // The template's Withdrawal: each spend tried scales its graduated withdrawals by spend / this
-        private readonly double _baseWithdrawal;
 
         // `order` and `target` are the withdrawal order and conversion target to run: SpendingOptimizer resolves the
         // template's Automatic choices by trying the candidates. `paths` are the market's precomputed paths
@@ -32,7 +30,6 @@ namespace MonteCarloSimulation.Optimizer
             WithdrawalStrategy order, RothConversionTarget target, double[][]? paths = null)
         {
             _parameters = ParametersCopy.Of(template);
-            _baseWithdrawal = template.Withdrawal;
             _parameters.Iterations = 1;
             _parameters.SocialSecurityStartDate = socialSecurityStart;
             _parameters.SocialSecurityMonthlyAmount = monthlyBenefit;
@@ -126,16 +123,15 @@ namespace MonteCarloSimulation.Optimizer
             return lo;
         }
 
-        // The spend to try: the starting amount, with every graduated withdrawal scaled by the same factor, so the search
-        // finds the most a graduated plan can spend while keeping its shape (Optimize on the Scenario runner). A template
-        // withdrawal of 0 gives no factor: the graduated withdrawals stay as entered. A spend equal to the template's gives
-        // a factor of exactly 1, so the plan runs as entered (Optimize Social Security).
-        // With changes as offsets (the Optimizer page's, WithdrawalOffsets) the scale is unused: each changed year spends the
-        // spend tried plus its offset, so every change keeps its exact dollars.
-        private void SetWithdrawal(double annualWithdrawal)
+        // The spend to try. The spending events are laid out in the timeline at their own dollars, so they're the same at
+        // every spend.
+        private void SetWithdrawal(double annualWithdrawal) => _parameters.Withdrawal = annualWithdrawal;
+
+        // The first calendar year the events leave nothing to spend at this spend, or null
+        public int? SpendingBelowZeroYear(double annualWithdrawal)
         {
-            _parameters.Withdrawal = annualWithdrawal;
-            _parameters.WithdrawalChangeScale = _baseWithdrawal > 0 ? annualWithdrawal / _baseWithdrawal : 1;
+            SetWithdrawal(annualWithdrawal);
+            return RetirementTimeline.SpendingBelowZeroYear(_parameters, _timeline);
         }
 
         // For tests: the same path through Core's public-facing entry point (MonteCarloEngine.Run, one iteration).

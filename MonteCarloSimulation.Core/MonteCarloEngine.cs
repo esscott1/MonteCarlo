@@ -25,7 +25,8 @@ namespace MonteCarloSimulation.Core
                 LastSuccessfulRun = runs.LastOrDefault(r => !r.Failed)?.Years,
                 BalanceBands = BalanceBands.Build(parameters, timeline, runs),
                 WithdrawalStrategy = order,
-                RothConversionTarget = target
+                RothConversionTarget = target,
+                SpendingBelowZeroYear = RetirementTimeline.SpendingBelowZeroYear(parameters, timeline)
             };
         }
     }

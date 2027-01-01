@@ -90,8 +90,8 @@ for (const p of PAGES) {
 
         test('every limit follows the plan\'s end, from a new age and from a new birthdate', async ({ plusPage: page }) => {
             await openDemographics(page, p);
-            await openTab(page, 'tab-graduated');
-            await page.locator('#graduated-add').click();
+            await openTab(page, 'tab-phases');
+            await page.locator('#event-add').click();
             if (p.runner) {
                 await openTab(page, 'tab-annuity');
                 await page.locator('#annuity-add').click();
@@ -99,7 +99,7 @@ for (const p of PAGES) {
 
             // The plan ends January 1 of `end`; `years` is its length
             const check = async (end, years) => {
-                await expect(field(page, 'graduatedDate0')).toHaveAttribute('max', `${end - 1}-01-01`);
+                await expect(field(page, 'eventDate0')).toHaveAttribute('max', `${end - 1}-12-31`);
                 await expect(field(page, 'employmentEndDate')).toHaveAttribute('max', `${end}-01-01`);
                 if (p.runner) await expect(field(page, 'annuityPurchaseDate0')).toHaveAttribute('max', `${end - 1}-12-31`);
                 await openTab(page, 'tab-income');

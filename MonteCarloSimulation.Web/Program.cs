@@ -108,7 +108,7 @@ app.MapPost("/api/run", async (
     var access = await features.ForAsync(context);
     var locked = FreeTier.LockedInputs(request, access, freeDefaults.CurrentValue);
     foreach (var (key, message) in FreeTier.LockedAnnuity(request, access)) locked[key] = message;
-    foreach (var (key, message) in FreeTier.LockedWithdrawalChanges(request, access)) locked[key] = message;
+    foreach (var (key, message) in FreeTier.LockedSpendingEvents(request.SpendingEvents, access)) locked[key] = message;
     if (locked.Count > 0) return FreeTier.Refused(locked);
     FreeTier.SplitAccounts(request, access, freeDefaults.CurrentValue);
 
@@ -141,7 +141,7 @@ app.MapPost("/api/optimal", async (
     foreach (var (key, message) in FreeTier.LockedOptimizerAnnuity(request, access)) locked[key] = message;
     foreach (var (key, message) in FreeTier.LockedSurvivalRange(request, access)) locked[key] = message;
     foreach (var (key, message) in FreeTier.LockedOptimizeMix(request, access)) locked[key] = message;
-    foreach (var (key, message) in FreeTier.LockedWithdrawalChanges(request.WithdrawalChanges, access)) locked[key] = message;
+    foreach (var (key, message) in FreeTier.LockedSpendingEvents(request.SpendingEvents, access)) locked[key] = message;
     if (locked.Count > 0) return FreeTier.Refused(locked);
     FreeTier.SplitAccounts(request, access, freeDefaults.CurrentValue);
 
@@ -170,7 +170,7 @@ app.MapPost("/api/run/optimize", async (
     var access = await features.ForAsync(context);
     var locked = FreeTier.LockedInputs(request, access, freeDefaults.CurrentValue);
     foreach (var (key, message) in FreeTier.LockedAnnuity(request, access)) locked[key] = message;
-    foreach (var (key, message) in FreeTier.LockedWithdrawalChanges(request, access)) locked[key] = message;
+    foreach (var (key, message) in FreeTier.LockedSpendingEvents(request.SpendingEvents, access)) locked[key] = message;
     if (locked.Count > 0) return FreeTier.Refused(locked);
     FreeTier.SplitAccounts(request, access, freeDefaults.CurrentValue);
 
@@ -199,7 +199,7 @@ app.MapPost("/api/run/optimize-social-security", async (
     var locked = FreeTier.LockedSocialSecurityOptimizer(access);
     foreach (var (key, message) in FreeTier.LockedInputs(request, access, freeDefaults.CurrentValue)) locked[key] = message;
     foreach (var (key, message) in FreeTier.LockedAnnuity(request, access)) locked[key] = message;
-    foreach (var (key, message) in FreeTier.LockedWithdrawalChanges(request, access)) locked[key] = message;
+    foreach (var (key, message) in FreeTier.LockedSpendingEvents(request.SpendingEvents, access)) locked[key] = message;
     if (locked.Count > 0) return FreeTier.Refused(locked);
     FreeTier.SplitAccounts(request, access, freeDefaults.CurrentValue);
 

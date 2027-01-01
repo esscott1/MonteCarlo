@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace MonteCarloSimulation.Core
 {
     public class SimulationRunOutput
@@ -17,5 +19,10 @@ namespace MonteCarloSimulation.Core
 
         // How far conversions filled: the requested target, the one Automatic chose, or None with conversions off.
         public RothConversionTarget RothConversionTarget { get; init; }
+
+        // The first calendar year whose spending events take off more than it spends, so it spends 0. Null, and then not
+        // written, when none does.
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? SpendingBelowZeroYear { get; init; }
     }
 }

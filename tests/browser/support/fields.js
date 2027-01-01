@@ -1,6 +1,6 @@
 // Field tests driven by a page's field inventory (fields/runner.js, fields/optimizer.js), and the coverage guard's view of
 // a form. An inventory entry (data-model.md, "Field inventory"):
-//   name       the input's name, or a pattern with {i} for row inputs (row 0 is the one tested)
+//   name       the input's name, or a pattern with {i} for row inputs (row 0 is the one tested, or row `at`)
 //   tab        the tab panel's id, or null for inputs above the tabs
 //   kind       money, number, percent, date, radio, checkbox, select or text
 //   valid      { value, shows?, with? }: a value to enter and what the field shows afterwards (shows defaults to value);
@@ -23,7 +23,11 @@ import { pattern } from './i18n.js';
 // Row types both pages share
 export const ROWS = {
     arrival: { add: '.arrival-add', row: '.arrival-rows .arrival-row', remove: '.arrival-remove', max: 3, initial: 1, tab: 'panel-income', atMax: 'disabled', label: 'money arriving' },
-    graduated: { add: '#graduated-add', row: '#graduated-rows .graduated-row', remove: '.graduated-remove', max: 5, initial: 0, tab: 'panel-graduated', label: 'withdrawal changes' },
+    // One Add button for three kinds: each new row's kind is chosen first, by its place
+    event: {
+        add: '#event-add', row: '#event-rows .event-row', remove: '.event-remove', max: 7, initial: 0, tab: 'panel-phases', label: 'events',
+        kind: { select: '#event-kind', order: ['mortgage', 'medicare', 'other', 'mortgage', 'other', 'mortgage', 'other'] },
+    },
 };
 
 const rowName = (name, i = 0) => name.replace('{i}', String(i));
@@ -49,6 +53,7 @@ async function addRows(page, rows, count) {
     await openTabOf(page, rows.tab);
     const all = page.locator(rows.row);
     for (let n = await all.count(); n < count; n++) {
+        if (rows.kind) await page.locator(rows.kind.select).selectOption(rows.kind.order[n]);
         await page.locator(rows.add).click();
         await expect(all).toHaveCount(n + 1);
     }
@@ -76,9 +81,9 @@ const isValid = (input) => input.evaluate((el) => el.validity.valid);
 async function prepare(page, cfg, entry) {
     await cfg.open(page);
     const form = page.locator(cfg.form);
-    if (entry.rows) await addRows(page, entry.rows, 1);
+    if (entry.rows) await addRows(page, entry.rows, (entry.at ?? 0) + 1);
     await openTabOf(page, entry.tab);
-    return { form, name: rowName(entry.name) };
+    return { form, name: rowName(entry.name, entry.at) };
 }
 
 async function checkValid(page, cfg, inventory, entry) {
