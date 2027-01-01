@@ -2892,6 +2892,9 @@ a.gordon-choice {
     --game-dash: #f8fafc;
     --game-sun: #fbbf24;
     --game-smoke: #6b7280;
+    --game-negative: #c42535;
+    --game-wall: #b4532a;
+    --game-mortar: #f1e4d6;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -2903,6 +2906,9 @@ a.gordon-choice {
         --game-dash: #cbd5e1;
         --game-sun: #e2e8f0;
         --game-smoke: #9ca3af;
+        --game-negative: #ff9094;
+        --game-wall: #8a3f22;
+        --game-mortar: #d9c3ae;
     }
 }
 
@@ -2915,6 +2921,9 @@ a.gordon-choice {
     --game-dash: #cbd5e1;
     --game-sun: #e2e8f0;
     --game-smoke: #9ca3af;
+    --game-negative: #ff9094;
+    --game-wall: #8a3f22;
+    --game-mortar: #d9c3ae;
 }
 
 .game-markets {
@@ -3001,16 +3010,21 @@ a.gordon-choice {
 .game-marker text { fill: var(--surface); }
 
 .game-returns .game-board {
-    fill: var(--button);
-    stroke: none;
+    fill: var(--surface);
+    stroke: var(--button);
+    stroke-width: 2;
 }
 
-.game-returns text { fill: var(--button-text); }
+/* A return below zero is in red */
+.game-svg .game-returns text.negative {
+    fill: var(--game-negative);
+    font-weight: 700;
+}
 
 .game-flag-dark { fill: var(--text); }
 .game-flag-light { fill: var(--surface); }
-.game-warning { fill: var(--band-lower); stroke: var(--text); }
-.game-svg text.game-warning-mark { font-size: 24px; font-weight: 700; }
+.game-wall { fill: var(--game-wall); stroke: var(--text); }
+.game-mortar { stroke: var(--game-mortar); stroke-width: 1.5; }
 .game-plus-board { fill: var(--button); }
 .game-svg text.game-plus-mark { font-size: 24px; fill: var(--button-text); }
 
@@ -3022,19 +3036,18 @@ a.gordon-choice {
 .game-wheel { fill: var(--text); }
 .game-hub { fill: var(--border); }
 
-/* Smoke from under the hood while the road is rough; fire once the car has stopped */
+/* Smoke from under the hood while the road is rough; the crash once the car has met the wall */
 .game-smoke,
-.game-fire {
+.game-crash {
     display: none;
 }
 
 .game-smoke circle { fill: var(--game-smoke); }
-.game-flame-outer { fill: var(--band-lower); }
-.game-flame-inner { fill: var(--game-sun); }
+.game-crash { fill: var(--game-sun); stroke: var(--band-lower); stroke-width: 1.5; }
 
 .game-scene[data-rough="true"] .game-smoke,
-.game-scene[data-state="stopped"] .game-smoke,
-.game-scene[data-state="stopped"] .game-fire {
+.game-scene[data-state="wall"] .game-smoke,
+.game-scene[data-state="wall"] .game-crash {
     display: inline;
 }
 
@@ -3049,12 +3062,6 @@ a.gordon-choice {
 .game-smoke circle:nth-child(2) { animation-delay: 0.4s; }
 .game-smoke circle:nth-child(3) { animation-delay: 0.8s; }
 
-.game-fire {
-    transform-box: fill-box;
-    transform-origin: 50% 100%;
-    animation: game-flicker 0.35s ease-in-out infinite alternate;
-}
-
 @keyframes game-shake {
     0% { transform: translateY(0); }
     50% { transform: translateY(-2px); }
@@ -3066,15 +3073,9 @@ a.gordon-choice {
     100% { transform: translate(-16px, -26px); opacity: 0; }
 }
 
-@keyframes game-flicker {
-    0% { transform: scale(1, 0.9); }
-    100% { transform: scale(1.06, 1.12); }
-}
-
 @media (prefers-reduced-motion: reduce) {
     .game-scene .game-car-body,
-    .game-smoke circle,
-    .game-fire {
+    .game-smoke circle {
         animation: none !important;
     }
 }
@@ -3220,6 +3221,17 @@ a.gordon-choice {
 .game-speedometer.short .game-gauge-main {
     color: var(--danger);
 }
+
+/* The trip's progress bar: a line with a dot, as wide as the scene */
+.game-progress {
+    display: block;
+    width: 100%;
+    margin: 0.35rem 0 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
+.game-progress:disabled { cursor: default; }
 
 .game-controls {
     display: flex;
