@@ -66,7 +66,8 @@ HTML text stays in the pages; the rest is in `en.json`. The Spanish is a draft f
 | Premium that ends | Prima que termina |
 | Enter it only if your Monthly Spending includes it. | Ingrésela solo si sus gastos mensuales la incluyen. |
 | Expected Medicare costs | Costos esperados de Medicare |
-| Our estimate per person: Part B {partB}, a drug plan {partD}, a supplement {supplement}. Supplement prices vary by state, age and plan. | Nuestra estimación por persona: Parte B {partB}, un plan de medicamentos {partD}, un suplemento {supplement}. Los precios de los suplementos varían según el estado, la edad y el plan. |
+| Our estimate: {total} a month (the total is the link) | Nuestra estimación: {total} al mes |
+| Per person: Part B {partB}, a drug plan {partD}, a supplement {supplement}. Supplement prices vary by state, age and plan. (in the link's details, with "For two people: {total}." when married) | Por persona: Parte B {partB}, un plan de medicamentos {partD}, un suplemento {supplement}. Los precios de los suplementos varían según el estado, la edad y el plan. |
 | The app adds Medicare's surcharge for higher incomes by itself. Don't include it here. | La aplicación agrega por sí misma el recargo de Medicare por ingresos altos. No lo incluya aquí. |
 | Medicare costs rise here at the app's general inflation rate. They have often risen faster. | Aquí los costos de Medicare aumentan con la inflación general de la aplicación. A menudo han aumentado más rápido. |
 | Net change: {amount} a month | Cambio neto: {amount} al mes |
