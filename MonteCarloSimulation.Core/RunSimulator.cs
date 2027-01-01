@@ -140,7 +140,7 @@ namespace MonteCarloSimulation.Core
             // year; the tax year's deduction and brackets are not (they're annual). Social Security counts the
             // monthly payments that actually fall in this year.
             var taxYear = year.TaxYear;
-            double spending = PlannedWithdrawal(parameters, year) * year.InflationFactor * year.Fraction;
+            double spending = PlannedSpending(parameters, year);
             double socialSecurity = parameters.SocialSecurityMonthlyAmount * year.InflationFactor * year.SocialSecurityPayments;
             // Medicare IRMAA surcharges are a cost of the year on top of spending
             double irmaa = MedicareIrmaa.YearSurcharge(lookbackMagi, year);
@@ -412,17 +412,14 @@ namespace MonteCarloSimulation.Core
             if (year.AgeEligible || parameters.ConversionTaxFunding != ConversionTaxFunding.BridgeAware) return 0;
             double need = 0;
             for (int i = year.Index + 1; i < timeline.Count && !timeline[i].AgeEligible; i++)
-                need += PlannedWithdrawal(parameters, timeline[i]) * timeline[i].InflationFactor * timeline[i].Fraction;
+                need += PlannedSpending(parameters, timeline[i]);
             return need;
         }
 
-        // The year's planned spending in today's dollars, before inflation and proration: the graduated withdrawal in force
-        // (scaled while the Optimizer searches), or with changes as offsets (the Optimizer page's) Withdrawal plus the
-        // offset in force, never below 0; else Withdrawal - exactly today's operand without graduated withdrawals.
-        private static double PlannedWithdrawal(SimulationParameters parameters, RetirementYear year) =>
-            year.WithdrawalChange is double amount
-                ? (parameters.WithdrawalChangesAreOffsets ? Math.Max(0, parameters.Withdrawal + amount) : amount * parameters.WithdrawalChangeScale)
-                : parameters.Withdrawal;
+        // The year's planned spending, in its own dollars: Withdrawal inflated and prorated, plus the year's spending events,
+        // never below 0. Without events the sum is exactly the first term.
+        private static double PlannedSpending(SimulationParameters parameters, RetirementYear year) =>
+            Math.Max(0, parameters.Withdrawal * year.InflationFactor * year.Fraction + year.EventSpending);
 
         // One simulated year's return: the asset mix's blended return when the parameters have one, else a single
         // normal draw from Mean/StdDev (the Optimal page's and the Strategy Lab's presets).

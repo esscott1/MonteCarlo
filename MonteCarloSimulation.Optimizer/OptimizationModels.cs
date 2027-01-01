@@ -154,6 +154,11 @@ namespace MonteCarloSimulation.Optimizer
         // so such a result serializes exactly as before.
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public IReadOnlyList<ReplacedPurchase>? ReplacedPurchases { get; init; }
+
+        // The first calendar year whose spending events take off more than it spends at the recommended spend, so it spends
+        // 0. Null, and then not written, when none does.
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? SpendingBelowZeroYear { get; init; }
     }
 
     // A planned purchase Optimize replaced: its place in the template's (the request's) annuities, counted from 0, the

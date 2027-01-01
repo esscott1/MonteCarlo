@@ -649,7 +649,8 @@ namespace MonteCarloSimulation.Optimizer
 
             return new PlanResult(new SpendOptimum(recommended, (double)survivors / n, claimingAges)
             {
-                NotWeighed = NotWeighed(template, inputs.SocialSecurity)
+                NotWeighed = NotWeighed(template, inputs.SocialSecurity),
+                SpendingBelowZeroYear = check.SpendingBelowZeroYear(recommended.SpendAtMidpoint)
             }, median);
         }
 
