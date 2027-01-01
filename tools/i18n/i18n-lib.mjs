@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 export const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const wwwroot = join(repo, 'MonteCarloSimulation.Web', 'wwwroot');
 export const PAGES = ['splash.html', 'optimal.html', 'index.html', 'model-info.html', 'access.html', 'play.html'];
-export const SCRIPTS = ['optimal.js', 'app.js', 'inputs.js', 'quota.js', 'model-info.js', 'paywall.js', 'access.js', 'theme.js', 'gordon.js', 'gordon-script.js', 'run-story.js', 'saved-inputs.js', 'spending-events.js', 'game.js', 'play.js', 'drive.js', 'play-scenes.js'];
+export const SCRIPTS = ['optimal.js', 'app.js', 'inputs.js', 'quota.js', 'model-info.js', 'paywall.js', 'access.js', 'theme.js', 'gordon.js', 'gordon-script.js', 'run-story.js', 'saved-inputs.js', 'spending-events.js', 'game.js', 'play.js', 'drive.js', 'play-scenes.js', 'thomas.js', 'thomas-script.js'];
 
 export const readJson = (name) => JSON.parse(readFileSync(join(wwwroot, 'i18n', name), 'utf8'));
 export const readText = (name) => readFileSync(join(wwwroot, name), 'utf8');

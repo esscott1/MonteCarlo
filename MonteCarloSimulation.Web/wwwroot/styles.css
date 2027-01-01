@@ -3870,3 +3870,216 @@ a.gordon-choice {
         font-size: 0.9rem;
     }
 }
+
+/* Play the game, inside the bank (#190, pull request B): the desk scene (play-scenes.js) beside Thomas's question
+   (thomas.js). Colours are the --play-* tokens. */
+.play-second {
+    background: var(--surface);
+    color: var(--button);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .going-inside .play-walker {
+        animation: play-go-inside 1.1s ease-in forwards;
+    }
+}
+
+@keyframes play-go-inside {
+    to { transform: translate(390px, -80px); opacity: 0; }
+}
+
+.advisor-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+    gap: 1rem 1.25rem;
+    align-items: start;
+}
+
+@media (max-width: 900px) {
+    .advisor-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.play-office-wall { fill: var(--play-stone); }
+.play-office-floor { fill: var(--play-pavement); }
+.play-window-frame { fill: none; stroke: var(--play-stone-line); stroke-width: 8; }
+.play-suit { fill: var(--play-dash); }
+.play-shirt,
+.play-paper { fill: var(--play-returns); }
+.play-tie { fill: var(--play-hood); }
+.play-hair-grey { fill: var(--play-stone-line); }
+.play-smile { fill: none; stroke: var(--play-hair); stroke-width: 3; stroke-linecap: round; }
+.play-desk { fill: var(--play-trunk); }
+.play-desk-front { fill: var(--play-hair); }
+.play-chair { fill: var(--play-dash-line); }
+.play-svg .play-name-plate-text { font-size: 20px; font-weight: 700; letter-spacing: 2px; fill: var(--play-dash-text); }
+
+.thomas-panel {
+    min-width: 0;
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+}
+
+.thomas-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.4rem;
+    margin: 0 0 0.75rem;
+    padding: 0;
+    list-style: none;
+    font-size: 0.78rem;
+    color: var(--muted);
+}
+
+.thomas-tabs li {
+    padding: 0.15rem 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+}
+
+.thomas-tabs li[aria-current] {
+    border-color: var(--button);
+    background: var(--button);
+    color: var(--button-text);
+    font-weight: 600;
+}
+
+.thomas-says p {
+    margin: 0 0 0.5rem;
+    font-size: 1.05rem;
+}
+
+.thomas-says .thomas-hello,
+.thomas-says .thomas-locked {
+    font-size: 0.95rem;
+    color: var(--muted);
+}
+
+.thomas-summary {
+    margin: 0 0 0.6rem;
+    padding-left: 1.2rem;
+}
+
+.thomas-summary li {
+    margin-bottom: 0.25rem;
+}
+
+.thomas-inputs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.6rem 0.9rem;
+}
+
+.thomas-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    font-size: 0.9rem;
+}
+
+.thomas-field[hidden] {
+    display: none;
+}
+
+.thomas-field input[type="text"],
+.thomas-field input[type="date"],
+.thomas-field select {
+    min-height: 2.4rem;
+    padding: 0 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+}
+
+.thomas-field .thomas-money,
+.thomas-field .thomas-signed { width: 9.5em; }
+.thomas-field .thomas-age { width: 4.5em; }
+.thomas-field .thomas-number,
+.thomas-field .thomas-percent { width: 6em; }
+.thomas-field .thomas-text { width: 14em; }
+
+.thomas-choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.thomas-choice {
+    min-height: 2.5rem;
+}
+
+.thomas-choice[aria-pressed="true"] {
+    border-color: var(--button);
+    font-weight: 600;
+}
+
+.thomas-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    flex: 1 1 100%;
+}
+
+.thomas-rows:empty {
+    display: none;
+}
+
+.thomas-rows-none {
+    flex: 1 1 100%;
+    margin: 0;
+    color: var(--muted);
+}
+
+.thomas-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.5rem 0.8rem;
+    margin: 0;
+    padding: 0.5rem 0.7rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+}
+
+.thomas-row legend {
+    padding: 0 0.3rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.thomas-error {
+    min-height: 1.2em;
+    margin: 0.5rem 0 0;
+    color: var(--danger);
+    font-size: 0.9rem;
+}
+
+.thomas-error.checking {
+    color: var(--muted);
+}
+
+.thomas-fills,
+.thomas-count,
+.thomas-disclaimer {
+    margin: 0.4rem 0 0;
+    color: var(--muted);
+    font-size: 0.82rem;
+}
+
+.thomas-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.7rem;
+}
+
+.thomas-aside {
+    margin: 0.6rem 0 0;
+    font-size: 0.88rem;
+}
