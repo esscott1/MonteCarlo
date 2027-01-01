@@ -30,6 +30,8 @@
 ### Session 2027-01-01
 
 - Q: Do dated spending events get road signs? → A: Yes. Issue #167 is merged, so Mortgage paid off and Medicare starts each get a road sign.
+- Q: Do the visitor's own (Other) events get a sign? → A: Yes. Every event the visitor entered gets a road sign.
+- Q: Does a Free visitor see event signs? → A: No.
 - Q: How does the Free preview end? → A: With a sign that says "Try Plus for full game mode".
 - Q: Does the brick wall appear in this version? → A: No. It comes with issue #187.
 - Q: What is the Free preview? → A: The first 3 years of the visitor's own 50th percentile run; the other four market buttons are locked and the returns signs show no figures.
@@ -99,11 +101,11 @@ After each mile marker comes a road sign with that year's return for stocks, bon
 
 ### User Story 4 - See where I am in life (Priority: P2)
 
-Along the road, a sign marks the start of each life phase (Working years, Go-go years, Slow-go years, Later-life care) as the Life Phases tab defines them. A mortgage paid off and Medicare starting, when the visitor has entered them as events on that tab, each get a sign too.
+Along the road, a sign marks the start of each life phase (Working years, Go-go years, Slow-go years, Later-life care) as the Life Phases tab defines them. Every event the visitor has entered on that tab (a mortgage paid off, Medicare starting, or one of their own) gets a sign too.
 
 **Why this priority**: It places the money in the visitor's life. It uses the phases and events of the Life Phases work (issue #167, merged).
 
-**Independent Test**: Set a birthdate, a job, the phase ages, a Mortgage paid off event and a Medicare starts event, play a trip, and check each sign appears at the year its phase or event starts on the Life Phases tab.
+**Independent Test**: Set a birthdate, a job, the phase ages, an event of each kind, play a trip, and check each sign appears at the year its phase or event starts on the Life Phases tab.
 
 **Acceptance Scenarios**:
 
@@ -113,8 +115,9 @@ Along the road, a sign marks the start of each life phase (Working years, Go-go 
 4. **Given** a visitor who changes a phase age and runs again, **When** the trip plays, **Then** the signs follow the new ages.
 5. **Given** a Mortgage paid off event dated 5/1/2036, **When** the car drives through 2036, **Then** it passes a Mortgage paid off sign, and the speedometer's desired spend is lower from then on, as the plan has it.
 6. **Given** a Medicare starts event, **When** the car drives through the year of the visitor's 65th birthday, **Then** it passes a Medicare starts sign.
-7. **Given** a run that falls short before an event's date, **When** the trip plays, **Then** that event has no sign.
-8. **Given** no events, **When** the trip plays, **Then** only the phase signs show.
+7. **Given** an Other event named "New roof loan ends" dated 3/1/2040, **When** the car drives through 2040, **Then** it passes a sign with that name.
+8. **Given** a run that falls short before an event's date, **When** the trip plays, **Then** that event has no sign.
+9. **Given** no events, **When** the trip plays, **Then** only the phase signs show.
 
 ---
 
@@ -140,7 +143,8 @@ A Free visitor opens the Game tab and watches the first three years of their own
 - **A shortfall in the first year.** The car stops before the first mile marker.
 - **Money locked before 59½.** A run can fall short while most of its money is out of reach. The car stops with its engine on fire, and the charge gauge still shows the balance, so the sign says the money couldn't be reached yet.
 - **The portfolio at $0 with income still arriving.** The car stops the same way in this version. The sign says what Social Security and any annuity still pay that year, as the year table does.
-- **A phase and an event in the same year.** Each gets its own sign, in date order.
+- **A phase and an event in the same year**, or several events. Each gets its own sign, in date order.
+- **A long event name** is shortened on the sign, with the whole name available as text.
 - **A class with 0% allocation** is left off the returns signs.
 - **A charge far above the start** (a 90th percentile run can end at several times the starting balance): the gauge stays full and the number carries on, for example 412%.
 - **A starting balance of $0.** The gauge shows the balance in dollars, with no percent.
@@ -190,7 +194,7 @@ A Free visitor opens the Game tab and watches the first three years of their own
 
 - **FR-016**: After each mile marker, a road sign MUST show that year's return for each asset class the visitor holds: stocks, bonds and cash.
 - **FR-017**: A road sign MUST mark the start of each life phase, named and dated as the Life Phases tab shows them. A phase under way at the start has its sign at the start of the road.
-- **FR-017a**: A road sign MUST mark each Mortgage paid off event and the Medicare starts event the run's plan holds, in the year of the event's date, with the event's name. Events of the kind Other get no sign. A phase or event dated after the run's last year has no sign.
+- **FR-017a**: A road sign MUST mark every event the run's plan holds (Mortgage paid off, Medicare starts and each Other event), in the year of the event's date, with the event's name; an Other event's name is the one the visitor gave it. A phase or event dated after the run's last year has no sign. The preview for a visitor without the feature shows no event signs.
 
 **Run results**
 
@@ -219,7 +223,7 @@ A Free visitor opens the Game tab and watches the first three years of their own
 - **Mile marker**: a calendar year of the trip with the money spent in it.
 - **Returns sign**: a year's stock, bond and cash returns.
 - **Phase sign**: the start of a life phase, as the Life Phases tab defines it.
-- **Event sign**: a Mortgage paid off or Medicare starts event from the Life Phases tab, in the year of its date.
+- **Event sign**: an event from the Life Phases tab, of any kind, in the year of its date.
 - **Charge**: the total balance as a share of the starting balance.
 - **Per-class returns**: three new figures in each year of a run's results, for visitors with the feature.
 
@@ -241,8 +245,8 @@ A Free visitor opens the Game tab and watches the first three years of their own
 
 - **Dollars.** The Game tab's amounts are future (inflated) dollars, like the balance chart and the year tables, so they can be compared. The desired spend on the speedometer therefore rises each year.
 - **Money spent.** A year's money spent is what the year table reports as spent: the planned spending, or less in the year of a shortfall. A Medicare surcharge isn't part of it.
-- **Other events get no sign.** The owner named Mortgage paid off and Medicare starts. An Other event still shows in the speedometer's desired spend.
-- **A Free visitor has no event signs**, because events are a Plus input.
+- **A Free visitor has no event signs.** Events are a Plus input, so a Free visitor's plan holds none.
+- **An Other event without a name** gets a sign with the kind's own label.
 - **The preview is three years**, the length of the Free preview of the year table's tax detail.
 - **The returns show only in the Game tab.** The year tables get no new column.
 - **Nothing is remembered.** The tab showing, the market chosen and the speed all start over on each page load.
