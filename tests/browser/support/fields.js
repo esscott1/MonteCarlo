@@ -23,10 +23,10 @@ import { pattern } from './i18n.js';
 // Row types both pages share
 export const ROWS = {
     arrival: { add: '.arrival-add', row: '.arrival-rows .arrival-row', remove: '.arrival-remove', max: 3, initial: 1, tab: 'panel-income', atMax: 'disabled', label: 'money arriving' },
-    // One Add button for three kinds: each new row's kind is chosen first, by its place
+    // One Add button for four kinds: each new row's kind is chosen first, by its place (later-life care is added once)
     event: {
         add: '#event-add', row: '#event-rows .event-row', remove: '.event-remove', max: 7, initial: 0, tab: 'panel-phases', label: 'events',
-        kind: { select: '#event-kind', order: ['mortgage', 'medicare', 'other', 'mortgage', 'other', 'mortgage', 'other'] },
+        kind: { select: '#event-kind', order: ['mortgage', 'medicare', 'other', 'care', 'other', 'mortgage', 'other'] },
     },
 };
 

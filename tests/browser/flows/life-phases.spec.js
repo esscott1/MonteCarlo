@@ -1,6 +1,8 @@
 // The Life Phases tab on both pages (#167; specs/032-life-phases): named phases for every visitor, which never change a
-// result, and Plus's dated events, each in today's or future dollars.
+// result, and Plus's dated events, each in today's or future dollars. Each event's age beside its date, Later-life care as
+// an event and the message past the end of the plan are #189 (specs/035-later-life-care-event).
 import { test, expect, text } from '../support/fixtures.js';
+import { pattern } from '../support/i18n.js';
 import { openOptimizer, openRunner, openTab, runAndWait, setLanguage } from '../support/pages.js';
 
 const PAGES = [
@@ -214,6 +216,159 @@ for (const p of PAGES) {
             await expect(option).toBeEnabled();
         });
 
+        // --- #189: an age beside each date, Later-life care, and the end of the plan. Born July 7, 1969; the plan runs
+        // from January 1, 2027 to January 1, 2065 (through age 95). ---
+
+        test('Plus: an age sets the date, a date shows the nearest age, and only the date is sent', async ({ plusPage: page }) => {
+            await p.open(page);
+            await openTab(page, 'tab-phases');
+            await add(page, 'mortgage');
+            await expect(field(page, 'eventAge0')).toHaveValue('');
+            await set(page, 'eventChange0', '-500');
+            await set(page, 'eventAge0', '72');
+            await expect(field(page, 'eventDate0')).toHaveValue('2041-07-07');
+            // Typed, the date follows before the field is left
+            await field(page, 'eventAge0').fill('70');
+            await expect(field(page, 'eventDate0')).toHaveValue('2039-07-07');
+            await field(page, 'eventAge0').blur();
+
+            await set(page, 'eventDate0', '2041-03-01');
+            await expect(field(page, 'eventAge0')).toHaveValue('72');
+            await set(page, 'eventDate0', '2040-10-01');
+            await expect(field(page, 'eventAge0')).toHaveValue('71');
+            // Anything but a whole number changes nothing, and the date's age comes back
+            for (const typed of ['', '7x']) {
+                await set(page, 'eventAge0', typed);
+                await expect(field(page, 'eventAge0')).toHaveValue('71');
+                await expect(field(page, 'eventDate0')).toHaveValue('2040-10-01');
+            }
+
+            // Another birthdate keeps the date and works the age out again; without one there's no age
+            await openTab(page, 'tab-demographics');
+            await set(page, 'birthdate', '1970-07-07');
+            await openTab(page, 'tab-phases');
+            await expect(field(page, 'eventDate0')).toHaveValue('2040-10-01');
+            await expect(field(page, 'eventAge0')).toHaveValue('70');
+            await openTab(page, 'tab-demographics');
+            await set(page, 'birthdate', '');
+            await openTab(page, 'tab-phases');
+            await expect(field(page, 'eventAge0')).toHaveValue('');
+            await expect(field(page, 'eventAge0')).toBeDisabled();
+            await openTab(page, 'tab-demographics');
+            await set(page, 'birthdate', '1969-07-07');
+            await openTab(page, 'tab-phases');
+            await expect(field(page, 'eventAge0')).toBeEnabled();
+
+            // Medicare's date is worked out, so it has no age to type: its line names the age
+            const medicare = await add(page, 'medicare');
+            await expect(medicare.locator('[name^="eventAge"]')).toHaveCount(0);
+            await expect(medicare.locator('.event-date')).toContainText('65');
+            await medicare.locator('.event-remove').click();
+
+            const body = await sent(page, p);
+            expect(body.spendingEvents).toEqual([{ kind: 'mortgage', date: '2040-10-01', monthlyChange: -500, futureDollars: true }]);
+            expect(JSON.stringify(body)).not.toMatch(/eventAge|"age"/i);
+        });
+
+        test('Plus: Later-life care arrives filled in, once, and follows the tab\'s age until its own is typed', async ({ plusPage: page }) => {
+            await p.open(page);
+            await openTab(page, 'tab-phases');
+            const phaseLine = await phase(page, 'laterLife').locator('.phase-span').textContent();
+            const option = page.locator('#event-kind option[value="care"]');
+            await expect(option).toBeEnabled();
+            const row = await add(page, 'care');
+            await expect(row.locator('.event-title')).toHaveText(fillIn('phases.event.title', { n: 1, name: text('en', 'phases.kind.care') }));
+            await expect(field(page, 'eventChange0')).toHaveValue('1,000');
+            await expect(field(page, 'eventFutureDollars0')).toBeChecked();
+            await expect(field(page, 'eventAge0')).toHaveValue('85');
+            await expect(field(page, 'eventDate0')).toHaveValue('2054-07-07');
+            await expect(option).toBeDisabled();
+            // The phase is still only a name: the event doesn't move it
+            await expect(phase(page, 'laterLife').locator('.phase-span')).toHaveText(phaseLine);
+
+            await set(page, 'laterLifeAge', '88');
+            await expect(field(page, 'eventAge0')).toHaveValue('88');
+            await expect(field(page, 'eventDate0')).toHaveValue('2057-07-07');
+            await set(page, 'eventAge0', '86');
+            await expect(field(page, 'eventDate0')).toHaveValue('2055-07-07');
+            await set(page, 'laterLifeAge', '90');
+            await expect(field(page, 'eventDate0')).toHaveValue('2055-07-07');
+            await expect(field(page, 'eventAge0')).toHaveValue('86');
+
+            await row.locator('.event-remove').click();
+            await expect(option).toBeEnabled();
+            await add(page, 'care');
+            await expect(field(page, 'eventDate0')).toHaveValue('2059-07-07');
+            expect((await sent(page, p)).spendingEvents).toEqual([{ kind: 'care', date: '2059-07-07', monthlyChange: 1000, futureDollars: true }]);
+        });
+
+        test('Plus: Later-life care starts with the plan for someone already past the age', async ({ plusPage: page }) => {
+            await p.open(page);
+            await openTab(page, 'tab-demographics');
+            await set(page, 'birthdate', '1940-07-07');
+            await openTab(page, 'tab-phases');
+            await add(page, 'care');
+            await expect(field(page, 'eventDate0')).toHaveValue('2027-01-01');
+            await expect(field(page, 'eventAge0')).toHaveValue('86');
+        });
+
+        test('Plus: an event past the end of the plan says so, and nothing runs', async ({ plusPage: page }) => {
+            await p.open(page);
+            await openTab(page, 'tab-phases');
+            await add(page, 'mortgage');
+            await set(page, 'eventChange0', '-500');
+            const date = field(page, 'eventDate0');
+            const message = () => date.evaluate((el) => el.validationMessage);
+            const line = date.locator('xpath=following-sibling::*[contains(@class, "date-message")]');
+            const beyond = text('en', 'inputs.eventBeyondPlan');
+
+            await set(page, 'eventAge0', '97');
+            await expect(date).toHaveValue('2066-07-07');
+            await expect.poll(message).toBe(beyond);
+            await expect(line).toHaveText(beyond);
+
+            // From another tab, nothing is sent and this tab opens
+            const started = [];
+            page.on('request', (r) => { if (/^\/api\/(run|optimal)/.test(new URL(r.url()).pathname)) started.push(r.url()); });
+            const buttons = [`${p.form} button[type="submit"]`, ...(p.key === 'runner' ? ['#optimize-run'] : [])];
+            for (const button of buttons) {
+                await openTab(page, 'tab-demographics');
+                await page.locator(button).click();
+                await expect(page.locator('#tab-phases')).toHaveAttribute('aria-selected', 'true');
+            }
+            expect(started).toEqual([]);
+
+            // The plan's last day is the last an event can start on
+            await set(page, 'eventDate0', '2065-01-01');
+            await expect.poll(message).toBe(beyond);
+            await set(page, 'eventDate0', '2064-12-31');
+            await expect.poll(message).toBe('');
+            await expect(line).toBeHidden();
+            // Before the plan starts, the message is the one every date has
+            await set(page, 'eventDate0', '2026-06-01');
+            await expect.poll(message).toMatch(pattern('en', 'inputs.date.range'));
+
+            // A shorter plan leaves an event that was inside it past its end
+            await set(page, 'eventAge0', '94');
+            await expect.poll(message).toBe('');
+            await openTab(page, 'tab-demographics');
+            await set(page, 'planThroughAge', '90');
+            await openTab(page, 'tab-phases');
+            await expect.poll(message).toBe(beyond);
+            await expect(line).toHaveText(beyond);
+            await set(page, 'eventAge0', '89');
+            await expect.poll(message).toBe('');
+
+            // Later-life care added to a plan that ends before its age says so at once
+            await openTab(page, 'tab-demographics');
+            await set(page, 'planThroughAge', '80');
+            await openTab(page, 'tab-phases');
+            await set(page, 'eventAge0', '70');
+            await add(page, 'care');
+            await expect(field(page, 'eventDate1')).toHaveValue('2054-07-07');
+            await expect(field(page, 'eventDate1').locator('xpath=following-sibling::*[contains(@class, "date-message")]')).toHaveText(beyond);
+        });
+
         test('Plus: the tab reads in Spanish, the visitor\'s own name kept', async ({ plusPage: page }) => {
             await p.open(page);
             await openTab(page, 'tab-phases');
@@ -225,6 +380,20 @@ for (const p of PAGES) {
             await expect(rows(page).nth(0).locator('.event-title')).toHaveText(fillIn('phases.event.title', { n: 1, name: text('es', 'phases.kind.medicare') }, 'es'));
             await expect(rows(page).nth(1).locator('.event-title')).toHaveText(fillIn('phases.event.title', { n: 2, name: 'Travel' }, 'es'));
             await expect(rows(page).nth(0).locator('.event-estimate [role="tooltip"]')).toContainText(text('es', 'phases.medicare.surcharge'));
+            // Later-life care, its age and the message past the end of the plan (#189)
+            const care = await add(page, 'care');
+            await expect(care.locator('.event-title')).toHaveText(fillIn('phases.event.title', { n: 3, name: text('es', 'phases.kind.care') }, 'es'));
+            await expect(care.locator('label', { has: page.locator('[name="eventAge2"]') })).toContainText(text('es', 'phases.age'));
+            await set(page, 'eventAge2', '99');
+            await expect(field(page, 'eventDate2').locator('xpath=following-sibling::*[contains(@class, "date-message")]')).toHaveText(text('es', 'inputs.eventBeyondPlan'));
+        });
+
+        test('Free: Later-life care is locked with the other events', async ({ freePage: page }) => {
+            await p.open(page);
+            await openTab(page, 'tab-phases');
+            await expect(page.locator('#event-kind')).toBeDisabled();
+            await expect(page.locator('#event-add')).toBeDisabled();
+            await expect(rows(page)).toHaveCount(0);
         });
     });
 }
@@ -267,18 +436,22 @@ test('optimizer: the card lists the events, and the Scenario Runner gets them wi
     await set(page, 'slowGoAge', '72');
     await addMortgage(page);
     await add(page, 'medicare');
+    await add(page, 'care');
     await findOptimal(page);
     const card = page.locator('#optimal-card');
     await expect(card).toContainText(fillIn('phases.line.future', { name: text('en', 'phases.kind.mortgage'), amount: '−$500', date: 'May 1, 2036', age: 66 }));
     await expect(card).toContainText(fillIn('phases.line.today', { name: text('en', 'phases.kind.medicare'), amount: '+$432', date: 'Jul 1, 2034', age: 64 }));
+    await expect(card).toContainText(fillIn('phases.line.future', { name: text('en', 'phases.kind.care'), amount: '+$1,000', date: 'Jul 7, 2054', age: 85 }));
 
     const run = page.waitForRequest((r) => new URL(r.url()).pathname === '/api/run');
     await card.locator('.run-in-simulator').click();
     expect((await run).postDataJSON().spendingEvents).toEqual([
         { kind: 'mortgage', date: '2036-05-01', monthlyChange: -500, futureDollars: true },
         { kind: 'medicare', date: '2034-07-01', premium: 0, costs: 432, futureDollars: false },
+        { kind: 'care', date: '2054-07-07', monthlyChange: 1000, futureDollars: true },
     ]);
     await expect(field(page, 'slowGoAge')).toHaveValue('72');
+    await expect(field(page, 'eventAge2')).toHaveValue('85');
     // Costs equal to the estimate go on following it
     await openTab(page, 'tab-demographics');
     await page.locator('[name="filingStatus"][value="married"]').check();
@@ -294,14 +467,17 @@ test('runner: a shared link opens with the events and phase ages', async ({ plus
     await set(page, 'eventName1', 'Año ~ viajes');
     await set(page, 'eventDate1', '2030-01-01');
     await set(page, 'eventChange1', '300');
+    await add(page, 'care');
     await runAndWait(page);
+    await expect(page.locator('#results .summary-details')).toContainText(
+        fillIn('phases.line.future', { name: text('en', 'phases.kind.care'), amount: '+$1,000', date: 'Jul 7, 2057', age: 88 }));
     // The link the page made, whether copied or shown to copy by hand
     await page.evaluate(() => {
         window.sharedLink = null;
         Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (link) => { window.sharedLink = link; } } });
     });
     await page.locator('#share-scenario').click();
-    await expect.poll(() => page.evaluate(() => window.sharedLink)).toContain('#s=5.');
+    await expect.poll(() => page.evaluate(() => window.sharedLink)).toContain('#s=6.');
     const link = new URL(await page.evaluate(() => window.sharedLink));
 
     await page.goto('/splash.html');
@@ -310,6 +486,11 @@ test('runner: a shared link opens with the events and phase ages', async ({ plus
     expect((await run).postDataJSON().spendingEvents).toEqual([
         { kind: 'mortgage', date: '2036-05-01', monthlyChange: -500, futureDollars: true },
         { kind: 'other', name: 'Año ~ viajes', date: '2030-01-01', monthlyChange: 300, futureDollars: false },
+        { kind: 'care', date: '2057-07-07', monthlyChange: 1000, futureDollars: true },
     ]);
     await expect(field(page, 'laterLifeAge')).toHaveValue('88');
+    // A link holds the event's date: opened, it no longer follows the tab's age
+    await openTab(page, 'tab-phases');
+    await set(page, 'laterLifeAge', '90');
+    await expect(field(page, 'eventDate2')).toHaveValue('2057-07-07');
 });
