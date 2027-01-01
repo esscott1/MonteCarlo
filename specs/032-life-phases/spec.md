@@ -6,7 +6,7 @@
 
 **Created**: 2026-12-31
 
-**Status**: Draft (revised 2026-12-31 after the owner's review)
+**Status**: Approved by the owner 2026-12-31
 
 **Input**: The owner's confirmed summary of 2026-12-31, as simplified by the owner the same day. Where this differs from the issue's text, this spec rules.
 - **Need.** Single dated events (a mortgage paid off, Medicare replacing private health insurance) change one bill for good. Today's Life Phases tab offers up to five unnamed changes, for Plus only, entered differently on the two pages. A person can't see their life in it.
@@ -28,6 +28,7 @@
 - Phases are only names and must not imply spending changes. The phase amounts and percents in the issue's section 2 are dropped.
 - Monthly Spending includes the mortgage, and the mortgage isn't separate or special. From the payoff date the person no longer pays principal and interest, so they enter that as a change, for example -500 in future dollars. Property tax and insurance continue.
 - Every spending change has a box telling the app whether its amount is in today's dollars or future dollars.
+- The app estimates Medicare's cost, so the visitor enters only the health insurance premium they stop paying. The estimate is the standard Part B premium, a typical drug plan and a typical supplement. The surcharge for higher incomes stays out of it, because the app already adds it in each simulated year.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -43,8 +44,8 @@ A Plus visitor to the Scenario Runner adds an event from a menu: a mortgage paid
 
 1. **Given** a Monthly Spending of 9,000, **When** the visitor adds Mortgage paid off on 5/1/2036 with a monthly change of -500, **Then** In future dollars is already ticked, and exactly 500 a month comes off that year's spending from 5/1/2036 to the end of the plan.
 2. **Given** that event, **When** the plan runs, **Then** spending before 5/1/2036 is the same as without the event, and the 500 never rises with inflation.
-3. **Given** a visitor under 65 on the Balances as of date, **When** they add Medicare starts, **Then** its date is the first day of their 65th-birthday month and can't be edited, and Expected Medicare costs is pre-filled with the standard Part B premium (202.90 a month for 2026, doubled when married filing jointly).
-4. **Given** a premium that ends of 1,400 and expected Medicare costs of 520, **When** the visitor reads the event, **Then** it shows a net change of -880 a month, which is what the plan uses.
+3. **Given** a visitor under 65 on the Balances as of date, **When** they add Medicare starts, **Then** its date is the first day of their 65th-birthday month and can't be edited, and Expected Medicare costs is pre-filled with the app's estimate (Part B, a typical drug plan and a typical supplement, doubled when married filing jointly), with the three amounts shown under it.
+4. **Given** a premium that ends of 1,400 and expected Medicare costs of 432, **When** the visitor reads the event, **Then** it shows a net change of -968 a month, which is what the plan uses; **Given** a premium of 100 instead, **Then** it shows +332.
 5. **Given** an Other event of +500 a month from a date, **When** In future dollars is unticked, **Then** the 500 is today's dollars and rises with inflation like spending; **When** it is ticked, **Then** exactly 500 a month is added from the date and never rises.
 6. **Given** an event dated inside a year, **When** the plan runs, **Then** that year has the change for only the days left in it.
 7. **Given** no event, **When** the visitor runs or optimizes, **Then** the result is exactly what it was before this feature for the same markets.
@@ -138,7 +139,7 @@ The results list each event, and Share scenario carries them.
 
 - **FR-001**: Both pages MUST show up to four named phases to every tier: Working years (from the Balances as of date to the last day of work, or until a later phase's age is reached), Go-go years (from the first January 1 after the last day of work, or the Balances as of date when there is no job), Slow-go years (from the first January 1 on which the person is 75) and Later-life care (from the first January 1 on which the person is 85, to the end of the plan).
 - **FR-002**: Phases MUST be names only. They MUST NOT hold an amount or a percent, or change any result.
-- **FR-003**: The ages 75 and 85 MUST be editable whole numbers, the second above the first, and an age the visitor enters must fall inside the plan; an age that breaks this is flagged. An age outside the plan only because of the person's dates (75 for someone starting at 78) is not an error. The Go-go start MUST follow the last day of work and not be editable on this tab.
+- **FR-003**: The ages 75 and 85 MUST be editable whole numbers, the second above the first, and an age the visitor enters must fall inside the plan; an age that breaks this is flagged, but doesn't stop a run, because phases change no result. An age outside the plan only because of the person's dates (75 for someone starting at 78) is not an error. The Go-go start MUST follow the last day of work and not be editable on this tab.
 - **FR-004**: Slow-go years and Later-life care MUST start at their ages even while the person is still working.
 - **FR-005**: Only phases that occur in the plan MUST be shown, each with its dates and the ages it covers, updated whenever the birthdate, Balances as of date, last day of work or plan-through age changes.
 
@@ -147,8 +148,8 @@ The results list each event, and Share scenario carries them.
 - **FR-006**: Both pages MUST let a Plus visitor add, edit and remove up to 7 events from a menu of Mortgage paid off, Medicare starts and Other. Each applies from its date to the end of the plan, and its first calendar year is prorated by the days left in it.
 - **FR-007**: Every event MUST have an **In future dollars** box, with a short explanation beside it. Unticked, the change is in today's dollars and rises with inflation like spending. Ticked, exactly the dollars entered are added to or taken off each month's spending from the event's date, and they never rise. Either way, spending before the event's date doesn't change.
 - **FR-008**: Mortgage paid off MUST take a date and a monthly change, the same fields as Other with the name filled in, with the hint "Enter the principal and interest you'll stop paying, as a minus amount. Property tax and insurance continue." In future dollars is ticked by default. Nothing else about it is special.
-- **FR-009**: Medicare starts MUST be offered once, only when the household is under 65 on the Balances as of date, with its date set to the first day of the 65th-birthday month and not editable. It MUST take Premium that ends and Expected Medicare costs, show the net change (costs less premium) and apply it. One In future dollars box covers both amounts, unticked by default.
-- **FR-010**: Expected Medicare costs MUST be pre-filled with the standard Part B premium for the tax tables' year, doubled when married filing jointly, and be editable, with the hint "Add what you expect to pay for a drug plan and a supplement." The premium MUST be kept with the Medicare surcharge figures so both are updated together.
+- **FR-009**: Medicare starts MUST be offered once, only when the household is under 65 on the Balances as of date, with its date set to the first day of the 65th-birthday month and not editable. It MUST take Premium that ends, with the hint "Enter it only if your Monthly Spending includes it", and Expected Medicare costs, show the net change (costs less premium, which can be an increase) and apply it. One In future dollars box covers both amounts, unticked by default.
+- **FR-010**: Expected Medicare costs MUST be pre-filled with an estimate for the tax tables' year: the standard Part B premium, a typical Part D drug plan and a typical supplement plan, rounded to whole dollars and doubled when married filing jointly. The three amounts MUST show under the field, which stays editable. The page MUST say that it is an estimate, that supplement prices vary by state, age and plan, and that the app adds Medicare's surcharge for higher incomes by itself, so it must not be included. The three figures MUST be kept with the Medicare surcharge figures, each with its source, so all are updated together.
 - **FR-011**: Other MUST take a name, a date and a monthly change (plus or minus). In future dollars is unticked by default.
 - **FR-012**: The app MUST treat every event the same way in the plan, whatever its kind: a dated monthly change, in today's or future dollars.
 - **FR-013**: The page MUST state that Medicare costs in today's dollars are inflated at the app's general rate and have often risen faster.
