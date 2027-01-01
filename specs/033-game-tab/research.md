@@ -78,3 +78,16 @@
 ## R10. Speed and state
 
 **Decision**: normal speed is 2 seconds a year; the speed button cycles 1×, 2×, 4×. Nothing is stored. A new result, a tier change or Hide chart stops the trip; a language or theme switch redraws the scene at the same year.
+
+## Measured (T001, T032)
+
+Before and after the change, Release, on the owner's machine.
+
+- **Results unchanged**: hashes of seeded engine runs are identical with an asset mix (`CF77B4FDFE9B6D8F`) and without one (`78F535E14A71CB17`), and so are the seeded paths `SeededReturns` draws (`91C364DAFB30B6DC`, `BE8C74A3C66CA77F`). The Core, Optimizer and Strategy Lab tests pass unchanged.
+- **Engine time unchanged**: about 17 ms for the run measured (200 repeats: 17.0-17.5 ms before, 16.5-17.6 ms after).
+- **A Free visitor's response**: byte for byte what it was (`FreeRunViewTests` compares it with the reference written the old way).
+- **A Plus visitor's response** (`/api/run` through the local web app, the default plan, 99 runs of 38 years, 60 requests each side, alternated):
+  - size as sent (Brotli): 2.25 MB before, 2.47 MB after, 10% larger; uncompressed 6.52 MB and 6.89 MB, 6% larger. Inside SC-007's 20%.
+  - time: fastest 72.8 ms before and 78.2 ms after (7% longer), median 78.2 and 86.8 ms; uncompressed, fastest 40.9 and 43.6 ms (7% longer). **This misses SC-007's 5% by about two points**, some 5 ms a run: writing and compressing three more figures a year. The engine's own time is unchanged.
+
+**Open for the owner**: accept 7% for Plus results, or send the three figures rounded (six decimals would shorten each by about half and stay exact to the tenth of a percent the signs show, but the three would then blend to the year's return within a millionth, not bit for bit).
