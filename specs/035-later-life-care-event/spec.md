@@ -6,7 +6,7 @@
 
 **Created**: 2027-01-01
 
-**Status**: Draft
+**Status**: Approved by the owner 2027-01-01
 
 **Input**: The owner's confirmed summary of 2027-01-01. Where this differs from the issue's text, this spec rules.
 
