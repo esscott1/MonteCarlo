@@ -845,6 +845,20 @@ namespace MonteCarloSimulation.Web.Tests
                 .Select(line => JsonDocument.Parse(line).RootElement.Clone()).ToList();
         }
 
+        // What /api/optimal streams for FreeOptimalRequest with this many markets, to a Free or a Plus visitor of App(): sent
+        // once for every test that reads it (tests in a class run one at a time)
+        private static readonly Dictionary<(bool Plus, int Paths), List<JsonElement>> DefaultEvents = [];
+
+        private static async Task<List<JsonElement>> DefaultEventsAsync(bool plus, int paths)
+        {
+            if (DefaultEvents.TryGetValue((plus, paths), out var events)) return events;
+            using var app = App();
+            var request = FreeOptimalRequest();
+            request.Paths = paths;
+            string? cookie = plus ? await UnlockAsync(Client(app), "plus", PlusCode) : null;
+            return DefaultEvents[(plus, paths)] = await EventsAsync(await PostAsync(app, "/api/optimal", request, cookie));
+        }
+
         [Fact]
         public async Task AFreeVisitorsOptimizer_WithAJob_StillStreamsATeaser_WeighingFewerAges()
         {
@@ -857,7 +871,7 @@ namespace MonteCarloSimulation.Web.Tests
             var types = events.Select(e => e.GetProperty("type").GetString()).ToList();
             Assert.Equal(new[] { "teaser", "done" }, types.TakeLast(2));
             Assert.DoesNotContain("result", types);
-            var withoutJob = await EventsAsync(await PostAsync(app, "/api/optimal", FreeOptimalRequest()));
+            var withoutJob = await DefaultEventsAsync(plus: false, paths: 500);
             Assert.True(events[0].GetProperty("totalSteps").GetInt32() < withoutJob[0].GetProperty("totalSteps").GetInt32());
         }
 
@@ -866,7 +880,7 @@ namespace MonteCarloSimulation.Web.Tests
         {
             using var app = App();
 
-            var events = await EventsAsync(await PostAsync(app, "/api/optimal", FreeOptimalRequest()));
+            var events = await DefaultEventsAsync(plus: false, paths: 500);
 
             var types = events.Select(e => e.GetProperty("type").GetString()).ToList();
             Assert.Equal("start", types[0]);
@@ -902,11 +916,10 @@ namespace MonteCarloSimulation.Web.Tests
         public async Task APlusVisitorsOptimizer_StreamsTheFullResult_WithTheirOwnMarketsAndAmounts()
         {
             using var app = App();
-            string cookie = await UnlockAsync(Client(app), "plus", PlusCode);
             var request = FreeOptimalRequest();
             request.Paths = 167;
 
-            var events = await EventsAsync(await PostAsync(app, "/api/optimal", request, cookie));
+            var events = await DefaultEventsAsync(plus: true, paths: 167);
 
             Assert.Equal("result", events[^2].GetProperty("type").GetString());
             // With the annuity feature the Optimizer also weighs buying an annuity, at the app's current rate
@@ -1017,11 +1030,10 @@ namespace MonteCarloSimulation.Web.Tests
         public async Task APlusVisitorsOptimizer_SaysWhatItDecidedAboutBuyingAnAnnuity()
         {
             using var app = App();
-            string cookie = await UnlockAsync(Client(app), "plus", PlusCode);
             var request = FreeOptimalRequest();
             request.Paths = 167;
 
-            var events = await EventsAsync(await PostAsync(app, "/api/optimal", request, cookie));
+            var events = await DefaultEventsAsync(plus: true, paths: 167);
 
             var decision = events[^2].GetProperty("optimum").GetProperty("purchase");
             Assert.Equal(JsonValueKind.Object, decision.ValueKind);
@@ -1087,13 +1099,11 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.True(invalid.TryGetProperty("survivalMin", out _));
 
             // The page sends a Free visitor's locked 80 and 85: exactly the teaser of a request without them
-            var without = FreeOptimalRequest();
-            without.Paths = 167;
             var withDefault = FreeOptimalRequest();
             withDefault.Paths = 167;
             withDefault.SurvivalMin = 80;
             withDefault.SurvivalMax = 85;
-            var expected = await EventsAsync(await PostAsync(app, "/api/optimal", without));
+            var expected = await DefaultEventsAsync(plus: false, paths: 167);
             var sent = await EventsAsync(await PostAsync(app, "/api/optimal", withDefault));
             Assert.Equal("teaser", sent[^2].GetProperty("type").GetString());
             Assert.Equal(expected[^2].GetRawText(), sent[^2].GetRawText());
@@ -1128,9 +1138,7 @@ namespace MonteCarloSimulation.Web.Tests
             request.Years = FreeOptimalRequest().Years;
 
             // Unticked (the page's locked box): the teaser, exactly as before
-            var unticked = FreeOptimalRequest();
-            unticked.Paths = 167;
-            var teaser = await EventsAsync(await PostAsync(app, "/api/optimal", unticked));
+            var teaser = await DefaultEventsAsync(plus: false, paths: 167);
             Assert.Equal("teaser", teaser[^2].GetProperty("type").GetString());
             Assert.False(teaser[^2].TryGetProperty("mix", out _));
 
