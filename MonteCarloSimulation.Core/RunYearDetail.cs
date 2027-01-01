@@ -9,6 +9,11 @@ namespace MonteCarloSimulation.Core
         public required int CalendarYear { get; init; }
         public required double YearFraction { get; init; }
         public required double RateOfReturn { get; init; }
+        // The year's annual return for each asset class, which the asset mix's weights blend into RateOfReturn exactly.
+        // Null when the run has no asset mix (the Strategy Lab's single-return households). Reporting only.
+        public double? StockReturn { get; init; }
+        public double? BondReturn { get; init; }
+        public double? CashReturn { get; init; }
         public required double ReturnAmount { get; init; }
         public required double Withdrawal { get; init; }
         public required double TaxableWithdrawal { get; init; }
