@@ -6,7 +6,7 @@
 
 **Created**: 2027-01-01
 
-**Status**: Draft
+**Status**: Ready for the owner's review
 
 **Input**: The owner's confirmed summary of 2027-01-01, with the owner's answers of the same day. Where this differs from the issue's text, this spec rules.
 
@@ -30,6 +30,17 @@
 - Q: Anything else for the Game tab? → A: A progress bar at the bottom, like a video player's: the visitor grabs the dot on the line and moves it left or right to rewind or fast-forward.
 - Q: How do negative returns show on the returns signs? → A: In red text.
 - Q: What does the recharge line under the charge gauge say? → A: Each source with its monthly dollars, for example "Recharging: Social Security ($3,500), Annuity ($2,300)".
+
+### Session 2027-01-01
+
+The owner confirmed the draft's defaults.
+
+- Q: When does the car hit the wall? → A: In the first year from which the portfolio is at $0 and no income or money arrives again, to the end of the plan. A year with nothing to spend while income starts later is driven at $0 with smoke.
+- Q: Does a year that meets the plan again go back to normal? → A: Yes. It converts, harvests and contributes like any other year; only short years skip those.
+- Q: Does the year table say the chart and averages count the run as $0? → A: Yes, one line under the year table of a run that fell short.
+- Q: What does the end sign say for a run that fell short but reached the end? → A: The year, the age, the balance left and how many years fell short. The engine's fire goes away.
+- Q: What happens when the visitor lets go of the progress dot? → A: A trip that was playing carries on from there; a paused trip stays paused; moving back from the ending clears it.
+- Q: What is the amount beside each recharge source? → A: One payment's amount that year, before tax; several annuities as one; money arriving as its whole amount.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -217,6 +228,7 @@ Under the charge gauge, the recharge line names each income of the year with its
 - **FR-014**: Every year that fell short, the first included, MUST have an orange background in the light and dark themes, with its text still easy to read.
 - **FR-015**: Every short year MUST say how far short of the plan it fell, in dollars and as a share, and what it still received, in the words the first short year uses today. The colour is never the only sign.
 - **FR-016**: A Free visitor's later years MUST follow the same tax-detail preview as the rest of the table.
+- **FR-016a**: Under the year table of a run that fell short, one line MUST say that the chart and the averages count the run as $0 from its first short year on, naming that year.
 
 **The Game tab: driving on**
 
@@ -298,7 +310,7 @@ Under the charge gauge, the recharge line names each income of the year with its
 - **Which years are short.** A year is short when its spending is below the plan by any amount, judged as today's first shortfall is. A year that today fails for another reason in the same rules (a planned purchase's tax that can't be paid) counts as short too.
 - **Random markets.** A run that falls short now draws a return for each later year, so a scenario's later runs see different random markets than they would have. Each run's market is still drawn the same way, so the rates and averages are unchanged in what they measure; "identical to before" is judged run by run on the same market.
 - **The searches stop at the first shortfall**, as today: they only need to know whether a run survived.
-- **The chart's and summary's $0** after a failure stays a deliberate simplification, even where the year table now shows money in those years. A note near the chart may say so; the plan decides.
+- **The chart's and summary's $0** after a failure stays a deliberate simplification, even where the year table now shows money in those years. The line under such a run's year table says so (FR-016a).
 - **The per-run table's ending balance** for a run that fell short stays today's figure, not the balance at the end of the plan.
 - **The engine's fire goes away.** Smoke and the rough road mark a short year; the wall is the only crash.
 - **The end sign for a run that fell short** counts short years, not how far short in total.

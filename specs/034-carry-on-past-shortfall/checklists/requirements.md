@@ -32,4 +32,4 @@
 ## Notes
 
 - The owner's answers of 2027-01-01 are recorded under Clarifications.
-- Open for clarify: when the car hits the wall, what the end sign says for a run that fell short, and whether the chart gets a note.
+- The owner confirmed the draft's defaults on 2027-01-01 (Clarifications, Session 2027-01-01), and added red negative returns and the recharge amounts.
