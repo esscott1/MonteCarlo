@@ -1,0 +1,82 @@
+{
+  "format": "financial-freedom-planner-inputs",
+  "version": 3,
+  "page": "runner",
+  "saved": "2027-01-01",
+  "inputs": {
+    "shared": {
+      "balancesAsOf": "2027-01-01",
+      "birthdate": "1960-11-05",
+      "filingStatus": "single",
+      "planThroughAge": "95",
+      "assets": {
+        "stockAllocation": "60",
+        "stockReturn": "8",
+        "stockStdDev": "19",
+        "bondAllocation": "30",
+        "bondReturn": "4.5",
+        "bondStdDev": "4",
+        "cashAllocation": "10",
+        "cashReturn": "3.5",
+        "cashStdDev": "1",
+        "stockBondCorrelation": "0.1"
+      },
+      "taxDeferred": "900000",
+      "roth": {
+        "basis": "30000",
+        "gain": "10000"
+      },
+      "brokerage": {
+        "basis": "150000",
+        "gain": "150000"
+      },
+      "allowRothConversions": true,
+      "moneyArriving": [
+        {
+          "amount": "0",
+          "years": "0",
+          "kind": "afterTax"
+        }
+      ],
+      "job": {
+        "monthlyPay": "0",
+        "startDate": "2027-01-01",
+        "lastDay": ""
+      },
+      "standardDeduction": "16000",
+      "lifePhases": {
+        "slowGoAge": "75",
+        "laterLifeAge": "85"
+      },
+      "events": []
+    },
+    "runner": {
+      "monthlySpending": "7000",
+      "iterations": "99",
+      "socialSecurity": {
+        "startDate": "2027-11-05",
+        "monthlyAmount": "3000"
+      },
+      "annuities": [
+        {
+          "type": "spia",
+          "price": "300000",
+          "paidWith": "taxDeferred",
+          "purchaseDate": "2027-01-01",
+          "cola": false,
+          "ownQuote": false
+        },
+        {
+          "type": "dia",
+          "price": "150000",
+          "paidWith": "afterTax",
+          "purchaseDate": "2028-01-01",
+          "startDate": "2029-06-01",
+          "cola": true,
+          "ownQuote": true,
+          "monthlyPayment": "900"
+        }
+      ]
+    }
+  }
+}

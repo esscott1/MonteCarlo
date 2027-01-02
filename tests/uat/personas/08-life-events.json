@@ -1,0 +1,95 @@
+{
+  "format": "financial-freedom-planner-inputs",
+  "version": 3,
+  "page": "runner",
+  "saved": "2027-01-01",
+  "inputs": {
+    "shared": {
+      "balancesAsOf": "2027-01-01",
+      "birthdate": "1966-08-20",
+      "filingStatus": "single",
+      "planThroughAge": "95",
+      "assets": {
+        "stockAllocation": "60",
+        "stockReturn": "8",
+        "stockStdDev": "19",
+        "bondAllocation": "30",
+        "bondReturn": "4.5",
+        "bondStdDev": "4",
+        "cashAllocation": "10",
+        "cashReturn": "3.5",
+        "cashStdDev": "1",
+        "stockBondCorrelation": "0.1"
+      },
+      "taxDeferred": "700000",
+      "roth": {
+        "basis": "50000",
+        "gain": "25000"
+      },
+      "brokerage": {
+        "basis": "200000",
+        "gain": "100000"
+      },
+      "allowRothConversions": true,
+      "moneyArriving": [
+        {
+          "amount": "300000",
+          "years": "4",
+          "kind": "afterTax"
+        },
+        {
+          "amount": "250000",
+          "years": "8",
+          "kind": "taxDeferred"
+        }
+      ],
+      "job": {
+        "monthlyPay": "0",
+        "startDate": "2027-01-01",
+        "lastDay": ""
+      },
+      "standardDeduction": "16000",
+      "lifePhases": {
+        "slowGoAge": "72",
+        "laterLifeAge": "88"
+      },
+      "events": [
+        {
+          "kind": "mortgage",
+          "date": "2031-06-01",
+          "monthlyChange": "-1800",
+          "futureDollars": true
+        },
+        {
+          "kind": "medicare",
+          "premium": "1100",
+          "costs": "450",
+          "futureDollars": false
+        },
+        {
+          "kind": "other",
+          "name": "Grandkids' college <fund>",
+          "date": "2030-01-01",
+          "monthlyChange": "1500",
+          "futureDollars": false
+        },
+        {
+          "kind": "care",
+          "date": "2054-08-20",
+          "monthlyChange": "1000",
+          "futureDollars": true,
+          "followsAge": true
+        }
+      ]
+    },
+    "runner": {
+      "monthlySpending": "8500",
+      "iterations": "99",
+      "socialSecurity": {
+        "startDate": "2033-08-20",
+        "monthlyAmount": "3100"
+      },
+      "annuities": []
+    }
+  }
+}

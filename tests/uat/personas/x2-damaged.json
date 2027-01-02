@@ -1,0 +1,16 @@
+{
+  "format": "financial-freedom-planner-inputs",
+  "version": 3,
+  "page": "runner",
+  "saved": "2027-01-01",
+  "inputs": {
+    "shared": {
+      "balancesAsOf": "2027-01-01",
+      "birthdate": "1969-07-07",
+      "filingStatus": "single",
+      "planThroughAge": "95",
+      "assets": {
+        "stockAllocation": "60",
+        "stockReturn": "8",
+        "stockStdDev": "19",
+        "bondAllocat
