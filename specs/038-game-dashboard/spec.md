@@ -6,7 +6,7 @@
 
 **Created**: 2027-01-01
 
-**Status**: Draft
+**Status**: Approved by the owner 2027-01-01
 
 **Input**: The owner's confirmed summary of 2027-01-01 (the issue as the owner filed it). Where this differs from the issue's text, this spec rules.
 
@@ -111,8 +111,8 @@ Between the minus and plus buttons the visitor reads just the amount, "$5,000 a 
 - **SC-002**: Each scale's end labels are the same at the last year of a trip as at the first, after any number of decisions.
 - **SC-003**: In every year driven, the arrow agrees with the balance shown for that year and the year before.
 - **SC-004**: The text between minus and plus is at most half as long as before for the same amount.
-- **SC-006**: With no events and no decisions, the today's-dollars speedometer reads the starting spend, to the dollar, in every year that meets its plan.
 - **SC-005**: A trip's figures (each year's spending and balance, and the plan saved) are identical to those before this change.
+- **SC-006**: With no events and no decisions, the today's-dollars speedometer reads the starting spend, to the dollar, in every year that meets its plan.
 
 ## Assumptions
 
@@ -122,5 +122,5 @@ Between the minus and plus buttons the visitor reads just the amount, "$5,000 a 
 - Over a long plan inflation about doubles prices, which is why the future-dollars scale has room for 4 times the starting spend.
 - "The year before" for the arrow is the previous year's ending balance; the first year shows none, as the issue says.
 - The arrow compares the balances as shown (whole dollars), so a change too small to see gives no arrow.
-- The change is to what the page draws and says; the trip itself and what the server works out are untouched.
+- The change is to what the page draws and says. The trip itself is untouched; the only addition behind the page is that a result also reports each year's inflation, which the today's-dollars speedometer needs.
 - The same dashboard, both speedometers included, is shown to a Free visitor's preview, which has no minus and plus buttons.
