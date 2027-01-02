@@ -1,4 +1,4 @@
-# Feature Specification: Play the game - dashboard fixes (speedometer scale and direction, balance arrow, shorter spend wording)
+# Feature Specification: Play the game - dashboard fixes (two speedometers with fixed scales, balance arrow, shorter spend wording)
 
 **Issue**: #197 (https://github.com/esscott1/MonteCarlo/issues/197)
 
@@ -14,29 +14,33 @@
 
 ### Session 2027-01-01
 
-- Q: What is the speedometer's maximum? → A: 4 times the starting amount, with 0 at the bottom left and the maximum at the bottom right.
+- Q: What is the speedometer's maximum? → A: 4 times the starting amount, with 0 at the bottom left and the maximum at the bottom right. (Now the future-dollars speedometer's; see the next answer.)
+- Q: One speedometer or two? → A: Two, side by side in the lower right. The one at the far right is in future dollars, which rise with inflation; its maximum is 4 times the starting monthly spend. The one just left of it is in the plan's starting (present-day) dollars throughout the game; the starting spend sits in the middle of its scale and its maximum is twice that ($8,000 a month to start: middle $8,000, maximum $16,000). It reads the starting spend until the visitor raises or lowers the spend.
 - Q: How is the maximum written? → A: As a number with K: 10,000 reads "10K".
 - Q: What does the text between the minus and plus buttons say? → A: Only the amount a month in today's dollars; the phrase "Planned spend from {year}" is removed.
 - Q: What colours are the balance arrows? → A: Up is green, down is red.
 
 ## User Scenarios & Testing *(mandatory)*
 
-### User Story 1 - The speedometer moves the way the dollars move (Priority: P1)
+### User Story 1 - Two speedometers that move the way the dollars move (Priority: P1)
 
-A Plus visitor driving their plan presses minus to spend less from next year, or plus to spend more. The speedometer in the lower right has a scale that stays the same for the whole trip, from 0 at the bottom left to 4 times the plan's starting monthly spend at the bottom right, so a lower spend always puts the needle and the planned-spend mark further left and a higher spend further right. Today the scale is worked out again from the trip after every decision, so lowering the spend shrinks the scale and the needle swings right.
+A Plus visitor driving their plan sees two speedometers in the lower right. The one at the far right is in **future dollars**: the year's spending as it will actually be paid, rising with inflation, on a scale from 0 to 4 times the plan's starting monthly spend. The one just left of it is in **today's dollars**, the dollars the plan was set up in: the same spending with inflation taken out, on a scale from 0 to twice the starting spend, so the starting spend sits in the middle. A plan that starts at $8,000 a month reads $8,000, needle straight up, year after year, until the visitor presses minus or plus; then it moves left or right. Both scales stay the same for the whole trip. Today there is one speedometer whose scale is worked out again after every decision, so lowering the spend shrinks the scale and the needle swings right.
 
-**Why this priority**: It's the one thing on the dashboard that reads wrong: the gauge says the opposite of what the visitor just did.
+**Why this priority**: The gauge says the opposite of what the visitor just did, and one gauge in future dollars hides whether the visitor is really spending more or only paying for inflation.
 
-**Independent Test**: Drive a plan as a Plus visitor, press minus, and see that nothing on the speedometer moves right; press plus, and see that nothing moves left. The two ends of the scale read "0" and the maximum with K.
+**Independent Test**: Drive a plan as a Plus visitor without deciding anything: the today's-dollars needle stays in the middle while the future-dollars needle drifts right. Press minus: nothing on either speedometer moves right. Press plus: nothing moves left. Each speedometer's ends read "0" and its maximum with K.
 
 **Acceptance Scenarios**:
 
-1. **Given** a plan set up to spend $5,000 a month, **When** the road opens, **Then** the speedometer's left end is labelled "0" and its right end "20K".
-2. **Given** a trip under way, **When** the visitor presses minus, **Then** neither the needle nor the planned-spend mark is further right than before, in the current year and in every later year compared with the same year before the press.
-3. **Given** a trip under way, **When** the visitor presses plus, **Then** neither the needle nor the planned-spend mark is further left than before, in the same sense.
-4. **Given** several decisions made on the road, **When** the visitor looks at the speedometer's ends, **Then** they read what they read when the road opened.
-5. **Given** a spend raised past 4 times the starting spend, **When** that year is driven, **Then** the needle rests at the right end and the figure under the speedometer still gives the real amount.
-6. **Given** a Free visitor's preview, **When** the road opens, **Then** the speedometer has the same scale and labels.
+1. **Given** a plan set up to spend $8,000 a month, **When** the road opens, **Then** the today's-dollars speedometer is labelled "0" and "16K" with its needle in the middle, and the future-dollars speedometer, to its right, is labelled "0" and "32K".
+2. **Given** a plan with no spending events and no decisions, in years that meet their plan, **When** the trip is driven, **Then** the today's-dollars speedometer reads the starting spend in every year, while the future-dollars one rises with inflation.
+3. **Given** a trip under way, **When** the visitor presses minus, **Then** on both speedometers neither the needle nor the planned-spend mark is further right than before, in the current year and in every later year compared with the same year before the press.
+4. **Given** a trip under way, **When** the visitor presses plus, **Then** on both speedometers neither the needle nor the planned-spend mark is further left than before, in the same sense.
+5. **Given** several decisions made on the road, **When** the visitor looks at the speedometers' ends, **Then** they read what they read when the road opened.
+6. **Given** a spend above a speedometer's maximum, **When** that year is driven, **Then** its needle rests at the right end and the figure under it still gives the real amount.
+7. **Given** the two speedometers, **When** the visitor reads them, **Then** each says which dollars it is in, in English or Spanish.
+8. **Given** a Free visitor's preview, **When** the road opens, **Then** both speedometers show with the same scales and labels.
+9. **Given** a narrow window, such as a phone, **When** the road opens, **Then** both speedometers and the balance gauge are all readable, with nothing cut off or overlapping.
 
 ---
 
@@ -76,22 +80,23 @@ Between the minus and plus buttons the visitor reads just the amount, "$5,000 a 
 
 ### Edge Cases
 
-- A plan whose starting monthly spend is 0 (spending is entirely events or nothing): the scale has no sensible maximum, so the speedometer keeps a maximum that shows the trip's spending (at least the largest planned monthly spend of the trip as set up), still fixed for the trip and labelled the same way.
+- A plan whose starting monthly spend is 0 (spending is entirely events or nothing): the scales have no sensible maximum, so each speedometer keeps one that shows the trip's spending (from the largest planned monthly spend of the trip as set up, in its own dollars), still fixed for the trip and labelled the same way.
+- A spending event (a mortgage paid off, Medicare starting) changes the year's spending, so the today's-dollars needle moves in that year without a decision; an event in future dollars, which never rises, slowly shrinks in today's dollars.
 - A maximum that isn't a whole thousand shows one decimal ("13.2K" for a $3,300 start); one below 1,000 shows as whole dollars.
-- A short year (rough road), where less is spent than planned: the needle is left of the planned-spend mark, as today.
+- A short year (rough road), where less is spent than planned: on both speedometers the needle is left of the planned-spend mark.
 - Start over, another market, or a new plan: the scale is set again from that plan's starting spend; the arrows follow the new trip.
 - Previous year and Next year, the progress bar and a language switch: the arrow, the labels and the wording follow the year on screen.
-- Later years' spending rises with inflation, so the needle moves right over the years without any decision; that's the dollars going up and is expected.
+- Later years' spending rises with inflation, so the future-dollars needle moves right over the years without any decision; that's the dollars going up and is expected. The today's-dollars needle doesn't.
 
 ## Requirements *(mandatory)*
 
 ### Functional Requirements
 
-- **FR-001**: The speedometer's scale MUST run from 0 at its bottom-left end to a maximum at its bottom-right end, and the maximum MUST be 4 times the plan's starting monthly spend: the monthly spend the plan was set up with, before any decision on the road.
-- **FR-002**: The scale MUST stay the same from the start of a trip to its end, whatever decisions are made; it changes only with a new trip of a different plan.
-- **FR-003**: The two ends MUST be labelled: "0" at the left and the maximum at the right, written in thousands with K ("10K"), with one decimal when it isn't a whole thousand.
-- **FR-004**: The needle (the year's spending) and the planned-spend mark MUST sit at their amount's place on that scale, so a smaller amount is never further right than a larger one; an amount above the maximum rests at the right end.
-- **FR-005**: The figures under the speedometer MUST keep giving the real amounts, including above the maximum.
+- **FR-001**: The dashboard MUST show two speedometers in the lower right: at the far right one in future dollars (each year's amounts as paid in that year), and just left of it one in today's dollars (the same amounts with inflation taken out, in the dollars the plan was set up in). Each MUST say which dollars it is in.
+- **FR-002**: Each scale MUST run from 0 at its bottom-left end to a maximum at its bottom-right end. The future-dollars maximum MUST be 4 times the plan's starting monthly spend, and the today's-dollars maximum twice it, so the starting spend is at the middle of the today's-dollars scale. The starting monthly spend is the one the plan was set up with, before any decision on the road.
+- **FR-003**: Both scales MUST stay the same from the start of a trip to its end, whatever decisions are made; they change only with a new trip of a different plan.
+- **FR-004**: The ends of each scale MUST be labelled: "0" at the left and the maximum at the right, written in thousands with K ("16K"), with one decimal when it isn't a whole thousand.
+- **FR-005**: On each speedometer the needle (the year's spending) and the planned-spend mark MUST sit at their amount's place on its scale, so a smaller amount is never further right than a larger one; an amount above the maximum rests at the right end. The figures under each speedometer MUST give the real amounts in its dollars, including above the maximum.
 - **FR-006**: The balance gauge MUST show a green up arrow in a year whose balance is higher than the year before's, a red down arrow in one whose balance is lower, and no arrow in the first year or when the two are equal as shown.
 - **FR-007**: The arrow's direction MUST be available in words to assistive technology, in English and Spanish, and MUST NOT rely on colour alone (the arrow's shape gives the direction).
 - **FR-008**: The text between the minus and plus buttons MUST give only the monthly amount in today's dollars, in English and Spanish, with no year and no "planned spend".
@@ -102,17 +107,20 @@ Between the minus and plus buttons the visitor reads just the amount, "$5,000 a 
 
 ### Measurable Outcomes
 
-- **SC-001**: In every test drive, pressing minus never moves the speedometer right and pressing plus never moves it left (0 wrong-way moves).
-- **SC-002**: The scale's end labels are the same at the last year of a trip as at the first, after any number of decisions.
+- **SC-001**: In every test drive, pressing minus never moves either speedometer right and pressing plus never moves either left (0 wrong-way moves).
+- **SC-002**: Each scale's end labels are the same at the last year of a trip as at the first, after any number of decisions.
 - **SC-003**: In every year driven, the arrow agrees with the balance shown for that year and the year before.
 - **SC-004**: The text between minus and plus is at most half as long as before for the same amount.
+- **SC-006**: With no events and no decisions, the today's-dollars speedometer reads the starting spend, to the dollar, in every year that meets its plan.
 - **SC-005**: A trip's figures (each year's spending and balance, and the plan saved) are identical to those before this change.
 
 ## Assumptions
 
-- Only Play the game's road dashboard changes. The Scenario runner's Game tab keeps its speedometer and gauge as they are.
-- "The starting amount" is the plan's monthly spend as set up, in today's dollars; spending events and inflation move the needle but not the scale.
+- Only Play the game's road dashboard changes. The Scenario runner's Game tab keeps its one speedometer and its gauge as they are.
+- "The starting amount" is the plan's monthly spend as set up, in today's dollars; spending events, decisions and (in future dollars) inflation move the needles but never the scales.
+- "Present-day" or "starting plan" dollars are today's dollars, the ones every plan is entered in, so a plan entered at $8,000 a month reads exactly $8,000; the page already calls them "today's dollars" beside the minus and plus buttons.
+- Over a long plan inflation about doubles prices, which is why the future-dollars scale has room for 4 times the starting spend.
 - "The year before" for the arrow is the previous year's ending balance; the first year shows none, as the issue says.
 - The arrow compares the balances as shown (whole dollars), so a change too small to see gives no arrow.
 - The change is to what the page draws and says; the trip itself and what the server works out are untouched.
-- The same dashboard is shown to a Free visitor's preview, which has no minus and plus buttons.
+- The same dashboard, both speedometers included, is shown to a Free visitor's preview, which has no minus and plus buttons.
