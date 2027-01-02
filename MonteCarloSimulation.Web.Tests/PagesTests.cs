@@ -67,6 +67,8 @@ namespace MonteCarloSimulation.Web.Tests
         [InlineData("/play.html")]
         [InlineData("/play.js")]
         [InlineData("/drive.js")]
+        [InlineData("/thomas.js")]
+        [InlineData("/thomas-script.js")]
         public async Task PageFiles_MustBeRevalidated_SoADeployNeverMixesOldAndNewScripts(string path)
         {
             var client = factory.CreateClient();
@@ -413,10 +415,11 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.True(story >= 0 && story < trip && trip < game && game < app);
         }
 
-        // The game page (#190, specs/036-play-the-game/contracts/play-page.md): two steps, the bank (shown) and the road
-        // (hidden until a plan is driven), with the ids the browser tests and the later pull requests read. Its file
-        // input has no name, so a chosen file is never part of a request. Its scripts load in the contract's order:
-        // the shared pieces, then the trip, the plan's request, paywall.js and the page's own three
+        // The game page (#190, specs/036-play-the-game/contracts/play-page.md): three steps, the bank (shown), the
+        // advisor's desk and the road (both hidden until reached), with the ids the browser tests and the later pull
+        // request read. Its file input has no name, so a chosen file is never part of a request, and Thomas's answer
+        // form holds no input until his script draws one. Its scripts load in the contract's order: the shared pieces,
+        // then the trip, the plan's request, paywall.js and the page's own
         [Fact]
         public async Task PlayHtml_IsTheGame_WithTheBankThenTheRoad()
         {
@@ -426,6 +429,7 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Matches(@"<a href=""/"" class=""icon-button"" aria-label=""Back to home""[^>]*>", html);
             Assert.Matches(@"<main id=""play""[^>]*data-step=""bank""", html);
             Assert.Matches(@"<section[^>]*id=""play-road""[^>]*hidden", html);
+            Assert.Matches(@"<section[^>]*id=""play-advisor""[^>]*hidden", html);
             Assert.DoesNotMatch(@"<section[^>]*id=""play-bank""[^>]*hidden", html);
             Assert.Matches(@"<input type=""file"" id=""play-file""[^>]*hidden", html);
             Assert.DoesNotMatch(@"id=""play-file""[^>]*\sname=", html);
@@ -434,7 +438,17 @@ namespace MonteCarloSimulation.Web.Tests
                 "play-step", "play-note", "bank-scene", "play-upload", "play-preview-note", "road-markets", "road-status", "road-scene",
                 "road-mirror", "road-dash", "road-charge", "road-spend", "road-controls", "road-play", "road-speed", "road-progress",
                 "road-previous", "road-next", "road-ending", "road-again", "road-save", "road-open-runner", "road-new-plan",
+                "play-go-inside", "advisor-scene", "thomas-panel", "thomas-tabs", "thomas-says", "thomas-answer", "thomas-inputs",
+                "thomas-error", "thomas-fills", "thomas-count", "thomas-back", "thomas-next", "thomas-upload", "thomas-drive", "thomas-save",
             }, id => Assert.True(HasId(html, id), id));
+
+            // Thomas's strip names the Scenario runner's seven tabs, in its order and by its own keys
+            string strip = Regex.Match(html, @"id=""thomas-tabs""(.*?)</ol>", RegexOptions.Singleline).Groups[1].Value;
+            Assert.Equal(new[] { "demographics", "assetClasses", "yourMoney", "otherIncome", "employment", "lifePhases", "annuity" },
+                Regex.Matches(strip, @"data-tab=""(\w+)""").Select(m => m.Groups[1].Value));
+            // Drive and Save wait for the summary
+            Assert.Matches(@"id=""thomas-drive""[^>]*hidden", html);
+            Assert.Matches(@"id=""thomas-save""[^>]*hidden", html);
 
             // Five markets in order; every one but the 50th percentile needs the game feature, whose badge is beside them
             string marketsBlock = Regex.Match(html, @"id=""road-markets""(.*?)</div>", RegexOptions.Singleline).Groups[1].Value;
@@ -448,7 +462,8 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.Equal(new[]
             {
                 "theme.js", "i18n.js", "date-fields.js", "life-phases.js", "inputs-file.js", "annuity-payment.js", "scenario-link.js",
-                "run-story.js", "game-trip.js", "trip-player.js", "plan-request.js", "paywall.js", "play-scenes.js", "drive.js", "play.js",
+                "run-story.js", "game-trip.js", "trip-player.js", "plan-request.js", "paywall.js", "play-scenes.js", "drive.js",
+                "social-security-shape.js", "thomas-script.js", "thomas.js", "play.js",
             }, scripts);
         }
 
@@ -1107,8 +1122,8 @@ namespace MonteCarloSimulation.Web.Tests
             // Its Unlock Plus link is the Plus badges' own (paywall.js)
             Assert.Contains("plusHref: () => Paywall.subscribeHref('Plus')", gordon);
             // Gordon moves a benefit at 67 to the start age by the page's own SSA shape, the one Optimize reads a claim by
-            Assert.Contains("socialSecurityShare: (birthdate, startDate) => ssShareOnDate(birthdate, startDate)", gordon);
-            Assert.Contains("const at67 = amount / ssShareOnDate(birth, start);", app);
+            Assert.Contains("socialSecurityShare: (birthdate, startDate) => SocialSecurityShape.shareOnDate(birthdate, startDate)", gordon);
+            Assert.Contains("const at67 = amount / SocialSecurityShape.shareOnDate(birth, start);", app);
             // Gordon's run sentences are the results summary's, and their shortfall is the year table's own (yearShortfall)
             string story = await GetAsync("/run-story.js");
             Assert.Contains("const digest = (view) => RunStory.facts(view);", gordon);

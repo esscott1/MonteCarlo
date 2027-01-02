@@ -69,6 +69,9 @@ export default defineConfig({
             // A closed local port: the SPIA index fetch fails at once and the committed seed figures are used
             SpiaRates__IndexUrl: 'http://127.0.0.1:9/',
             Tiers__Plus__AccessCode: process.env.E2E_PLUS_CODE,
+            // Every test comes from this one address, and Thomas checks the plan after each answer (/api/run/check,
+            // 120 an hour per address by default)
+            RunCheck__PerHour: '100000',
         },
     },
 });

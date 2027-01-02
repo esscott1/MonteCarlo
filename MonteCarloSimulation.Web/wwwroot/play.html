@@ -40,14 +40,53 @@
             <div class="play-bank-foot">
                 <div class="play-bank-words">
                     <h2 id="play-bank-title" data-i18n="play.bank.title">You park outside e-Virtuant.</h2>
-                    <p data-i18n="play.bank.text">Bring the inputs you saved on the Scenario runner and drive them: every year of your plan comes at you through the windshield.</p>
+                    <p data-i18n="play.bank.text">Go inside and Thomas, the advisor, will ask for your plan. Or bring the inputs you saved on the Scenario runner or the Spending Optimizer. Then drive it: every year comes at you through the windshield.</p>
                     <p class="play-preview-note" id="play-preview-note" hidden></p>
                 </div>
                 <div class="play-bank-actions">
-                    <button type="button" class="play-primary" id="play-upload" aria-describedby="play-privacy" data-i18n="play.bank.upload">Upload saved inputs (.json)</button>
+                    <button type="button" class="play-primary" id="play-go-inside" data-i18n="play.bank.goInside">Go inside</button>
+                    <button type="button" class="play-primary play-second" id="play-upload" aria-describedby="play-privacy" data-i18n="play.bank.upload">Upload saved inputs (.json)</button>
                     <input type="file" id="play-file" accept=".json,application/json" hidden>
                     <button type="button" class="secondary-button" id="play-retry" data-i18n="play.retry" hidden>Try again</button>
                     <p class="saved-inputs-privacy" id="play-privacy" data-i18n="play.bank.privacy">The file is read in your browser. Only the plan's numbers are sent, to run it, and nothing is stored.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- The advisor's desk (thomas.js): one question at a time, each filling an input of the Scenario runner's tabs -->
+        <section class="play-advisor" id="play-advisor" aria-labelledby="play-advisor-title" hidden>
+            <h2 class="play-hidden-title" id="play-advisor-title" tabindex="-1" data-i18n="play.advisor.title">At Thomas's desk</h2>
+            <div class="advisor-layout">
+                <div class="play-frame advisor-frame">
+                    <svg class="play-svg" id="advisor-scene" viewBox="0 0 1280 600" role="img" aria-label="You sit across a desk from Thomas, the advisor, under the e-Virtuant sign. Your car is parked outside the window." data-i18n-aria-label="play.advisor.aria"></svg>
+                </div>
+                <div class="thomas-panel" id="thomas-panel">
+                    <ol class="thomas-tabs" id="thomas-tabs" aria-label="The Scenario runner's tabs this plan fills" data-i18n-aria-label="thomas.tabs.label">
+                        <li data-tab="demographics" data-i18n="runner.tab.demographics">Demographics</li>
+                        <li data-tab="assetClasses" data-i18n="runner.tab.assets">Asset Classes</li>
+                        <li data-tab="yourMoney" data-i18n="runner.tab.money">Your Money</li>
+                        <li data-tab="otherIncome" data-i18n="runner.tab.income">Other Income</li>
+                        <li data-tab="employment" data-i18n="runner.tab.employment">Employment</li>
+                        <li data-tab="lifePhases" data-i18n="phases.tab">Life Phases</li>
+                        <li data-tab="annuity" data-i18n="runner.tab.annuity">Annuity</li>
+                    </ol>
+                    <div class="thomas-says" id="thomas-says" aria-live="polite"></div>
+                    <form id="thomas-answer" novalidate>
+                        <div class="thomas-inputs" id="thomas-inputs"></div>
+                        <p class="thomas-error" id="thomas-error" role="alert"></p>
+                        <p class="thomas-fills" id="thomas-fills"></p>
+                        <div class="thomas-buttons">
+                            <button type="button" class="secondary-button" id="thomas-back" data-i18n="thomas.back">Back</button>
+                            <button type="submit" class="play-primary" id="thomas-next" data-i18n="thomas.next">Next</button>
+                            <button type="button" class="play-primary" id="thomas-drive" data-i18n="thomas.drive" hidden>Drive this plan</button>
+                            <button type="button" class="secondary-button" id="thomas-save" data-i18n="play.ending.save" hidden>Save this plan</button>
+                        </div>
+                    </form>
+                    <p class="thomas-count" id="thomas-count"></p>
+                    <p class="thomas-aside">
+                        <button type="button" class="link-button" id="thomas-upload" data-i18n="thomas.upload">Upload saved inputs instead</button>
+                    </p>
+                    <p class="thomas-disclaimer" id="thomas-disclaimer" data-i18n="thomas.disclaimer">Thomas is part of the game, not a real advisor. The game is an illustration, not financial advice.</p>
                 </div>
             </div>
         </section>
@@ -135,6 +174,9 @@
     <script src="paywall.js"></script>
     <script src="play-scenes.js"></script>
     <script src="drive.js"></script>
+    <script src="social-security-shape.js"></script>
+    <script src="thomas-script.js"></script>
+    <script src="thomas.js"></script>
     <script src="play.js"></script>
 </body>
 </html>

@@ -9,7 +9,17 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
 const wwwroot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'MonteCarloSimulation.Web', 'wwwroot');
-const context = { window: {}, I18n: { language: 'en' }, t: (key) => key };
+// The script's clock is fixed at noon on January 1, 2027: a plan can't start before today, so the conversations here
+// that start one in January 2027 would otherwise change on every later day
+class FixedDate extends Date {
+    constructor(...given) {
+        if (given.length > 0) super(...given);
+        else super(2027, 0, 1, 12);
+    }
+
+    static now() { return new FixedDate().getTime(); }
+}
+const context = { window: {}, I18n: { language: 'en' }, t: (key) => key, Date: FixedDate };
 // Gordon's run sentences are the results summary's (run-story.js), loaded first as on the page
 vm.runInNewContext(readFileSync(join(wwwroot, 'run-story.js'), 'utf8'), context);
 context.RunStory = context.window.RunStory;

@@ -1,9 +1,10 @@
-// Play the game (#190; specs/036-play-the-game): the page play.html. Two steps: the bank, where the plan is set by
-// uploading a saved inputs file, and the road, where one simulated market of that plan is driven from the driver's seat
-// (drive.js draws it, trip-player.js plays it, game-trip.js works the trip out from the run).
+// Play the game (#190; specs/036-play-the-game): the page play.html. The plan is set at the bank - by uploading a saved
+// inputs file, or inside, at the advisor's desk, by answering Thomas (thomas.js) - and then driven on the road, where
+// one simulated market of it is seen from the driver's seat (drive.js draws it, trip-player.js plays it, game-trip.js
+// works the trip out from the run).
 //
-// The plan is the saved file's own inputs (inputs-file.js), kept as uploaded in this tab's session (sessionStorage) and
-// nowhere else. Before each run it's limited to what the visitor's tier may change (PlanRequest.limit, as the Scenario
+// The plan is a saved file's own inputs (inputs-file.js), kept as set up in this tab's session (sessionStorage), with
+// the interview's place while one is under way, and nowhere else. Before each run it's limited to what the visitor's tier may change (PlanRequest.limit, as the Scenario
 // runner's locked inputs would be), turned into the request the Scenario runner would post (PlanRequest.toRequest) and
 // sent to /api/run: the same run, so the same figures. Keeping the plan as uploaded means a code entered in another tab
 // unlocks the whole plan in place. A visitor without the game feature gets the preview GameTrip builds.
@@ -11,11 +12,11 @@
     const FEATURE = 'game';
     const STORE = 'playPlan';
     const MAX_BYTES = 1024 * 1024;   // no inputs file comes near this (saved-inputs.js's limit)
-    const STEPS = ['bank', 'road'];
-    const STEP_KEYS = { bank: 'play.step.bank', road: 'play.step.road' };
-    // Why a file was refused: some other file, a damaged one, one from a newer version of the site, or one the Spending
-    // Optimizer saved, which has no monthly spend or Social Security claim to drive
-    const REFUSALS = { notInputs: 'inputs.file.notInputs', damaged: 'inputs.file.damaged', newer: 'inputs.file.newer', optimizer: 'play.file.optimizer' };
+    // Setting the plan up is step 1, at the bank's door or at the advisor's desk; the road is step 2
+    const STEP_NUMBER = { bank: 1, advisor: 1, road: 2 };
+    const STEP_KEYS = { bank: 'play.step.bank', advisor: 'play.step.advisor', road: 'play.step.road' };
+    // Why a file was refused: some other file, a damaged one, or one from a newer version of the site
+    const REFUSALS = { notInputs: 'inputs.file.notInputs', damaged: 'inputs.file.damaged', newer: 'inputs.file.newer' };
 
     // The kinds of input a tier can hold back, in the order the Scenario runner's note names them (saved-inputs.js)
     const KIND_ORDER = ['assetReturns', 'accountSplit', 'rothConversions', 'moneyArriving', 'standardDeduction', 'events', 'annuities', 'annuityCola'];
@@ -28,10 +29,11 @@
 
     let el = {};
     let step = 'bank';
-    let plan = null;        // { inputs, name, oldChanges }: the plan as uploaded
+    let plan = null;        // { inputs, name, oldChanges, how }: the plan as set up; how: 'file' or 'thomas'
+    let pending = null;     // { name, oldChanges }: the Optimizer file an interview is completing
     let driven = null;      // the plan as run: within the visitor's tier
     let locked = [];        // the kinds of input the tier set back to their Free values
-    let refusal = null;     // { kind: 'notInputs' | 'damaged' | 'newer' | 'optimizer', name }: the last file refused
+    let refusal = null;     // { kind: 'notInputs' | 'damaged' | 'newer', name }: the last file refused
     let running = null;     // { kind: 'working' } | { kind: 'failed', why } | { kind: 'errors', errors } | null
     let runs = 0;           // each run's number: an answer to an older one is dropped
     let view = null;        // the run's results, in the shape GameTrip reads
@@ -45,19 +47,24 @@
 
     function keep() {
         try {
-            if (plan) sessionStorage.setItem(STORE, JSON.stringify({ version: 1, ...plan }));
+            const interview = Thomas.active() ? { ...Thomas.state(), file: pending } : null;
+            if (plan || interview) sessionStorage.setItem(STORE, JSON.stringify({ version: 2, plan, interview }));
             else sessionStorage.removeItem(STORE);
         } catch { /* a browser without session storage plays without it */ }
     }
 
+    // { plan } to drive, { interview } to carry on, or neither
     function restore() {
         try {
             const saved = JSON.parse(sessionStorage.getItem(STORE) ?? 'null');
-            return saved?.version === 1 && PlanRequest.complete(saved.inputs)
-                ? { inputs: saved.inputs, name: String(saved.name ?? ''), oldChanges: !!saved.oldChanges }
-                : null;
+            if (saved?.version !== 2) return {};
+            if (saved.plan && PlanRequest.complete(saved.plan.inputs)) {
+                const { inputs, name, oldChanges, how } = saved.plan;
+                return { plan: { inputs, name: String(name ?? ''), oldChanges: !!oldChanges, how: how === 'thomas' ? 'thomas' : 'file' } };
+            }
+            return saved.interview && typeof saved.interview.answers === 'object' ? { interview: saved.interview } : {};
         } catch {
-            return null;
+            return {};
         }
     }
 
@@ -67,10 +74,17 @@
         const parts = [];
         if (refusal) {
             parts.push(t(REFUSALS[refusal.kind], { file: refusal.name }));
-        } else if (plan) {
-            parts.push(t('inputs.file.loaded', { file: plan.name }));
-            if (locked.length > 0) parts.push(t('inputs.file.locked', { list: listOf(locked) }));
-            if (plan.oldChanges) parts.push(t('inputs.file.oldChanges'));
+        } else if (step === 'advisor' && pending) {
+            parts.push(t('play.file.optimizer', { file: pending.name }));
+            if (pending.oldChanges) parts.push(t('inputs.file.oldChanges'));
+        } else if (plan && step !== 'advisor') {
+            if (plan.how === 'thomas' && !plan.name) {
+                parts.push(t('play.plan.thomas'));
+            } else {
+                parts.push(t('inputs.file.loaded', { file: plan.name }));
+                if (locked.length > 0) parts.push(t('inputs.file.locked', { list: listOf(locked) }));
+                if (plan.oldChanges) parts.push(t('inputs.file.oldChanges'));
+            }
         }
         if (running?.kind === 'working') parts.push(t('play.run.working'));
         if (running?.kind === 'failed') parts.push(t(running.why === 'rate' ? 'play.run.rate' : 'play.run.failed'));
@@ -85,12 +99,14 @@
     function renderWords() {
         el.main.dataset.step = step;
         el.bank.hidden = step !== 'bank';
+        el.advisor.hidden = step !== 'advisor';
         el.road.hidden = step !== 'road';
-        el.step.textContent = t(STEP_KEYS[step], { step: STEPS.indexOf(step) + 1, steps: STEPS.length });
+        el.step.textContent = t(STEP_KEYS[step], { step: STEP_NUMBER[step], steps: 2 });
         el.note.textContent = noteText();
         el.note.classList.toggle('refused', !!refusal || running?.kind === 'failed' || running?.kind === 'errors');
         el.retry.hidden = running?.kind !== 'failed';
         el.upload.disabled = running?.kind === 'working';
+        el.goInside.disabled = running?.kind === 'working';
 
         const offer = offerTier();
         el.previewNote.hidden = Paywall.can(FEATURE);
@@ -106,10 +122,58 @@
         step = next;
         if (step !== 'road') player.pause();
         renderWords();
+        // The new step's heading takes focus, so a keyboard or screen reader starts there
+        if (step === 'advisor' && moved) el.advisorTitle.focus({ preventScroll: true });
         if (step !== 'road') return;
         redraw();
-        // The road's heading takes focus, so a keyboard or screen reader starts at the new step
         if (moved) el.roadTitle.focus({ preventScroll: true });
+    }
+
+    // --- Inside: Thomas asks for the plan ---
+
+    // Starts an interview (for an Optimizer file: `file` with its inputs) or carries on the one kept
+    function meetThomas({ file = null, kept = null } = {}) {
+        runs++;
+        plan = null;
+        driven = null;
+        locked = [];
+        refusal = null;
+        running = null;
+        view = null;
+        pending = file ? { name: file.name, oldChanges: file.oldChanges } : kept?.file ?? null;
+        PlayScenes.advisor(el.advisorScene);
+        Thomas.start({ base: file?.inputs ?? kept?.base ?? null, kept });
+        keep();
+        setTrip({ restart: true });
+        goTo('advisor');
+    }
+
+    // The walk from the car to the door, then the desk; no walk with reduced motion
+    function goInside() {
+        if (reducedMotion()) {
+            meetThomas();
+            return;
+        }
+        const walker = el.bankScene.querySelector('.play-walker');
+        const arrive = () => {
+            el.bankScene.classList.remove('going-inside');
+            if (step === 'bank') meetThomas();
+        };
+        if (!walker) {
+            arrive();
+            return;
+        }
+        walker.addEventListener('animationend', arrive, { once: true });
+        el.bankScene.classList.add('going-inside');
+    }
+
+    // Thomas's plan, ready to drive: within the visitor's tier as he built it
+    function driveThomasPlan(inputs) {
+        plan = { inputs, name: pending?.name ?? '', oldChanges: !!pending?.oldChanges, how: 'thomas' };
+        pending = null;
+        Thomas.stop();
+        keep();
+        run();
     }
 
     // --- The bank: a saved inputs file ---
@@ -123,15 +187,22 @@
             } catch { /* a file that can't be read isn't an inputs file */ }
         }
         const { file, error } = content === null ? { error: 'notInputs' } : InputsFile.parse(content);
-        if (error || !PlanRequest.complete(file.inputs)) {
-            // A file the Spending Optimizer saved has no monthly spend or Social Security claim to drive
-            refusal = { kind: error ?? 'optimizer', name: chosen.name };
+        if (error) {
+            refusal = { kind: error, name: chosen.name };
             running = null;
             renderWords();
             return;
         }
+        if (!PlanRequest.complete(file.inputs)) {
+            // A file the Spending Optimizer saved has no monthly spend or Social Security claim: Thomas asks for those
+            meetThomas({ file: { inputs: file.inputs, name: chosen.name, oldChanges: !!file.oldChanges } });
+            return;
+        }
+        // A file replaces whatever Thomas had been told
+        Thomas.stop();
+        pending = null;
         refusal = null;
-        plan = { inputs: file.inputs, name: chosen.name, oldChanges: !!file.oldChanges };
+        plan = { inputs: file.inputs, name: chosen.name, oldChanges: !!file.oldChanges, how: 'file' };
         keep();
         await run();
     }
@@ -193,7 +264,7 @@
         market = 'p50';
         setTrip({ restart: true });
         goTo('road');
-        document.dispatchEvent(new CustomEvent('play:plan', { detail: { how: 'file' } }));
+        document.dispatchEvent(new CustomEvent('play:plan', { detail: { how: plan.how } }));
     }
 
     // --- The road ---
@@ -350,10 +421,11 @@
     }
 
     // The plan as driven, as a file the Scenario runner opens
-    function savePlan() {
-        if (!driven) return;
+    const savePlan = () => { if (driven) saveInputs(driven); };
+
+    function saveInputs(inputs) {
         const day = DateFields.today();
-        const url = URL.createObjectURL(new Blob([InputsFile.build('runner', day, driven)], { type: 'application/json' }));
+        const url = URL.createObjectURL(new Blob([InputsFile.build('runner', day, inputs)], { type: 'application/json' }));
         const link = document.createElement('a');
         link.href = url;
         link.download = InputsFile.fileName('runner', day);
@@ -365,15 +437,17 @@
     function newPlan() {
         runs++;
         plan = null;
+        pending = null;
         driven = null;
         locked = [];
         refusal = null;
         running = null;
         view = null;
+        Thomas.stop();
         keep();
         setTrip({ restart: true });
         goTo('bank');
-        el.upload.focus();
+        el.goInside.focus();
     }
 
     // --- Set-up ---
@@ -381,7 +455,8 @@
     function init() {
         el = {
             main: id('play'), step: id('play-step'), note: id('play-note'), bank: id('play-bank'), bankScene: id('bank-scene'),
-            upload: id('play-upload'), file: id('play-file'), retry: id('play-retry'), previewNote: id('play-preview-note'),
+            upload: id('play-upload'), goInside: id('play-go-inside'), advisor: id('play-advisor'), advisorTitle: id('play-advisor-title'),
+            advisorScene: id('advisor-scene'), thomasUpload: id('thomas-upload'), file: id('play-file'), retry: id('play-retry'), previewNote: id('play-preview-note'),
             road: id('play-road'), roadTitle: id('play-road-title'), markets: id('road-markets'), roadNote: id('road-note'),
             scene: id('road-scene'), ending: id('road-ending'), endingText: id('road-ending-text'), endingHint: id('road-ending-hint'),
             again: id('road-again'), save: id('road-save'), openRunner: id('road-open-runner'), newPlan: id('road-new-plan'),
@@ -391,7 +466,10 @@
         player = TripPlayer.create({ onChange: update });
         Drive.init({ formatMoney: money });
 
+        Thomas.init({ rate, onChange: keep, onDrive: driveThomasPlan, onSave: saveInputs });
         el.upload.addEventListener('click', () => el.file.click());
+        el.thomasUpload.addEventListener('click', () => el.file.click());
+        el.goInside.addEventListener('click', goInside);
         el.file.addEventListener('change', () => {
             const [chosen] = el.file.files;
             el.file.value = '';   // the same file can be chosen again
@@ -424,12 +502,22 @@
         // A code entered (or given up) in another tab: the same plan, run again as the new tier may run it
         document.addEventListener('paywall:change', () => {
             if (!ready) return;
-            if (plan) run();
-            else renderWords();
+            if (plan) {
+                run();
+                return;
+            }
+            // With Thomas: the same answers, each default asked or stated as the new tier allows
+            if (Thomas.active()) {
+                Thomas.retier();
+                keep();
+            }
+            renderWords();
         });
         document.addEventListener('i18n:change', () => {
             if (!ready) return;
             PlayScenes.bank(el.bankScene);
+            if (step === 'advisor') PlayScenes.advisor(el.advisorScene);
+            Thomas.redraw();
             renderWords();
             delete el.ending.dataset.for;
             redraw();
@@ -450,9 +538,11 @@
         Promise.all([I18n.ready, Paywall.ready]).then(() => {
             ready = true;
             PlayScenes.bank(el.bankScene);
-            plan = restore();
+            const kept = restore();
+            plan = kept.plan ?? null;
             renderWords();
             if (plan) run();
+            else if (kept.interview) meetThomas({ kept: kept.interview });
         });
     }
 

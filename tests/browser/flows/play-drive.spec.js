@@ -13,7 +13,6 @@ import runnerFields from '../fields/runner.js';
 const SHARES = { worst: 0, p10: 0.1, p50: 0.5, p90: 0.9, best: 1 };
 const SAVED_DAY = '2027-01-15'; // the suite's page clock
 const example = (version = 3) => JSON.parse(fs.readFileSync(new URL(`../../../tools/inputs-file/version-${version}-runner.json`, import.meta.url), 'utf8'));
-const optimizerExample = () => JSON.parse(fs.readFileSync(new URL('../../../tools/inputs-file/version-3-optimizer.json', import.meta.url), 'utf8'));
 
 const main = (page) => page.locator('main#play');
 const scene = (page) => page.locator('#road-scene');
@@ -438,16 +437,13 @@ test.describe('a year at a time', () => {
         await expect(note(page)).toHaveText(fillIn('inputs.file.damaged', { file: 'broken.json' }));
         await choose(page, 'later.json', { ...example(), version: 99 });
         await expect(note(page)).toHaveText(fillIn('inputs.file.newer', { file: 'later.json' }));
-        // The Spending Optimizer's file has no monthly spend or Social Security claim to drive
-        await choose(page, 'optimizer.json', optimizerExample());
-        await expect(note(page)).toHaveText(fillIn('play.file.optimizer', { file: 'optimizer.json' }));
         await expect(main(page)).toHaveAttribute('data-step', 'bank');
         expect(runs).toEqual([]);
 
         await drive(page, example());
         await choose(page, 'notes.json', 'hello');
         await expect(note(page)).toHaveText(fillIn('inputs.file.notInputs', { file: 'notes.json' }));
-        expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('playPlan')).name)).toBe('plan.json');
+        expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('playPlan')).plan.name)).toBe('plan.json');
     });
 
     test('an older file opens as the Scenario runner opens it, with the same note', async ({ plusPage: page }) => {
@@ -478,7 +474,7 @@ test.describe('a year at a time', () => {
         await expect(main(page)).toHaveAttribute('data-step', 'bank');
         const retry = page.locator('#play-retry');
         await expect(retry).toBeVisible();
-        expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('playPlan')).name)).toBe('plan.json');
+        expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('playPlan')).plan.name)).toBe('plan.json');
         await page.unroute('**/api/run');
         await retry.click();
         await expect(main(page)).toHaveAttribute('data-step', 'road', { timeout: 30_000 });

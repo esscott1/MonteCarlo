@@ -1,7 +1,8 @@
 // Play the game's still scenes (#190), drawn as plain SVG after the mockups in specs/036-play-the-game/mockups. Here:
 // the bank's outside, where the game starts - the car parked, its driver walking to the door of e-Virtuant. Colours are
 // the --play-* tokens (styles.css), so the scene follows light and dark. The only words are the bank's name, which
-// isn't translated, and the word under its roof.
+// isn't translated, and the word under its roof. And the advisor's desk inside (pull request B): the player, seen from
+// behind, across from Thomas, under the bank's name, the car outside the window.
 window.PlayScenes = (() => {
     const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -78,5 +79,50 @@ window.PlayScenes = (() => {
             walker());
     }
 
-    return { bank, svg };
+    // Draws the advisor's office into the given <svg viewBox="0 0 1280 600">: Thomas behind his desk, the player's back
+    // to us, the bank's name on the wall and the car through the window
+    function advisor(root) {
+        root.textContent = '';
+        root.append(
+            rect('play-office-wall', 0, 0, 1280, 430),
+            rect('play-office-floor', 0, 430, 1280, 170),
+            rect('play-trim', 0, 424, 1280, 8),
+
+            // The window, the car parked outside
+            rect('play-sky', 90, 90, 330, 230, 4),
+            path('play-far-hills', 'M90 320 L90 250 Q180 210 270 244 Q340 268 420 236 L420 320 Z'),
+            svg('g', { transform: 'translate(170 236) scale(1.25)' },
+                path('play-car-body', 'M4 40 Q4 30 16 28 L34 12 Q38 6 48 6 L88 6 Q98 6 104 12 L120 26 Q136 28 138 38 L138 46 Q138 50 134 50 L8 50 Q4 50 4 46 Z'),
+                path('play-glass', 'M40 26 L50 12 L70 12 L70 26 Z M76 12 L96 12 L110 26 L76 26 Z'),
+                circle('play-dark', 36, 50, 12), circle('play-dark', 108, 50, 12)),
+            path('play-window-frame', 'M90 90 H420 V320 H90 Z M255 90 V320 M90 205 H420'),
+
+            // The bank's name on the wall
+            rect('play-dark', 520, 70, 420, 70, 6),
+            svg('text', { class: 'play-bank-name', x: 730, y: 120, 'text-anchor': 'middle' }, 'e-Virtuant'),
+
+            // Thomas, behind the desk
+            rect('play-suit', 690, 250, 120, 150, 26),
+            path('play-shirt', 'M735 256 L750 300 L765 256 Z'),
+            path('play-tie', 'M746 262 L754 262 L757 300 L750 312 L743 300 Z'),
+            circle('play-skin', 750, 214, 34),
+            path('play-hair-grey', 'M716 210 A34 34 0 0 1 784 210 L784 200 Q750 176 716 200 Z'),
+            circle('play-dark', 738, 214, 3), circle('play-dark', 762, 214, 3),
+            path('play-smile', 'M738 230 Q750 240 762 230'),
+            svg('text', { class: 'play-name-plate-text', x: 750, y: 398, 'text-anchor': 'middle' }, 'Thomas'),
+
+            // The desk, a screen and papers on it
+            rect('play-desk', 430, 380, 700, 44, 6),
+            rect('play-desk-front', 460, 424, 640, 120),
+            rect('play-dark', 930, 300, 130, 80, 6), rect('play-glass', 938, 308, 114, 64, 3), rect('play-dark', 986, 380, 18, 6),
+            rect('play-paper', 560, 366, 90, 14, 2), rect('play-paper', 580, 358, 90, 12, 2),
+
+            // The player, seen from behind
+            rect('play-chair', 560, 400, 200, 200, 18),
+            rect('play-coat', 590, 430, 140, 170, 40),
+            circle('play-skin', 660, 392, 40),
+            path('play-hair', 'M620 398 A40 40 0 0 1 700 398 L700 380 Q660 340 620 380 Z'));
+    }
+
+    return { bank, advisor, svg };
 })();
