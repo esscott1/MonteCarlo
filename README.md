@@ -268,7 +268,9 @@ instead.
   case, ranked as the results summary ranks them. A Free visitor sees the first 3 years of the 50th percentile, without
   the returns or event signs, and each year's three returns are sent only to visitors with the feature.
 - **Play the game** (the splash page's third tile, [play.html](MonteCarloSimulation.Web/wwwroot/play.html)) is the same
-  trip seen through the windshield. Park outside the bank, upload the inputs saved on the Scenario runner, and drive:
+  trip seen through the windshield. Park outside the bank and either upload the inputs saved on the Scenario runner or
+  the Spending Optimizer, or go inside, where Thomas the advisor asks for the plan a question at a time: the essentials
+  first, then each default to keep or change (he's scripted, part of the game, and no advisor). Then drive:
   each year's mile marker and returns sign come up the road, the rear-view mirror shows the year just passed, and the
   dashboard has the charge gauge and the speedometer. At the end the plan can be saved or opened in the Scenario
   runner. A Free visitor gets the Game tab's preview: the first 3 years of the 50th percentile. The file is read in

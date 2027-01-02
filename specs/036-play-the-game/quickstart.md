@@ -53,4 +53,5 @@ cd tests/browser && npm test
 ## Measurements to record in the pull requests
 
 - A: time from choosing a file to the first frame of the road (local, Release). **Measured (January 2027):** the browser suite's Release app as a Plus visitor, the version 3 example file (an annuity priced from the rates, 99 runs), 12 uploads in Chromium: 0.32 s fastest, 0.34 s median of the last seven, 0.84 to 0.87 s for the first five.
+- B (SC-002, a first run through Thomas in under 5 minutes). **Measured (January 2027):** a Plus visitor with no job is asked 19 questions (10 essentials, 9 defaults to keep or change), each answered by one key or one field. The browser suite's keyboard-only run, which accepts every answer as offered and reaches the road, takes 2.4 s (the Release app, Chromium), so the page and its per-answer checks add no wait; at 15 seconds a question a person takes under 5 minutes. No person has been timed.
 - C: `/api/game/drive` for the default plan with four decisions, fastest of 20; and the engine's own run time before and after (`EngineFingerprint` unchanged, seeded engine runs bit-identical).
