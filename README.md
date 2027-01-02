@@ -273,9 +273,13 @@ instead.
   the Spending Optimizer, or go inside, where Thomas the advisor asks for the plan a question at a time: the essentials
   first, then each default to keep or change (he's scripted, part of the game, and no advisor). Then drive:
   each year's mile marker and returns sign come up the road, the rear-view mirror shows the year just passed, and the
-  dashboard has the charge gauge and the speedometer. At the end the plan can be saved or opened in the Scenario
-  runner. A Free visitor gets the Game tab's preview: the first 3 years of the 50th percentile. The file is read in
-  the browser and kept for the tab's session only.
+  dashboard has the charge gauge and the speedometer. On the way, Plus and Pro can decide: spend $100 a month less
+  or more, take the off-ramp (stop working) or the on-ramp (go back), take the Social Security turn, or pull into the
+  annuity station and buy one at today's rate. A decision made in a year changes the plan from the next January 1,
+  and the same market is driven on with it, so the years already passed read the same; the trip's end lists the
+  decisions beside how that market ends with the plan as it was set up. At the end the plan as driven can be saved or
+  opened in the Scenario runner. A Free visitor gets the Game tab's preview: the first 3 years of the 50th
+  percentile, without decisions. The file is read in the browser and kept for the tab's session only.
 - **The Free Optimizer** runs 167 simulated markets and takes one Social Security amount, the benefit at 67; the
   amounts at 62 and 70 follow SSA's rules (70% and 124% of it). Its answer is a teaser: the recommended monthly spend
   as a $500 range ("about $6,000–$6,500 a month"), without the exact amount, the best claiming age, the comparison of

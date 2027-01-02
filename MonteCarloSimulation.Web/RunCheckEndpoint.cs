@@ -28,14 +28,24 @@ namespace MonteCarloSimulation.Web
             RunRequest request, HttpContext context, FeatureAccess features, FreeDefaultsOptions freeDefaults)
         {
             var access = await features.ForAsync(context);
-            var validationErrors = request.Validate();
-            if (validationErrors.Count > 0)
-                return (Results.ValidationProblem(validationErrors.ToDictionary(e => e.Key, e => new[] { e.Value })), access);
+            var (invalid, locked) = Problems(request, access, freeDefaults);
+            if (invalid.Count > 0)
+                return (Results.ValidationProblem(invalid.ToDictionary(e => e.Key, e => new[] { e.Value })), access);
+            return (locked.Count > 0 ? FreeTier.Refused(locked) : null, access);
+        }
+
+        // The same checks as their messages by field: what fails validation (a 400), and only when nothing does, the
+        // inputs this visitor's tier can't use (a 403). /api/game/drive reports them under its own keys.
+        public static (Dictionary<string, string> Invalid, Dictionary<string, string> Locked) Problems(
+            RunRequest request, Access access, FreeDefaultsOptions freeDefaults)
+        {
+            var invalid = request.Validate();
+            if (invalid.Count > 0) return (invalid, []);
 
             var locked = FreeTier.LockedInputs(request, access, freeDefaults);
             foreach (var (key, message) in FreeTier.LockedAnnuity(request, access)) locked[key] = message;
             foreach (var (key, message) in FreeTier.LockedSpendingEvents(request.SpendingEvents, access)) locked[key] = message;
-            return (locked.Count > 0 ? FreeTier.Refused(locked) : null, access);
+            return (invalid, locked);
         }
     }
 }

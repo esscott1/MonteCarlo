@@ -36,6 +36,9 @@ namespace MonteCarloSimulation.Core
         // One W-2 job (Employment): its pay is income in the years it's paid, taxed first, and anything above the year's
         // spending is saved to Brokerage. Null: no job.
         public Employment? Employment { get; set; }
+        // Going back to that job after stopping (WorkPeriod): more stretches of its pay. Only Play the game sets any.
+        // Empty: the job's own dates alone.
+        public IReadOnlyList<WorkPeriod> ReturnToWork { get; set; } = [];
         // Picks the bracket tables and Medicare IRMAA tiers (FederalTaxBrackets.For).
         public FilingStatus FilingStatus { get; set; } = FilingStatus.Single;
         // Annual standard deduction, in today's (2026) dollars.

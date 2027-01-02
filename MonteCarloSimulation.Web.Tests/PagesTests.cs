@@ -67,6 +67,7 @@ namespace MonteCarloSimulation.Web.Tests
         [InlineData("/play.html")]
         [InlineData("/play.js")]
         [InlineData("/drive.js")]
+        [InlineData("/drive-decisions.js")]
         [InlineData("/thomas.js")]
         [InlineData("/thomas-script.js")]
         public async Task PageFiles_MustBeRevalidated_SoADeployNeverMixesOldAndNewScripts(string path)
@@ -440,7 +441,17 @@ namespace MonteCarloSimulation.Web.Tests
                 "road-previous", "road-next", "road-ending", "road-again", "road-save", "road-open-runner", "road-new-plan",
                 "play-go-inside", "advisor-scene", "thomas-panel", "thomas-tabs", "thomas-says", "thomas-answer", "thomas-inputs",
                 "thomas-error", "thomas-fills", "thomas-count", "thomas-back", "thomas-next", "thomas-upload", "thomas-drive", "thomas-save",
+                // Decisions on the road (pull request C)
+                "road-cockpit", "road-spend-change", "road-spend-less", "road-spend-more", "road-desired", "road-offers", "road-decision-note",
+                "road-start-over", "road-ending-start-over", "road-decided", "road-decisions", "road-as-set-up", "road-left-out",
+                "station", "station-amount", "station-paid-with", "station-cola", "station-cola-rule", "station-payment", "station-buy", "station-leave",
             }, id => Assert.True(HasId(html, id), id));
+
+            // The decision controls wait for a trip that can take them; the station buys no less than the server allows
+            foreach (string id in new[] { "road-spend-change", "road-offers", "road-start-over", "road-ending-start-over", "road-decided" })
+                Assert.Matches($@"id=""{id}""[^>]*hidden", html);
+            Assert.Matches($@"<input type=""number"" id=""station-amount"" min=""{GameDecisions.MinAnnuity:0}""", html);
+            Assert.Matches(@"<dialog[^>]*id=""station""", html);
 
             // Thomas's strip names the Scenario runner's seven tabs, in its order and by its own keys
             string strip = Regex.Match(html, @"id=""thomas-tabs""(.*?)</ol>", RegexOptions.Singleline).Groups[1].Value;
@@ -463,7 +474,7 @@ namespace MonteCarloSimulation.Web.Tests
             {
                 "theme.js", "i18n.js", "date-fields.js", "life-phases.js", "inputs-file.js", "annuity-payment.js", "scenario-link.js",
                 "run-story.js", "game-trip.js", "trip-player.js", "plan-request.js", "paywall.js", "play-scenes.js", "drive.js",
-                "social-security-shape.js", "thomas-script.js", "thomas.js", "play.js",
+                "social-security-shape.js", "thomas-script.js", "thomas.js", "drive-decisions.js", "play.js",
             }, scripts);
         }
 

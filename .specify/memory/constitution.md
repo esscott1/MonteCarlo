@@ -73,6 +73,8 @@ greyed out on the page.
   hand (`feature/<issue>-<slug>` for an issue's feature); Spec Kit's `git` extension is not installed,
   so it never creates or switches branches.
 - Spec Kit runs only in its own git worktree, never in the shared main folder, which other agents use.
+- One build or test run at a time on the development machine: a session checks for another's before starting
+  its own, waits, and never stops another session's processes (`CLAUDE.md`, Commands).
 - Plans outside Spec Kit (`docs/`) stay local and are not committed.
 
 ## Governance
@@ -81,4 +83,4 @@ This constitution and `CLAUDE.md` must agree; when they differ, fix whichever is
 Amendments are made by pull request, with the version raised (MAJOR for a removed or redefined
 principle, MINOR for a new one, PATCH for wording) and the dates updated.
 
-**Version**: 2.2.0 | **Ratified**: 2026-10-30 | **Last Amended**: 2026-12-31
+**Version**: 2.3.0 | **Ratified**: 2026-10-30 | **Last Amended**: 2027-01-01

@@ -10,6 +10,7 @@ namespace MonteCarloSimulation.Web
         public DateOnly? StartDate { get; set; }
         public DateOnly? EndDate { get; set; }
 
+        [System.Text.Json.Serialization.JsonIgnore]
         public bool HasJob => MonthlyGross > 0;
 
         // The engine's job, or null for none. Call on a validated request.

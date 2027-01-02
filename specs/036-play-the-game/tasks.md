@@ -110,50 +110,50 @@
 
 ## Phase 8: Foundational for decisions (blocks stories 4 to 7)
 
-- [ ] T038 [P] Add `MonteCarloSimulation.Core/WorkPeriod.cs` and `SimulationParameters.ReturnToWork` (empty by default); `RetirementTimeline.Build` adds the periods' paychecks at the job's pay; copy it in `MonteCarloSimulation.Optimizer/ParametersCopy.cs` and `MonteCarloSimulation.StrategyLab/Scenario.cs`
-- [ ] T039 [P] `MonteCarloSimulation.Core.Tests/ReturnToWorkTests.cs`: empty is bit-identical to today on seeded runs; a period's wage months, payroll tax and Roth contribution equal a single job covering the same dates; the two copy tests gain the new property's case
-- [ ] T040 Add `MonteCarloSimulation.Core/MarketPath.cs` and `MonteCarloEngine.Replay(parameters, path)`: `RunSimulator`'s loop in report mode on given rates (class returns reported as given), the pair pinned, carrying on past a shortfall with the same rates; the engine's own path untouched
-- [ ] T041 `MonteCarloSimulation.Core.Tests/ReplayTests.cs`: replaying a seeded run's own rates gives the identical run (years, later years, short years) for lasting and failing runs and each pinned pair; with a plan changed only from a later January 1 (each kind of decision), every year up to the change is identical, on households with conversions, a job, a planned annuity, money arriving and a shortfall; `EngineFingerprint` and seeded engine runs unchanged (FR-030, FR-039)
-- [ ] T042 Write `MonteCarloSimulation.Web/GameDriveRequest.cs` (the plan, market and decisions, with the validation of [data-model.md](data-model.md)) and `MonteCarloSimulation.Web/GameDecisions.cs` (`Apply`: the parameters to replay, `planAsDriven`, `leftOut`, `claimOffers`)
-- [ ] T043 Add `MonteCarloSimulation.Web/GameEndpoints.cs` (`POST /api/game/drive`): the plan through `/api/run`'s shared validation and locks, 403 without `game`, the replay with decisions and the one without (`asSetUp`), the run serialized by `/api/run`'s own view
-- [ ] T044 [P] `MonteCarloSimulation.Web.Tests/GameDriveTests.cs`: the five guarantees of [contracts/game-drive.md](contracts/game-drive.md); each validation rule's 400 and key; the 403s
-- [ ] T045 [P] Write `drive-decisions.js` (`window.DriveDecisions`, no DOM): `offers(planAsDriven, trip, year)` by data-model's table, the decisions list (`add`, replacing a same-year spend; `clear`), and the market path from a run (`pathOf(run, output)`); with `tools/drive-decisions/drive-decisions.test.mjs`
-- [ ] T046 In `play.js`: the replay loop: after a decision post `/api/game/drive`, swap the trip from the next year on through `GameTrip.tripOf` with the position and state kept, `aria-busy` while waiting and the trip never passing the year's end before the answer, a failed replay said and the decision dropped; "Start over" and a new market clearing the decisions after asking (FR-029, FR-030, FR-037, SC-005)
+- [x] T038 [P] Add `MonteCarloSimulation.Core/WorkPeriod.cs` and `SimulationParameters.ReturnToWork` (empty by default); `RetirementTimeline.Build` adds the periods' paychecks at the job's pay; copy it in `MonteCarloSimulation.Optimizer/ParametersCopy.cs` and `MonteCarloSimulation.StrategyLab/Scenario.cs`
+- [x] T039 [P] `MonteCarloSimulation.Core.Tests/ReturnToWorkTests.cs`: empty is bit-identical to today on seeded runs; a period's wage months, payroll tax and Roth contribution equal a single job covering the same dates; the two copy tests gain the new property's case
+- [x] T040 Add `MonteCarloSimulation.Core/MarketPath.cs` and `MonteCarloEngine.Replay(parameters, path)`: `RunSimulator`'s loop in report mode on given rates (class returns reported as given), the pair pinned, carrying on past a shortfall with the same rates; the engine's own path untouched
+- [x] T041 `MonteCarloSimulation.Core.Tests/ReplayTests.cs`: replaying a seeded run's own rates gives the identical run (years, later years, short years) for lasting and failing runs and each pinned pair; with a plan changed only from a later January 1 (each kind of decision), every year up to the change is identical, on households with conversions, a job, a planned annuity, money arriving and a shortfall; `EngineFingerprint` and seeded engine runs unchanged (FR-030, FR-039)
+- [x] T042 Write `MonteCarloSimulation.Web/GameDriveRequest.cs` (the plan, market and decisions, with the validation of [data-model.md](data-model.md)) and `MonteCarloSimulation.Web/GameDecisions.cs` (`Apply`: the parameters to replay, `planAsDriven`, `leftOut`, `claimOffers`)
+- [x] T043 Add `MonteCarloSimulation.Web/GameEndpoints.cs` (`POST /api/game/drive`): the plan through `/api/run`'s shared validation and locks, 403 without `game`, the replay with decisions and the one without (`asSetUp`), the run serialized by `/api/run`'s own view
+- [x] T044 [P] `MonteCarloSimulation.Web.Tests/GameDriveTests.cs`: the five guarantees of [contracts/game-drive.md](contracts/game-drive.md); each validation rule's 400 and key; the 403s
+- [x] T045 [P] Write `drive-decisions.js` (`window.DriveDecisions`, no DOM): `offers(planAsDriven, trip, year)` by data-model's table, the decisions list (`add`, replacing a same-year spend; `clear`), and the market path from a run (`pathOf(run, output)`); with `tools/drive-decisions/drive-decisions.test.mjs`. **As built:** the server works the offers out (`GameDecisions.Offers`) and sends them with each replay; `drive-decisions.js` reads them (`offerIn`), see data-model.md
+- [x] T046 In `play.js`: the replay loop: after a decision post `/api/game/drive`, swap the trip from the next year on through `GameTrip.tripOf` with the position and state kept, `aria-busy` while waiting and the trip never passing the year's end before the answer, a failed replay said and the decision dropped; "Start over" and a new market clearing the decisions after asking (FR-029, FR-030, FR-037, SC-005)
 
 ## Phase 9: User Story 4 - Change the monthly spend on the road (P4)
 
 **Independent Test**: quickstart C, step 1.
 
-- [ ] T047 [P] [US4] `tests/browser/flows/play-decisions.spec.js`, spend: − and + change `#road-desired` at once by the step and never below zero; the next year onward follows the replay; the years before are unchanged; the ending lists the decision and compares with the plan as set up; moving back re-watches; Start over asks and clears; a Free visitor has no controls
-- [ ] T048 [US4] `#road-spend-less`, `#road-spend-more` and `#road-desired` in `drive.js` and `play.js` (FR-031, FR-042)
-- [ ] T049 [US4] The ending's decisions list (`#road-decisions`) and its comparison from `asSetUp`; save and open in the Scenario runner use `planAsDriven`, with the line naming anything in `leftOut` (FR-036, FR-038)
+- [x] T047 [P] [US4] `tests/browser/flows/play-decisions.spec.js`, spend: − and + change `#road-desired` at once by the step and never below zero; the next year onward follows the replay; the years before are unchanged; the ending lists the decision and compares with the plan as set up; moving back re-watches; Start over asks and clears; a Free visitor has no controls
+- [x] T048 [US4] `#road-spend-less`, `#road-spend-more` and `#road-desired` in `drive.js` and `play.js` (FR-031, FR-042)
+- [x] T049 [US4] The ending's decisions list (`#road-decisions`) and its comparison from `asSetUp`; save and open in the Scenario runner use `planAsDriven`, with the line naming anything in `leftOut` (FR-036, FR-038)
 
 ## Phase 10: User Story 5 - The retirement off-ramp, and back to work (P5)
 
 **Independent Test**: quickstart C, step 2.
 
-- [ ] T050 [P] [US5] In `play-decisions.spec.js`, work: the off-ramp sign and button in a working year, naming the planned retirement; taking it stops pay the next year and ends the Working phase sign; Keep working at the planned last day; the on-ramp until 70 and pay returning; no ramps without a job; driving past changes nothing
-- [ ] T051 [US5] The `off-ramp`, `keep-working` and `on-ramp` signs in `drive.js` and their `#road-offers` buttons in `play.js`; the phase signs rebuilt from the plan as driven (FR-032, FR-035, FR-042)
+- [x] T050 [P] [US5] In `play-decisions.spec.js`, work: the off-ramp sign and button in a working year, naming the planned retirement; taking it stops pay the next year and ends the Working phase sign; Keep working at the planned last day; the on-ramp until 70 and pay returning; no ramps without a job; driving past changes nothing
+- [x] T051 [US5] The `off-ramp`, `keep-working` and `on-ramp` signs in `drive.js` and their `#road-offers` buttons in `play.js`; the phase signs rebuilt from the plan as driven (FR-032, FR-035, FR-042)
 
 ## Phase 11: User Story 6 - The Social Security turn (P6)
 
 **Independent Test**: quickstart C, step 3.
 
-- [ ] T052 [P] [US6] In `play-decisions.spec.js`, Social Security: the turn sign from 62 with the amounts for now and for waiting a year from `claimOffers`; taking it starts the recharge the next year at that amount and removes the offer; at 70 it is taken; the warning under 67 while working; no turn when the plan's claim has already started; the planned turn marked
-- [ ] T053 [US6] The `turn` sign in `drive.js` and its offer in `play.js` (FR-033, FR-035)
+- [x] T052 [P] [US6] In `play-decisions.spec.js`, Social Security: the turn sign from 62 with the amounts for now and for waiting a year from `claimOffers`; taking it starts the recharge the next year at that amount and removes the offer; at 70 it is taken; the warning under 67 while working; no turn when the plan's claim has already started; the planned turn marked
+- [x] T053 [US6] The `turn` sign in `drive.js` and its offer in `play.js` (FR-033, FR-035)
 
 ## Phase 12: User Story 7 - The annuity station (P7)
 
 **Independent Test**: quickstart C, step 4.
 
-- [ ] T054 [P] [US7] In `play-decisions.spec.js`, annuity: the station sign while under three annuities and at a priced age; Pull in pauses (`data-state="station"`); the rate line says it is today's; the amount within the chosen money's balance; the rising payment refused for Tax Deferred money before 59½ with the planner's reason; buying lists the decision and names the income in the recharge line from the next year; leaving without buying changes nothing; a plan's own planned annuity is bought on its date and counts toward three
-- [ ] T055 [US7] `dialog#station` in `play.html` and `play.js`: the rate from `GET /api/spia-rate` for the age next January 1, the amount, Paid with, the rising-payment box and its rule, Buy and Leave; the `station` sign in `drive.js` (FR-034, FR-042)
+- [x] T054 [P] [US7] In `play-decisions.spec.js`, annuity: the station sign while under three annuities and at a priced age; Pull in pauses (`data-state="station"`); the rate line says it is today's; the amount within the chosen money's balance; the rising payment refused for Tax Deferred money before 59½ with the planner's reason; buying lists the decision and names the income in the recharge line from the next year; leaving without buying changes nothing; a plan's own planned annuity is bought on its date and counts toward three
+- [x] T055 [US7] `dialog#station` in `play.html` and `play.js`: the rate from `GET /api/spia-rate` for the age next January 1, the amount, Paid with, the rising-payment box and its rule, Buy and Leave; the `station` sign in `drive.js` (FR-034, FR-042)
 
 ## Phase 13: Pull request C's close
 
-- [ ] T056 English and Spanish for every string of T046 to T055; review sheet
-- [ ] T057 Update `CLAUDE.md` (`Replay`, `ReturnToWork`, `/api/game/drive`, `GameDecisions`, `drive-decisions.js`, the decisions on the page, the new tests) and `README.md`; check the constitution still agrees
-- [ ] T058 Run all three test sets; record `/api/game/drive`'s time and the engine's before and after (quickstart, Measurements); walk quickstart C by hand
+- [x] T056 English and Spanish for every string of T046 to T055; review sheet
+- [x] T057 Update `CLAUDE.md` (`Replay`, `ReturnToWork`, `/api/game/drive`, `GameDecisions`, `drive-decisions.js`, the decisions on the page, the new tests) and `README.md`; check the constitution still agrees
+- [x] T058 Run all three test sets; record `/api/game/drive`'s time and the engine's before and after (quickstart, Measurements); walk quickstart C by hand. **As done:** the three sets run and the times recorded; quickstart C's steps are each a browser test, and no person has walked them by hand
 
 ---
 

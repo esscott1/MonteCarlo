@@ -25,10 +25,12 @@ namespace MonteCarloSimulation.Web
         public string? PaidWith { get; set; }
         public DateOnly? PurchaseDate { get; set; }
 
+        [System.Text.Json.Serialization.JsonIgnore]
         public bool IsDia => string.Equals(Type, "dia", StringComparison.OrdinalIgnoreCase);
 
         // The money PaidWith names, or null when it's missing or anything else (the retired "owned", "brokerage", "roth"
         // and "arrival1"-"arrival3" among them)
+        [System.Text.Json.Serialization.JsonIgnore]
         public PurchaseSource? ParsedPaidWith => PaidWith?.ToLowerInvariant() switch
         {
             "taxdeferred" => PurchaseSource.TaxDeferred,
