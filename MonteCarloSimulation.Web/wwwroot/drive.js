@@ -18,6 +18,11 @@ window.Drive = (() => {
     const HORIZON = 0.44;      // the horizon, as a share of the scene's height
     const ROAD = 0.36;         // half the road's width beside the car, as a share of the scene's width
     const NAME_LENGTH = 26;
+    const GANTRY_POST = 1.12;  // the overhead sign's post, in road half-widths left of the road's middle
+    const GANTRY_SPAN = 0.9;   // the most of the road's width its board takes
+    const GANTRY_GROW = 1.6;   // the most its board is enlarged over a roadside board's size
+    const GANTRY_TALL = 0.55;  // the most of the sky's height, horizon to top, its board takes beside the car
+    const GANTRY_CLEAR = 1;    // its board's lower edge above the road, in eye heights: on the horizon at any distance
     const DASH_EVERY = 0.25;   // years of road between the centre line's dashes
     const DASH_LENGTH = 0.09;
     const DASHES = 16;
@@ -55,7 +60,7 @@ window.Drive = (() => {
     let el = {};
     let money = (value) => String(Math.round(value));
     let trip = null;
-    let shape = { preview: false, classes: [], lastMarker: 0, endPosition: 0, offers: [] };
+    let shape = { preview: false, classes: [], lastMarker: 0, endPosition: 0, offers: [], dials: null };
     let geometry = null;       // the scene's measures at the width it was drawn for
     let things = [];           // what stands along the road: { at, node, side, lateral, unit, phase }, far to near
     let dashes = [];
@@ -66,12 +71,13 @@ window.Drive = (() => {
 
     // --- Signs, each drawn around the foot of its post at (0, 0) and scaled as it nears ---
 
-    // lines: { text, size, weight, cls, attributes, title }. The board sits on a post (two for a wide board).
-    function board(lines, className, { post = 64, pad = 12, minWidth = 90, attributes = {} } = {}) {
+    // lines: { text, size, weight, cls, attributes, title }. The board sits on a post (two for a wide board), or on
+    // none when something else holds it up.
+    function board(lines, className, { post = 64, pad = 12, minWidth = 90, attributes = {}, posts: standing = true } = {}) {
         const width = Math.max(minWidth, ...lines.map((line) => line.text.length * line.size * 0.56 + pad * 2));
         const height = lines.reduce((sum, line) => sum + line.size * 1.32, 0) + pad * 1.3;
         const group = svg('g', { class: `drive-sign ${className}`, ...attributes });
-        const posts = width > 190 ? [-width * 0.32, width * 0.32] : [0];
+        const posts = !standing ? [] : width > 190 ? [-width * 0.32, width * 0.32] : [0];
         posts.forEach((x) => group.append(svg('rect', { class: 'drive-post', x: x - 3, y: -post, width: 6, height: post })));
         group.append(svg('rect', { class: 'drive-board', x: -width / 2, y: -post - height, width, height, rx: 6 }));
         let y = -post - height + pad * 0.55;
@@ -123,7 +129,9 @@ window.Drive = (() => {
         return group;
     }
 
-    // The phases and events that start in a year share one tall green board; its last line says how far off it is
+    // The phases and events that start in a year share one green board over the road, on a gantry: a post at the
+    // left-hand roadside, an arm across, the board hung over the lanes (#197). Drawn around the road's middle at (0, 0).
+    // Its last line says how far off it is.
     function lifeSign(year, index) {
         const lines = year.signs.map((sign) => {
             const name = signName(sign);
@@ -135,7 +143,25 @@ window.Drive = (() => {
         // Room for the longest the line gets
         const away = t('play.sign.ahead', { age: year.age, count: 88 });
         lines.push({ text: away, size: 14, cls: 'drive-away' });
-        const group = board(lines, 'drive-life', { post: 118, minWidth: 200 });
+        const hung = board(lines, 'drive-life', { post: 0, minWidth: 200, posts: false });
+        const panel = hung.querySelector('.drive-board');
+        const width = Number(panel.getAttribute('width'));
+        const height = Number(panel.getAttribute('height'));
+        // In the sign's own units: the road's half-width, and how far above the road the board's lower edge hangs
+        const half = geometry.road / geometry.unit;
+        const clear = geometry.ground * GANTRY_CLEAR / geometry.unit;
+        // As large as reads well over the lanes: within the road's width, and no taller beside the car than leaves the
+        // mirror clear above it
+        const fit = Math.min(GANTRY_GROW, half * 2 * GANTRY_SPAN / width, geometry.horizon * GANTRY_TALL / geometry.unit / height);
+        const top = clear + height * fit;
+        const foot = -half * GANTRY_POST;
+        hung.setAttribute('transform', `translate(0 ${-clear}) scale(${fit.toFixed(4)})`);
+        const group = svg('g', { class: 'drive-sign drive-gantry', 'data-overhead': 'true', 'data-year': year.calendarYear },
+            svg('rect', { class: 'drive-post drive-gantry-post', x: foot - 5, y: -top - 14, width: 10, height: top + 14 }),
+            svg('rect', { class: 'drive-post drive-gantry-arm', x: foot - 5, y: -top - 14, width: width * fit / 2 - foot + 5, height: 8 }),
+            svg('rect', { class: 'drive-post', x: -width * fit * 0.32 - 2, y: -top - 8, width: 4, height: 10 }),
+            svg('rect', { class: 'drive-post', x: width * fit * 0.32 - 2, y: -top - 8, width: 4, height: 10 }),
+            hung);
         const line = group.querySelector('.drive-away');
         line.textContent = '';
         return { group, line, index, age: year.age, shown: null };
@@ -283,7 +309,7 @@ window.Drive = (() => {
                 }
                 if (year.signs.length > 0) {
                     const life = lifeSign(year, i);
-                    stand(i + 0.65, life.group, { side: -1, lateral: 1.5, phase: life });
+                    stand(i + 0.65, life.group, { side: 0, lateral: 0, phase: life });
                 }
                 if (i >= shape.lastMarker) return;
                 stand(i + 1, markerSign(year), { side: 1 });
@@ -400,6 +426,18 @@ window.Drive = (() => {
         el.charge.dataset.level = shown === null || shown >= 50 ? 'high' : shown >= 10 ? 'middle' : 'low';
         el.chargeText.textContent = shown === null ? t('game.chargeNoPercent') : t('game.charge', { percent: shown });
         el.chargeBalance.textContent = t('game.balance', { amount: money(balance) });
+        const direction = year.balanceDirection;
+        el.chargeArrow.hidden = !direction;
+        el.chargeArrow.textContent = direction === 'up' ? '▲' : direction === 'down' ? '▼' : '';
+        if (direction) {
+            el.charge.dataset.direction = direction;
+            el.chargeArrow.dataset.direction = direction;
+            el.chargeArrow.setAttribute('aria-label', t(direction === 'up' ? 'play.balance.up' : 'play.balance.down'));
+        } else {
+            delete el.charge.dataset.direction;
+            delete el.chargeArrow.dataset.direction;
+            el.chargeArrow.removeAttribute('aria-label');
+        }
         el.charge.dataset.charge = shown === null ? '' : String(shown);
         el.charge.dataset.balance = String(Math.round(balance));
         const sources = year.recharge.map((source) => t('game.source.amount', { name: SOURCE_NAMES[source.key](), amount: money(source.amount) }));
@@ -407,19 +445,30 @@ window.Drive = (() => {
         el.recharge.hidden = sources.length === 0;
         el.recharge.textContent = sources.length > 0 ? t('game.recharging', { sources: sources.join(', ') }) : '';
 
-        const top = 1.25 * Math.max(1, ...trip.years.map((each) => each.monthlyDesired));
-        const angle = (value) => -90 + 180 * clamp(value / top, 0, 1);
+        // Two speedometers, each from 0 to a maximum that stays the same for the whole trip (play.js keeps them through
+        // every replay), so less spending is always further left: today's dollars, then future dollars
+        const dials = shape.dials ?? window.GameTrip.dials(trip);
         const short = year.monthlyDesired - year.monthlySpent;
-        el.needle.setAttribute('transform', `rotate(${angle(year.monthlySpent)} 50 50)`);
-        el.desiredMark.setAttribute('transform', `rotate(${angle(year.monthlyDesired)} 50 50)`);
-        el.spentText.textContent = t('game.monthly', { spent: money(year.monthlySpent) });
-        el.desiredText.textContent = t('play.desired', { desired: money(year.monthlyDesired) });
-        el.spend.dataset.spent = String(Math.round(year.monthlySpent));
-        el.spend.dataset.desired = String(Math.round(year.monthlyDesired));
+        showDial(el.today, dials.today.max, year.monthlySpentToday, year.monthlyDesiredToday, 'play.desiredToday');
+        showDial(el.future, dials.future.max, year.monthlySpent, year.monthlyDesired, 'play.desired');
         el.spend.classList.toggle('short', short > 0.5);
         el.short.hidden = !(short > 0.5);
         el.short.textContent = short > 0.5 ? t('play.short', { amount: money(short) }) : '';
         el.year.textContent = t('game.yearAge', { year: year.calendarYear, age: year.age });
+    }
+
+    // One speedometer: the needle at the month's spend and the mark at the planned one, each at its share of the half
+    // circle, resting at the right end above the maximum; the figures under it are the real ones
+    function showDial(dial, max, spent, desired, desiredKey) {
+        const angle = (value) => (-90 + 180 * clamp(value / max, 0, 1)).toFixed(2);
+        dial.needle.setAttribute('transform', `rotate(${angle(spent)} 50 50)`);
+        dial.mark.setAttribute('transform', `rotate(${angle(desired)} 50 50)`);
+        dial.maxLabel.textContent = window.GameTrip.maxLabel(max);
+        dial.spentText.textContent = t('game.monthly', { spent: money(spent) });
+        dial.desiredText.textContent = t(desiredKey, { desired: money(desired) });
+        dial.box.dataset.spent = String(Math.round(spent));
+        dial.box.dataset.desired = String(Math.round(desired));
+        dial.box.dataset.max = String(Math.round(max));
     }
 
     // --- For play.js ---
@@ -430,9 +479,16 @@ window.Drive = (() => {
         el = {
             scene: id('road-scene'), mirror: id('road-mirror'), mirrorText: id('road-mirror-text'), dash: id('road-dash'),
             charge: id('road-charge'), chargeFill: id('road-charge-fill'), chargeText: id('road-charge-text'),
-            chargeBalance: id('road-charge-balance'), recharge: id('road-recharge'), year: id('road-year'),
-            spend: id('road-spend'), needle: id('road-needle'), desiredMark: id('road-desired-mark'),
-            spentText: id('road-spent-text'), desiredText: id('road-desired-text'), short: id('road-short'),
+            chargeBalance: id('road-charge-balance'), chargeArrow: id('road-charge-arrow'), recharge: id('road-recharge'),
+            year: id('road-year'), spend: id('road-spend'), short: id('road-short'),
+            today: {
+                box: id('road-spend-today'), needle: id('road-today-needle'), mark: id('road-today-mark'), maxLabel: id('road-today-max'),
+                spentText: id('road-today-spent-text'), desiredText: id('road-today-desired-text'),
+            },
+            future: {
+                box: id('road-spend'), needle: id('road-needle'), mark: id('road-desired-mark'), maxLabel: id('road-future-max'),
+                spentText: id('road-spent-text'), desiredText: id('road-desired-text'),
+            },
         };
     }
 
@@ -441,7 +497,7 @@ window.Drive = (() => {
     // lastMarker, endPosition: the trip's shape, as the player has it.
     function setTrip(next, given = {}) {
         trip = next;
-        shape = { preview: false, classes: [], lastMarker: 0, endPosition: 0, offers: [], ...given };
+        shape = { preview: false, classes: [], lastMarker: 0, endPosition: 0, offers: [], dials: null, ...given };
         draw();
     }
 

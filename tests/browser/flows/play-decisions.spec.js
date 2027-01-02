@@ -59,6 +59,11 @@ async function decided(page, action) {
     return { posted: response.request().postDataJSON(), answer: await response.json() };
 }
 
+// Where a speedometer's needle or mark points: -90 at 0 dollars, 0 straight up, 90 at the maximum or more
+const angle = async (page, id) => Number(/rotate\((-?[\d.]+) /.exec(await page.locator(`#${id}`).getAttribute('transform'))[1]) + 0;
+const DIAL_PARTS = ['road-today-needle', 'road-today-mark', 'road-needle', 'road-desired-mark'];
+const angles = async (page) => Promise.all(DIAL_PARTS.map((id) => angle(page, id)));
+
 async function goToYear(page, calendarYear) {
     for (let n = 0; n < 80 && (await scene(page).getAttribute('data-year')) !== String(calendarYear); n++) await next(page).click();
     await expect(scene(page)).toHaveAttribute('data-year', String(calendarYear));
@@ -105,6 +110,10 @@ test.describe('with the game', () => {
         const first = await drive(page, plan());
         await expect(page.locator('#road-spend-change')).toBeVisible();
         await expect(page.locator('#road-desired')).toHaveAttribute('data-monthly', '5000');
+        // Between − and +: the amount, and nothing else
+        await expect(page.locator('#road-desired')).toHaveText(fillIn('play.spend.desired', { amount: '$5,000' }));
+        expect(text('en', 'play.spend.desired')).not.toContain('{year}');
+        expect(text('es', 'play.spend.desired')).not.toContain('{year}');
         await expect(page.locator('#road-spend-less')).toBeEnabled();
         await next(page).click();
         const spentBefore = await page.locator('#road-spend').getAttribute('data-spent');
@@ -115,6 +124,7 @@ test.describe('with the game', () => {
         expect(posted.decisions).toEqual([{ year: 2027, kind: 'spend', monthlyChange: 200, name: text('en', 'play.spend.eventName') }]);
         expect(answer.desiredMonthly).toBe(5200);
         await expect(page.locator('#road-desired')).toHaveAttribute('data-monthly', '5200');
+        await expect(page.locator('#road-desired')).toHaveText(fillIn('play.spend.desired', { amount: '$5,200' }));
         await expect(decisionNote(page)).toHaveText(fillIn('play.decision.spendNow', { year: '2028', amount: '$5,200' }));
         // 2027 is as it was
         expect(yearOf(answer.run, 2027)).toEqual(yearOf(first.answer.run, 2027));
@@ -179,6 +189,51 @@ test.describe('with the game', () => {
         await expect(page.locator('#road-start-over')).toBeHidden();
         await expect(scene(page)).toHaveAttribute('data-state', 'parked');
         await expect(page.locator('#road-desired')).toHaveAttribute('data-monthly', '5000');
+    });
+
+    // #197: the scales never move, so spending less is never further right and spending more never further left, on
+    // either speedometer, in the year of the press and in the years after it
+    test('minus moves both speedometers left and plus moves them right; their scales stay put', async ({ plusPage: page }) => {
+        const first = await drive(page, plan());
+        const scale = async () => [
+            await page.locator('#road-spend-today').getAttribute('data-max'), await page.locator('#road-spend').getAttribute('data-max'),
+            await page.locator('#road-today-max').textContent(), await page.locator('#road-future-max').textContent(),
+        ];
+        // Where the plan as set up puts the future-dollars mark in a year
+        const asSetUp = (calendarYear) => -90 + 180 * Math.min(1, yearOf(first.answer.run, calendarYear).withdrawal / 12 / 20000);
+        await next(page).click();
+        expect(await scale()).toEqual(['10000', '20000', '10K', '20K']);
+        const start = await angles(page);
+        expect(start[1]).toBe(0);
+
+        // Less, three times: nothing moves right now, and next year both marks are left of where they were
+        for (let n = 0; n < 3; n++) {
+            await decided(page, () => page.locator('#road-spend-less').click());
+            (await angles(page)).forEach((now, part) => expect(now, DIAL_PARTS[part]).toBeLessThanOrEqual(start[part]));
+        }
+        expect(await scale()).toEqual(['10000', '20000', '10K', '20K']);
+        await goToYear(page, 2028);
+        const less = await angles(page);
+        expect(less[1]).toBeLessThan(start[1]);
+        expect(less[1]).toBeCloseTo(-90 + 180 * 4700 / 10000, 1);
+        expect(less[3]).toBeLessThan(asSetUp(2028));
+        await expect(page.locator('#road-spend-today')).toHaveAttribute('data-desired', '4700');
+
+        // More, eight times: nothing moves left now, and next year both marks are right of where they were
+        for (let n = 0; n < 8; n++) {
+            await decided(page, () => page.locator('#road-spend-more').click());
+            (await angles(page)).forEach((now, part) => expect(now, DIAL_PARTS[part]).toBeGreaterThanOrEqual(less[part]));
+        }
+        await goToYear(page, 2029);
+        const more = await angles(page);
+        expect(more[1]).toBeGreaterThan(start[1]);
+        expect(more[1]).toBeCloseTo(-90 + 180 * 5500 / 10000, 1);
+        expect(more[3]).toBeGreaterThan(asSetUp(2029));
+        expect(await scale()).toEqual(['10000', '20000', '10K', '20K']);
+
+        // The same scales at the trip's last year
+        await toTheEnd(page);
+        expect(await scale()).toEqual(['10000', '20000', '10K', '20K']);
     });
 
     test('the off-ramp stops work at the year\'s end, and the on-ramp goes back to it', async ({ plusPage: page }) => {

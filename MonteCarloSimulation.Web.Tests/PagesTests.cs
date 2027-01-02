@@ -445,7 +445,14 @@ namespace MonteCarloSimulation.Web.Tests
                 "road-cockpit", "road-spend-change", "road-spend-less", "road-spend-more", "road-desired", "road-offers", "road-decision-note",
                 "road-start-over", "road-ending-start-over", "road-decided", "road-decisions", "road-as-set-up", "road-left-out",
                 "station", "station-amount", "station-paid-with", "station-cola", "station-cola-rule", "station-payment", "station-buy", "station-leave",
+                // The dashboard's two speedometers and the balance's arrow (#197)
+                "road-spend-today", "road-today-caption", "road-today-needle", "road-today-mark", "road-today-min", "road-today-max",
+                "road-today-spent-text", "road-today-desired-text", "road-future-caption", "road-needle", "road-desired-mark",
+                "road-future-min", "road-future-max", "road-spent-text", "road-desired-text", "road-charge-balance", "road-charge-arrow",
             }, id => Assert.True(HasId(html, id), id));
+            // Today's dollars stands left of future dollars; the arrow shows only once a year has a direction
+            Assert.True(html.IndexOf(@"id=""road-spend-today""", StringComparison.Ordinal) < html.IndexOf(@"id=""road-spend""", StringComparison.Ordinal));
+            Assert.Matches(@"id=""road-charge-arrow""[^>]*hidden", html);
 
             // The decision controls wait for a trip that can take them; the station buys no less than the server allows
             foreach (string id in new[] { "road-spend-change", "road-offers", "road-start-over", "road-ending-start-over", "road-decided" })
