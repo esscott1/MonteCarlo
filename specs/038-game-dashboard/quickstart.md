@@ -21,4 +21,5 @@ cd tests/browser && npm test
 7. Switch to Spanish and to dark mode: the captions, the text and the arrow's colours still read.
 8. Narrow the window to a phone's width: the balance gauge and both speedometers are whole, with nothing overlapping.
 9. As a Free visitor (no code), the preview shows the same two speedometers and the arrow, with no minus and plus.
-10. Open the Scenario runner's Game tab: its one speedometer and its gauge are as before.
+10. A life phase's or an event's green sign hangs over the road from a post on the left; the car drives under it, and the mile markers and returns signs are still at the roadside.
+11. Open the Scenario runner's Game tab: its one speedometer and its gauge are as before.

@@ -1,4 +1,4 @@
-# Feature Specification: Play the game - dashboard fixes (two speedometers with fixed scales, balance arrow, shorter spend wording)
+# Feature Specification: Play the game - dashboard fixes (two speedometers with fixed scales, balance arrow, shorter spend wording) and overhead life-phase signs
 
 **Issue**: #197 (https://github.com/esscott1/MonteCarlo/issues/197)
 
@@ -19,6 +19,7 @@
 - Q: How is the maximum written? → A: As a number with K: 10,000 reads "10K".
 - Q: What does the text between the minus and plus buttons say? → A: Only the amount a month in today's dollars; the phrase "Planned spend from {year}" is removed.
 - Q: What colours are the balance arrows? → A: Up is green, down is red.
+- Q: Where do the life phase and event signs stand? → A: Overhead, above the road: the support starts at the left-hand side, goes up and goes across, and the board hangs over the road, not at the roadside like the other signs. (Added by the owner at the plan review.)
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -78,7 +79,29 @@ Between the minus and plus buttons the visitor reads just the amount, "$5,000 a 
 
 ---
 
+### User Story 4 - Life phases and events on a sign over the road (Priority: P2)
+
+The green sign for a life phase (Working, Go-go, Slow-go, Later-life care) and for the visitor's own events (a mortgage paid off, Medicare starting) hangs over the road on a gantry: a post at the left-hand roadside goes up, an arm goes across, and the board sits above the lanes, so the car drives under it. Every other sign (the mile markers, the returns, rough road, the decisions) stays at the roadside.
+
+**Why this priority**: The phases and events are the trip's chapters; a sign over the road sets them apart from the yearly roadside signs.
+
+**Independent Test**: Drive a plan with a job and an event; each life sign is drawn with a post at the left, an arm across and its board centred over the road, and the car passes under it.
+
+**Acceptance Scenarios**:
+
+1. **Given** a year in which a phase or an event starts, **When** its sign comes into view, **Then** its board is over the road, held by a post at the left-hand roadside and an arm across, and it is not at the roadside.
+2. **Given** the next phase or event ahead, **When** it is still far off, **Then** its overhead sign waits on the horizon and says how many years off it is, as the roadside one does today.
+3. **Given** the car reaches the sign, **When** it passes, **Then** the board goes over the top of the view and no part of it covers the dashboard or the mirror.
+4. **Given** a year with several phases and events, **When** its sign is drawn, **Then** they share one overhead board, as they share one board today.
+5. **Given** the overhead sign and a roadside sign of the same year, **When** both are in view, **Then** every line of each can be read.
+6. **Given** a Free visitor's preview, **When** a phase starts in its years, **Then** the phase's sign is overhead too; event signs stay left out of the preview.
+
+---
+
 ### Edge Cases
+
+- A long name on an event (up to 40 characters) fits on the overhead board without running past its edges.
+- At phone width the overhead board still fits within the view's width.
 
 - A plan whose starting monthly spend is 0 (spending is entirely events or nothing): the scales have no sensible maximum, so each speedometer keeps one that shows the trip's spending (from the largest planned monthly spend of the trip as set up, in its own dollars), still fixed for the trip and labelled the same way.
 - A spending event (a mortgage paid off, Medicare starting) changes the year's spending, so the today's-dollars needle moves in that year without a decision; an event in future dollars, which never rises, slowly shrinks in today's dollars.
@@ -101,6 +124,9 @@ Between the minus and plus buttons the visitor reads just the amount, "$5,000 a 
 - **FR-007**: The arrow's direction MUST be available in words to assistive technology, in English and Spanish, and MUST NOT rely on colour alone (the arrow's shape gives the direction).
 - **FR-008**: The text between the minus and plus buttons MUST give only the monthly amount in today's dollars, in English and Spanish, with no year and no "planned spend".
 - **FR-009**: The green and the red MUST read on the dashboard in both light and dark mode.
+- **FR-011**: The sign for a year's life phases and events MUST hang over the road: its support starts at the left-hand roadside, rises, and crosses above the road, with the board over the lanes. All other signs MUST stay at the roadside.
+- **FR-012**: The overhead sign MUST keep what the sign says and does today: the same names, ages and years-ahead line, one board for a year's phases and events together, waiting on the horizon until the road brings it near, in English and Spanish.
+- **FR-013**: The overhead sign MUST NOT cover the dashboard or the mirror, and every sign in view MUST stay readable.
 - **FR-010**: Nothing else about the trip MUST change: the same years, spending, balances, decisions, offers, endings and saved plans as before.
 
 ## Success Criteria *(mandatory)*
@@ -112,11 +138,13 @@ Between the minus and plus buttons the visitor reads just the amount, "$5,000 a 
 - **SC-003**: In every year driven, the arrow agrees with the balance shown for that year and the year before.
 - **SC-004**: The text between minus and plus is at most half as long as before for the same amount.
 - **SC-005**: A trip's figures (each year's spending and balance, and the plan saved) are identical to those before this change.
+- **SC-007**: In every test drive, each life phase and event sign is over the road (its board's centre within the road's width) and every other sign is outside the road's edges.
 - **SC-006**: With no events and no decisions, the today's-dollars speedometer reads the starting spend, to the dollar, in every year that meets its plan.
 
 ## Assumptions
 
-- Only Play the game's road dashboard changes. The Scenario runner's Game tab keeps its one speedometer and its gauge as they are.
+- "Life phase events" means the green sign that a year's life phases and the visitor's events share today; both go overhead.
+- Only Play the game's road and dashboard change. The Scenario runner's Game tab keeps its one speedometer and its gauge as they are.
 - "The starting amount" is the plan's monthly spend as set up, in today's dollars; spending events, decisions and (in future dollars) inflation move the needles but never the scales.
 - "Present-day" or "starting plan" dollars are today's dollars, the ones every plan is entered in, so a plan entered at $8,000 a month reads exactly $8,000; the page already calls them "today's dollars" beside the minus and plus buttons.
 - Over a long plan inflation about doubles prices, which is why the future-dollars scale has room for 4 times the starting spend.

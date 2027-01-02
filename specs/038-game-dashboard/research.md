@@ -25,6 +25,12 @@
 
 - **Decision**: two new tokens, `--play-up` and `--play-down`, beside the other `--play-*` tokens. The dashboard is dark in both modes, so the existing `--positive` and `--danger`, made for the page's light and dark surfaces, may not read there; the shape of the arrow carries the direction for anyone who can't tell the colours apart.
 
+## The overhead sign
+
+- **Decision**: redraw the life board's support as a gantry (post at the left roadside, arm across, board over the lanes), placed on the road's centre line, keeping the board's text and behaviour.
+- **Rationale**: the owner's description. Standing the group on the centre line lets the existing perspective placement scale and move it like any sign; only its local drawing differs.
+- **Alternatives considered**: a board spanning two posts, one each side (the owner asked for the support on the left only); keeping it at the roadside but taller (not over the road).
+
 ## Layout at phone width
 
 - **Decision**: the dashboard wraps to two rows below the page's existing narrow breakpoint, the two speedometers side by side on the second. The layout baselines cover only the two input pages, so no baseline changes; a browser test checks that nothing on the dashboard overflows or overlaps at the narrow size.

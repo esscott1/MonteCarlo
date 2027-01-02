@@ -1,4 +1,4 @@
-# Tasks: Play the game - dashboard fixes (two speedometers with fixed scales, balance arrow, shorter spend wording)
+# Tasks: Play the game - dashboard fixes (two speedometers with fixed scales, balance arrow, shorter spend wording) and overhead life-phase signs
 
 **Input**: Design documents from `/specs/038-game-dashboard/`
 
@@ -54,10 +54,20 @@ No setup: no new project, dependency or tool.
 - [ ] T017 [US3] Change `play.spend.desired` in `W/i18n/en.json` and `W/i18n/es.json` to the amount a month in today's dollars, without `{year}`, and drop the year from its call in `W/play.js`
 - [ ] T018 [US3] In `tests/browser/flows/play-decisions.spec.js`: the text between minus and plus is exactly the key filled with the amount, before and after a press, and holds no year
 
-## Phase 6: Polish
+## Phase 6: User Story 4 - Life phases and events on a sign over the road (P2)
+
+**Independent Test**: each life sign has a post at the left, an arm across and its board over the road; the car passes under it.
+
+- [ ] T023 [US4] In `W/drive.js`: draw `lifeSign` as a gantry (`.drive-gantry-post` at the left roadside, `.drive-gantry-arm` across, the board centred over the road, `data-overhead="true"`), stand it on the road's centre line before the year's roadside signs, hold the board within the road's width at its depth (smaller text for a long name), and keep the lines' attributes, the years-ahead line and the waiting-on-the-horizon behaviour
+- [ ] T024 [P] [US4] In `W/styles.css`: the post and arm in the existing sign colours
+- [ ] T025 [US4] Browser tests in `tests/browser/flows/play-drive.spec.js` (SC-007): in view, each life sign's board centre is within the road's edges and above the road, its post is left of the road, and every marker, returns, rough and offer sign is outside the road's edges; the board never overlaps `#road-dash` or `#road-mirror` through a whole trip stepped a year at a time; a 40-character event name stays inside the board; the narrow size; a Free preview's phase sign is overhead
+
+**Checkpoint**: all four stories work.
+
+## Phase 7: Polish
 
 - [ ] T019 Run `node tools/i18n/review-sheet.mjs` and commit `docs/i18n-review.csv`
-- [ ] T020 Update `CLAUDE.md`: Play the game's dashboard (the two dials, their scales, the arrow, the ids) and `SimulationRunOutput.InflationFactors` in the result shape; note that the Game tab is unchanged
+- [ ] T020 Update `CLAUDE.md`: Play the game's dashboard (the two dials, their scales, the arrow, the ids), the overhead life sign and `SimulationRunOutput.InflationFactors` in the result shape; note that the Game tab is unchanged
 - [ ] T021 Run every test: `dotnet test MonteCarlo.sln`, the Node tests from Git Bash, and `npm test` in `tests/browser/`; walk quickstart.md's by-hand list through the browser tests' screenshots at both widths and in dark mode
 - [ ] T022 Compare `/api/run`'s response size and fastest time with `master`'s for the default plan (Release, 99 runs), and record the two in quickstart.md
 
@@ -65,9 +75,9 @@ No setup: no new project, dependency or tool.
 
 - T001 → T002, T003; T003 → T004, T006, T013.
 - T005 → T006 → T009, T010, T011. T007, T008 and T012 can run beside them.
-- User Story 2 needs T003 only; User Story 3 needs nothing before it.
+- User Story 2 needs T003 only; User Stories 3 and 4 need nothing before them.
 - T019 after T008, T015 and T017; T021 last but for T022.
 
 ## Implementation Strategy
 
-Build in story order. User Story 1 alone fixes the wrong-way needle and is worth shipping; the three stories go in one pull request.
+Build in story order. User Story 1 alone fixes the wrong-way needle and is worth shipping; the four stories go in one pull request.

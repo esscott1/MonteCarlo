@@ -1,4 +1,4 @@
-# Implementation Plan: Play the game - dashboard fixes (two speedometers with fixed scales, balance arrow, shorter spend wording)
+# Implementation Plan: Play the game - dashboard fixes (two speedometers with fixed scales, balance arrow, shorter spend wording) and overhead life-phase signs
 
 **Branch**: `feature/197-game-dashboard` | **Date**: 2027-01-01 | **Spec**: [spec.md](spec.md)
 
@@ -6,7 +6,7 @@
 
 ## Summary
 
-Play the game's dashboard gets a second speedometer in today's dollars beside the one in future dollars, each on a scale that is set once per trip (twice and four times the plan's starting monthly spend) and labelled at both ends; a green up or red down arrow beside the balance; and a shorter line between the minus and plus buttons. Today's dollars are a year's future dollars divided by that year's inflation factor, which only the engine knows, so the engine reports the plan's factors once with each result and the page divides. Nothing about a run changes.
+Play the game's dashboard gets a second speedometer in today's dollars beside the one in future dollars, each on a scale that is set once per trip (twice and four times the plan's starting monthly spend) and labelled at both ends; a green up or red down arrow beside the balance; a shorter line between the minus and plus buttons; and the life phase and event sign hung over the road on a gantry instead of standing at the roadside. Today's dollars are a year's future dollars divided by that year's inflation factor, which only the engine knows, so the engine reports the plan's factors once with each result and the page divides. Nothing about a run changes.
 
 ## Technical Context
 
@@ -69,7 +69,7 @@ MonteCarloSimulation.Web/wwwroot/
 ├── game-trip.js                  each year's inflation, today's-dollars amounts and balance direction; the trip's
 │                                 starting monthly spend; dials(trip) and maxLabel(value)
 ├── play.html                     the second speedometer, the scales' end labels, each dial's caption, the arrow
-├── drive.js                      draws both dials on their fixed scales, and the arrow
+├── drive.js                      draws both dials on their fixed scales, the arrow, and the overhead gantry
 ├── play.js                       the shorter line between minus and plus
 ├── styles.css                    the dashboard's layout at both widths; --play-up and --play-down
 └── i18n/en.json, es.json         the new and changed text
@@ -105,6 +105,10 @@ The dashboard's row is the balance gauge, the year, then the two speedometers, t
 The arrow is a `span#road-charge-arrow` beside the balance: "▲" or "▼", `data-direction` `up` or `down`, hidden when the year has no direction, with its meaning as `aria-label` (`role="img"`). Its colours are two new tokens, `--play-up` and `--play-down`, in each of the theme blocks with the other `--play-*` tokens, chosen to read on the dashboard's dark surface in both modes.
 
 Below the phone breakpoint the dashboard wraps: the balance gauge and year on one row, the two speedometers side by side under them.
+
+### The overhead sign (`drive.js`)
+
+`lifeSign` keeps its lines, its `data-sign` attributes and its years-ahead line; only what holds the board changes. Today it is a tall board on a post, stood at the left roadside (`stand(..., { side: -1, lateral: 1.5 })`). It becomes a gantry, drawn in the sign's own units so it scales with distance like every other sign: a post whose foot is at the left roadside, an arm from the post's top across the road, and the board hung from the arm, centred on the road's middle line. The group is stood on the road's centre (`lateral: 0`), with the post drawn at the left edge's distance from the centre at that depth (the road's half-width in the sign's units, from `geometry`) and tall enough that the board's lower edge clears the car's view of the road: as the car reaches it, the board leaves through the top of the scene. The scene already clips what it draws to the windshield, so nothing reaches the mirror or the dashboard; the gantry is added to the scene before the roadside signs of the same year so those draw over its post. The group carries `data-overhead="true"` and each board line its `data-sign` as today, and the board's width is held to the road's width at its depth, shrinking the text's size for a long name.
 
 ### The wording (`play.js`, `en.json`, `es.json`)
 

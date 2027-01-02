@@ -34,6 +34,10 @@ A needle's and a mark's `transform` is `rotate(a 50 50)`, with `a` from -90 (0 d
 
 `#road-short` stays with the future-dollars dial. `#road-spend-change` (`#road-spend-less`, `#road-desired`, `#road-spend-more`) sits under the today's-dollars dial; `#road-desired` keeps `data-monthly` and reads `play.spend.desired`, "{amount} a month, in today's dollars".
 
+## The overhead sign
+
+The group holding a year's life phases and events has class `drive-life` and `data-overhead="true"`; inside it, `.drive-gantry-post` (at the left roadside), `.drive-gantry-arm` (across) and the board. Each line keeps `data-sign` (`phase` or `event`), `data-year`, `data-key` and `data-kind`. No other sign has `data-overhead`.
+
 ## `/api/run`
 
 The response's `output` gains `inflationFactors`, a list of one number per model year, for every tier. Nothing else in it changes.
