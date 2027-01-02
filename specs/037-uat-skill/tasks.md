@@ -68,7 +68,7 @@ None: the stories share no code.
 ## Phase 7: Polish
 
 - [X] T015 Walk [quickstart.md](quickstart.md) steps 1, 2, 3, 5 and 6; step 4 (the skill by hand) is the owner's to try in a session started in the worktree
-- [ ] T016 Just before the PR: compare the drafts in `MAIN` with the committed copies again (T005's command). Show the owner any difference; none is resolved without them
+- [X] T016 Just before the PR: compare the drafts in `MAIN` with the committed copies again (T005's command). Show the owner any difference; none is resolved without them
 - [ ] T017 After the owner says the PR merged, and with their OK (FR-012): compare `MAIN`'s 18 untracked drafts with `origin/master`'s copies, list them, remove them from `MAIN`, then fast-forward `master` there. Not part of the branch
 
 ## Dependencies
