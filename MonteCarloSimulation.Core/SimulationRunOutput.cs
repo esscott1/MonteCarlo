@@ -14,6 +14,11 @@ namespace MonteCarloSimulation.Core
         // The runs' balances over time (10th percentile, median, 90th percentile), for the Scenario runner's chart.
         public required IReadOnlyList<BalanceBandPoint> BalanceBands { get; init; }
 
+        // Each model year's inflation factor (prices in that calendar year against the bracket tables' year), in order:
+        // what turns a year's dollars back into today's. It follows the plan's dates only, so it is the same for every
+        // run. Play the game's today's-dollars speedometer divides by it (#197); nothing in a run reads it.
+        public IReadOnlyList<double> InflationFactors { get; init; } = [];
+
         // The withdrawal order the runs used: the requested one, or the one Automatic chose for these inputs.
         public WithdrawalStrategy WithdrawalStrategy { get; init; }
 

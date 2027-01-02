@@ -103,6 +103,13 @@ test('Free: three years of the 50th percentile, blank returns, no event signs, e
         // The third step passes the last marker, to where the preview pulls over
         if (i < 2) await expect(page.locator('#road-ending')).toBeHidden();
     }
+    // Both speedometers, on their scales, with no − and +; a phase's sign hangs over the road
+    const startMonthly = data.parameters.withdrawal / 12;
+    await expect(page.locator('#road-spend-today')).toBeVisible();
+    await expect(page.locator('#road-spend-today')).toHaveAttribute('data-max', String(Math.round(2 * startMonthly)));
+    await expect(page.locator('#road-spend')).toHaveAttribute('data-max', String(Math.round(4 * startMonthly)));
+    await expect(page.locator('#road-spend-change')).toBeHidden();
+    expect(await page.locator('#road-scene [data-overhead="true"] [data-sign="phase"]').count()).toBeGreaterThan(0);
     // Three years of road and no more; none of the visitor's own events has a sign
     await expect(page.locator('#road-scene [data-sign="marker"]')).toHaveCount(3);
     await expect(page.locator('#road-scene [data-sign="event"]')).toHaveCount(0);

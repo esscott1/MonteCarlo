@@ -114,20 +114,30 @@ window.GameTrip = (() => {
             spentIn.set(yd.year, Math.max(0, yd.withdrawal - window.RunStory.yearShortfall(yd).short));
         }
 
+        // Each model year's inflation factor (the engine's, #197): what turns its dollars back into today's. A result
+        // without them shows its future dollars as they are.
+        const factors = o.inflationFactors ?? [];
+
         const all = details.map((yd) => {
             const short = spentIn.has(yd.year);
             const months = yd.yearFraction * 12;
             const desired = yd.withdrawal;
             const spent = short ? Math.min(desired, Math.max(0, spentIn.get(yd.year))) : desired;
             const balance = Math.max(0, yd.balance);
+            const inflation = factors[yd.year] > 0 ? factors[yd.year] : 1;
+            const monthlySpent = months > 0 ? spent / months : 0;
+            const monthlyDesired = months > 0 ? desired / months : 0;
             return {
                 calendarYear: yd.calendarYear,
                 age: yd.calendarYear - birthYear,
                 months,
                 spent,
                 desired,
-                monthlySpent: months > 0 ? spent / months : 0,
-                monthlyDesired: months > 0 ? desired / months : 0,
+                monthlySpent,
+                monthlyDesired,
+                inflation,
+                monthlySpentToday: monthlySpent / inflation,
+                monthlyDesiredToday: monthlyDesired / inflation,
                 balance,
                 charge: startBalance > 0 ? balance / startBalance : null,
                 recharge: rechargeOf(yd),
@@ -135,6 +145,12 @@ window.GameTrip = (() => {
                 signs: signs.filter((sign) => sign.year === yd.calendarYear).map(({ year, date, ...sign }) => sign),
                 rough: short,
             };
+        });
+
+        // Whether each year's balance, as shown, ended above or below the year before's; the first year has neither
+        all.forEach((year, i) => {
+            const change = i === 0 ? 0 : Math.round(year.balance) - Math.round(all[i - 1].balance);
+            year.balanceDirection = change > 0 ? 'up' : change < 0 ? 'down' : null;
         });
 
         const shortYears = all.filter((year) => year.rough).length;
@@ -154,8 +170,27 @@ window.GameTrip = (() => {
                 ? { kind: 'arrived', year: yearOf(end), age, balance: all[all.length - 1].balance, shortYears }
                 : { kind: 'finish', year: yearOf(end), age, balance: run.endingBalance };
         }
-        return { market: played, runIndex: o.result.runs.indexOf(run), startBalance, years, ending };
+        return { market: played, runIndex: o.result.runs.indexOf(run), startBalance, startMonthly: (p.withdrawal ?? 0) / 12, years, ending };
     }
 
-    return { MARKETS, PREVIEW_YEARS, pick, build, tripOf };
+    // The two speedometers' scales (Play the game, #197), each from 0 to its maximum: today's dollars to twice the
+    // plan's starting monthly spend, so that spend is in the middle, and future dollars to four times it, which leaves
+    // room for a long plan's inflation. A plan that starts at 0 has no such scale: then each runs to a quarter above
+    // the trip's largest planned month. The caller keeps them for the whole trip, whatever is decided on the road.
+    function dials(trip) {
+        const start = trip.startMonthly;
+        if (start > 0) return { today: { max: 2 * start }, future: { max: 4 * start } };
+        const most = (field) => 1.25 * Math.max(1, ...trip.years.map((year) => year[field]));
+        return { today: { max: most('monthlyDesiredToday') }, future: { max: most('monthlyDesired') } };
+    }
+
+    // A scale's maximum as its label: thousands with K, one decimal unless whole ("16K", "13.2K"); whole dollars
+    // below 1,000
+    function maxLabel(value) {
+        if (value < 1000) return String(Math.round(value));
+        const thousands = Math.round(value / 100) / 10;
+        return `${Number.isInteger(thousands) ? thousands : thousands.toFixed(1)}K`;
+    }
+
+    return { MARKETS, PREVIEW_YEARS, pick, build, tripOf, dials, maxLabel };
 })();
