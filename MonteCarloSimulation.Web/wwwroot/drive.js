@@ -4,6 +4,8 @@
 // spends less than its plan is a rough road with smoke from under the hood; the trip ends under a chequered banner, at
 // the Plus signpost (the preview) or against a brick wall. Above the windshield the rear-view mirror holds the year just
 // passed; below it the dashboard holds the charge gauge (the balance) and the speedometer (the monthly spend).
+// A year that offers a decision (pull request C) shows its exits: the off-ramp or on-ramp, the Social Security turn,
+// the annuity station.
 //
 // Plain SVG and the --play-* colours, after specs/036-play-the-game/mockups/source/FirstPerson.dc.html. play.js owns the
 // player (trip-player.js), the controls, the status line and the ending's words; this draws what follows the position.
@@ -53,7 +55,7 @@ window.Drive = (() => {
     let el = {};
     let money = (value) => String(Math.round(value));
     let trip = null;
-    let shape = { preview: false, classes: [], lastMarker: 0, endPosition: 0 };
+    let shape = { preview: false, classes: [], lastMarker: 0, endPosition: 0, offers: [] };
     let geometry = null;       // the scene's measures at the width it was drawn for
     let things = [];           // what stands along the road: { at, node, side, lateral, unit, phase }, far to near
     let dashes = [];
@@ -143,6 +145,33 @@ window.Drive = (() => {
         return board([{ text: t('play.sign.rough'), size: 15, weight: 700 }], 'drive-rough-sign', {
             post: 84, minWidth: 96, attributes: { 'data-sign': 'rough', 'data-year': year.calendarYear },
         });
+    }
+
+    // A year's exits (play.js acts on them; the server says which are open): work's off-ramp, its "keep working" or the
+    // on-ramp; the Social Security turn with what it pays; the annuity station
+    const WORK_SIGNS = {
+        stopWork: ['off-ramp', () => [t('play.sign.offRamp'), t('play.sign.offRamp.sub')]],
+        keepWorking: ['keep-working', () => [t('play.sign.keepWorking')]],
+        returnToWork: ['on-ramp', () => [t('play.sign.onRamp'), t('play.sign.onRamp.sub')]],
+    };
+
+    function offerSign(kind, texts, year, data = {}) {
+        const lines = texts.map((text, n) => ({ text, size: n === 0 ? 16 : 13, weight: n === 0 ? 700 : 400 }));
+        return board(lines, 'drive-offer', {
+            post: 74, minWidth: 104, attributes: { 'data-sign': kind, 'data-year': year.calendarYear, ...data },
+        });
+    }
+
+    function offerSigns(year, i, offer) {
+        if (offer.work && WORK_SIGNS[offer.work.kind]) {
+            const [kind, texts] = WORK_SIGNS[offer.work.kind];
+            stand(i + 0.2, offerSign(kind, texts(), year), { side: 1, lateral: 1.4 });
+        }
+        if (offer.claim) {
+            const texts = [t('play.sign.turn'), t('play.sign.turn.sub', { amount: money(offer.claim.monthly), age: offer.claim.age })];
+            stand(i + 0.35, offerSign('turn', texts, year, { 'data-monthly': offer.claim.monthly, 'data-age': offer.claim.age }), { side: -1, lateral: 1.35 });
+        }
+        if (offer.annuity) stand(i + 0.8, offerSign('station', [t('play.sign.station')], year), { side: 1, lateral: 1.9 });
     }
 
     // --- What stands across the road at the trip's end ---
@@ -245,7 +274,9 @@ window.Drive = (() => {
         }
 
         if (trip) {
+            const offers = new Map((shape.offers ?? []).map((offer) => [offer.year, offer]));
             trip.years.forEach((year, i) => {
+                if (offers.has(year.calendarYear) && i < shape.lastMarker) offerSigns(year, i, offers.get(year.calendarYear));
                 if (year.rough) {
                     potholes(i);
                     stand(i + 0.45, roughSign(year), { side: 1, lateral: 1.6 });
@@ -406,10 +437,11 @@ window.Drive = (() => {
     }
 
     // A trip to draw, or none. preview: blank returns signs for `classes`, the asset classes the plan holds.
+    // offers: what each year offers ({ year, work, claim, annuity }, POST /api/game/drive's), each drawn as a sign.
     // lastMarker, endPosition: the trip's shape, as the player has it.
     function setTrip(next, given = {}) {
         trip = next;
-        shape = { preview: false, classes: [], lastMarker: 0, endPosition: 0, ...given };
+        shape = { preview: false, classes: [], lastMarker: 0, endPosition: 0, offers: [], ...given };
         draw();
     }
 

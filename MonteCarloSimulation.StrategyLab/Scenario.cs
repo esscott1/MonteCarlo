@@ -42,6 +42,7 @@ namespace MonteCarloSimulation.StrategyLab
             SocialSecurityMonthlyAmount = p.SocialSecurityMonthlyAmount,
             Annuities = p.Annuities,
             Employment = p.Employment,
+            ReturnToWork = p.ReturnToWork,
             FilingStatus = p.FilingStatus,
             AnnualStandardDeduction = p.AnnualStandardDeduction,
             EnableRothConversions = p.EnableRothConversions,

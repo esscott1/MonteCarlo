@@ -133,6 +133,7 @@ namespace MonteCarloSimulation.StrategyLab.Tests
                     var t when t == typeof(IReadOnlyList<MoneyArrival>) => new List<MoneyArrival> { new(300_000, 3, MoneyKind.TaxDeferred) },
                     var t when t == typeof(IReadOnlyList<SpendingEvent>) => new List<SpendingEvent> { new(new DateOnly(2031, 3, 4), -6_000, true) },
                     var t when t == typeof(Employment) => new Employment(9_000, new DateOnly(2027, 1, 1), new DateOnly(2030, 6, 30)),
+                    var t when t == typeof(IReadOnlyList<WorkPeriod>) => new List<WorkPeriod> { new(new DateOnly(2032, 1, 1), new DateOnly(2034, 12, 31)) },
                     var t => throw new InvalidOperationException($"Add a test value for {t.Name} ({property.Name})")
                 };
                 property.SetValue(original, value);
