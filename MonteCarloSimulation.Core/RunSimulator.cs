@@ -28,9 +28,10 @@ namespace MonteCarloSimulation.Core
         // A run that carries on past its first short year (the Scenario runner's, issue #187): the years after it, which of
         // its years fell short, and where the later years' returns come from. They're drawn apart from the run's own Random,
         // which the engine shares between iterations, so every run sees the market it always did up to its first short year.
-        private sealed class CarryOn(Random random)
+        // A replay (Replay) has no Random: its later years' returns are given, like the rest.
+        private sealed class CarryOn(Random? random)
         {
-            public Random Random { get; } = random;
+            public Random? Random { get; } = random;
             public List<RunYearDetail> LaterYears { get; } = [];
             public List<ShortYear> ShortYears { get; } = [];
             // The balances (and annuity shares) at the start of the year being simulated, to run it again as a short year
@@ -47,6 +48,23 @@ namespace MonteCarloSimulation.Core
         {
             finalAccounts = Accounts.FromParameters(parameters);
             return Run(parameters, timeline, strategy, null, returns, conversionCeiling, conversionSchedule, finalAccounts, null) is null;
+        }
+
+        // A market already drawn, run again in full (MonteCarloEngine.Replay, Play the game): `returns` holds every model
+        // year's annual return and `classes` what to report as each year's return per asset class. It carries on past a
+        // shortfall on the same returns. Given the returns and class returns of a run Simulate made with the same
+        // strategy and ceiling, it gives that run again.
+        public static RunSummary Replay(
+            SimulationParameters parameters, IReadOnlyList<RetirementYear> timeline, IWithdrawalStrategy strategy,
+            ReadOnlySpan<double> returns, ClassReturns?[] classes, ConversionCeiling? conversionCeiling)
+        {
+            var accounts = Accounts.FromParameters(parameters);
+            var years = new List<RunYearDetail>(timeline.Count);
+            var carryOn = new CarryOn(null);
+            int? failureYear = Run(parameters, timeline, strategy, null, returns, conversionCeiling, null, accounts, years, carryOn, classes);
+            return failureYear is null
+                ? new RunSummary { Years = years, FailureYear = null }
+                : new RunSummary { Years = years, FailureYear = failureYear, LaterYears = carryOn.LaterYears, ShortYears = carryOn.ShortYears };
         }
 
         // The annual returns `new Random(path)` draws for each path, one per timeline year: what Simulate would draw
@@ -98,7 +116,7 @@ namespace MonteCarloSimulation.Core
         private static int? Run(
             SimulationParameters parameters, IReadOnlyList<RetirementYear> timeline, IWithdrawalStrategy strategy,
             Random? random, ReadOnlySpan<double> returns, ConversionCeiling? conversionCeiling, ConversionSchedule? conversionSchedule,
-            Accounts accounts, List<RunYearDetail>? years, CarryOn? carryOn = null)
+            Accounts accounts, List<RunYearDetail>? years, CarryOn? carryOn = null, ClassReturns?[]? givenClasses = null)
         {
             int? failureYear = null;
             // Medicare IRMAA looks back two years (MedicareIrmaa.LookbackYears); the model's first two years have no
@@ -114,7 +132,10 @@ namespace MonteCarloSimulation.Core
                 double rate;
                 var source = failureYear is null ? random : carryOn!.Random;
                 if (source is null)
+                {
                     rate = returns[retirementYear.Index];
+                    if (givenClasses is not null) classes = givenClasses[retirementYear.Index];
+                }
                 else if (years is not null && parameters.AssetMix is { } mix)
                 {
                     rate = mix.DrawReturn(source, out var drawn);

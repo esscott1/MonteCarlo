@@ -11,6 +11,31 @@ namespace MonteCarloSimulation.Core
         public static SimulationRunOutput Run(SimulationParameters parameters, bool carryOn) =>
             Run(parameters, new Random(), carryOn ? new Random() : null);
 
+        // One market already drawn, run in full with the order and conversion line it names (Play the game, #190): the
+        // run a decision made on the road leads to, on the same returns. It carries on past a shortfall like the Scenario
+        // runner's runs. Replaying a run's own returns and pair for its own plan gives that run again, every figure.
+        public static RunSummary Replay(SimulationParameters parameters, MarketPath path)
+        {
+            if (path.WithdrawalStrategy == WithdrawalStrategy.Automatic || path.RothConversionTarget == RothConversionTarget.Automatic)
+                throw new ArgumentException("A replay needs the order and conversion line the engine picked.", nameof(path));
+            var timeline = RetirementTimeline.Build(parameters);
+            if (path.Years.Count != timeline.Count)
+                throw new ArgumentException($"The market has {path.Years.Count} years and the plan {timeline.Count}.", nameof(path));
+
+            var returns = new double[timeline.Count];
+            var classes = new ClassReturns?[timeline.Count];
+            for (int i = 0; i < returns.Length; i++)
+            {
+                var year = path.Years[i];
+                returns[i] = year.Rate;
+                if (year.Stock is double stock && year.Bond is double bond && year.Cash is double cash)
+                    classes[i] = new ClassReturns(stock, bond, cash);
+            }
+            return RunSimulator.Replay(
+                parameters, timeline, WithdrawalStrategies.For(path.WithdrawalStrategy), returns, classes,
+                ConversionTargets.CeilingFor(path.RothConversionTarget));
+        }
+
         // Seedable entry point, so tests can pin the random sequence. `afterShortfall`, when given, carries the runs on and
         // draws their later years' returns, leaving `random` the draws it always had.
         internal static SimulationRunOutput Run(SimulationParameters parameters, Random random, Random? afterShortfall = null)

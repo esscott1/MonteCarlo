@@ -115,6 +115,15 @@ namespace MonteCarloSimulation.Core
                     // Paychecks from the job's start through its last day worked, inside this model year
                     var lastDay = job.End.AddDays(1);
                     wageMonths = SocialSecurityPayments(job.Start, start, stop < lastDay ? stop : lastDay);
+                    // And from each stretch of going back to it (WorkPeriod), on the same paydays
+                    for (int w = 0; w < parameters.ReturnToWork.Count; w++)
+                    {
+                        var period = parameters.ReturnToWork[w];
+                        var from = period.Start > start ? period.Start : start;
+                        var to = period.End.AddDays(1);
+                        if (to > stop) to = stop;
+                        if (from < to) wageMonths += SocialSecurityPayments(job.Start, from, to);
+                    }
                     wageIncome = job.MonthlyGross * inflationFactor * wageMonths;
                     payrollTax = Core.PayrollTax.For(wageIncome, inflationFactor, parameters.FilingStatus);
                 }
