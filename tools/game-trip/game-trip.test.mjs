@@ -409,3 +409,82 @@ test('tripOf takes a run that is not among the results, and no run at all', () =
     assert.equal(trip.ending.balance, 5e6);
     assert.equal(GameTrip.tripOf(v, null), null);
 });
+
+// --- Today's dollars, the balance's direction and the speedometers' scales (Play the game, #197) ---
+
+const inflated = (runs, factors, change = {}) => {
+    const made = view(runs, change);
+    made.output.inflationFactors = factors;
+    return made;
+};
+
+test('a year\'s today\'s-dollars figures are its future dollars over its inflation factor', () => {
+    const factors = Array.from({ length: 38 }, (_, i) => 1.025 ** (i + 1));
+    const run = lasting(3e6, 38, (i) => ({ withdrawal: 120000 * factors[i] }));
+    const trip = GameTrip.tripOf(inflated([run], factors), run);
+    assert.equal(trip.startMonthly, 10000);
+    trip.years.forEach((each, i) => {
+        assert.equal(each.inflation, factors[i]);
+        assert.ok(Math.abs(each.monthlyDesired - 10000 * factors[i]) < 1e-6);
+        assert.ok(Math.abs(each.monthlyDesiredToday - 10000) < 1e-6);
+        assert.ok(Math.abs(each.monthlySpentToday - 10000) < 1e-6);
+    });
+});
+
+test('a short year\'s spending is in today\'s dollars too', () => {
+    const factors = Array.from({ length: 38 }, () => 2);
+    const run = carried(5, { short: [{ year: 4, spent: 60000 }] });
+    const trip = GameTrip.tripOf(inflated([run], factors), run);
+    assert.equal(trip.years[4].monthlySpent, 5000);
+    assert.equal(trip.years[4].monthlySpentToday, 2500);
+    assert.equal(trip.years[4].monthlyDesiredToday, 5000);
+});
+
+test('a result without inflation factors shows its future dollars as they are', () => {
+    const run = lasting(3e6);
+    const trip = GameTrip.tripOf(view([run]), run);
+    assert.equal(trip.years[3].inflation, 1);
+    assert.equal(trip.years[3].monthlyDesiredToday, trip.years[3].monthlyDesired);
+});
+
+test('the balance\'s direction: up, down, none when equal as shown, none in the first year', () => {
+    const balances = [2e6, 2.1e6, 2.1e6 + 0.3, 1.9e6, 1.9e6];
+    const run = lasting(1.9e6, 5, (i) => ({ balance: balances[i] }));
+    const trip = GameTrip.tripOf(view([run]), run);
+    assert.deepEqual(plain(trip.years.map((each) => each.balanceDirection)), [null, 'up', null, 'down', null]);
+});
+
+test('a run that drives on has directions in its later years', () => {
+    const run = carried(3, { later: (i) => (i === 10 ? { balance: 500000 } : i === 11 ? { balance: 200000 } : {}) });
+    const trip = GameTrip.tripOf(view([run]), run);
+    assert.equal(trip.years[2].balanceDirection, 'down');
+    assert.equal(trip.years[3].balanceDirection, null);
+    assert.equal(trip.years[10].balanceDirection, 'up');
+    assert.equal(trip.years[11].balanceDirection, 'down');
+});
+
+test('the scales: twice and four times the starting monthly spend', () => {
+    const run = lasting(3e6);
+    const trip = GameTrip.tripOf(view([run], { parameters: { withdrawal: 96000 } }), run);
+    assert.deepEqual(plain(GameTrip.dials(trip)), { today: { max: 16000 }, future: { max: 32000 } });
+});
+
+test('a plan that starts at 0 gets scales from its largest planned month, in each dial\'s dollars', () => {
+    const factors = Array.from({ length: 38 }, () => 2);
+    const run = lasting(3e6, 38, (i) => ({ withdrawal: i < 5 ? 0 : 48000 }));
+    const trip = GameTrip.tripOf(inflated([run], factors, { parameters: { withdrawal: 0 } }), run);
+    assert.deepEqual(plain(GameTrip.dials(trip)), { today: { max: 2500 }, future: { max: 5000 } });
+    const nothing = lasting(3e6, 38, () => ({ withdrawal: 0 }));
+    assert.deepEqual(plain(GameTrip.dials(GameTrip.tripOf(view([nothing], { parameters: { withdrawal: 0 } }), nothing))), { today: { max: 1.25 }, future: { max: 1.25 } });
+});
+
+test('a maximum is written in thousands with K, one decimal unless whole', () => {
+    assert.equal(GameTrip.maxLabel(16000), '16K');
+    assert.equal(GameTrip.maxLabel(32000), '32K');
+    assert.equal(GameTrip.maxLabel(13200), '13.2K');
+    assert.equal(GameTrip.maxLabel(10000), '10K');
+    assert.equal(GameTrip.maxLabel(1000), '1K');
+    assert.equal(GameTrip.maxLabel(999.6), '1000');
+    assert.equal(GameTrip.maxLabel(900), '900');
+    assert.equal(GameTrip.maxLabel(0), '0');
+});
