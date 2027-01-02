@@ -85,7 +85,7 @@ Someone on the Spending Optimizer wants to drive the plan it recommends, or the 
 - **A reload after launching**: drives the same plan, as an uploaded one does.
 - **A Free visitor** opening the game from either page gets the game's existing preview, with inputs their tier can't change held at the Free values.
 - **While Run, Optimize or Find optimal is working**: the Play the game button waits, like the page's other actions.
-- **An annuity payment still loading on the Scenario runner**: the button waits for it, or shows the same message as Run when it can't be loaded.
+- **An annuity payment still loading on the Scenario runner**: the button doesn't wait. The game works the payment out from today's rate itself, as it does for an uploaded file, and offers Try again when the rate can't be loaded. *(Changed while planning, 2027-01-02.)*
 
 ## Requirements *(mandatory)*
 
@@ -135,4 +135,4 @@ Someone on the Spending Optimizer wants to drive the plan it recommends, or the 
 - The button at the trip's end keeps its label, Start a new plan, and the new buttons share it.
 - Markets are drawn afresh when the game opens, as now: a launched plan drives new markets, not the runs shown on the planner page.
 - Gordon and the Scenario runner's Game tab don't change.
-- Issue #197 changes the game's dashboard at the same time; whichever merges second takes in the other's changes.
+- Issue #197 (the game's dashboard) merged on 2027-01-02, and this work builds on it.
