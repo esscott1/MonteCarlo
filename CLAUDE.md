@@ -56,6 +56,8 @@ dotnet run -c Release --project MonteCarloSimulation.StrategyLab -- --set contri
 
 **Windows gotcha:** if a previous `dotnet run` of `MonteCarloSimulation.Web` wasn't cleanly exited, its `.exe` stays locked and the next `dotnet build`/`dotnet run` fails with `MSB3021`/`MSB3027`. Kill the stray process (`Get-Process MonteCarloSimulation.Web -ErrorAction SilentlyContinue | Stop-Process -Force`) before rebuilding.
 
+**One build or test run at a time on this machine.** Several agent sessions work here at once and none can see the others; an Optimize run uses every core, so two runs at once slow both badly. Before `dotnet build`, `dotnet test`, `dotnet run` (it builds), a Strategy Lab run or the browser tests (`npm test` and `npm run test:update` in `tests/browser/`), run `pwsh -NoProfile -File tools/machine-busy/machine-busy.ps1 -WaitMinutes 10` from the repo's root, in the background since it can outlast a foreground call. It exits 0 once no other session is building or testing, checking every minute; exit 1 means one still is after 10 minutes: **tell the owner and don't start**. **Never stop another session's processes to get a turn** (the stray web app above is yours to stop only if your session started it). The check leaves out this session's own runs, a running web app, idle build servers and the editor's `dotnet` processes, so don't judge by `Get-Process dotnet` instead. It doesn't lock, so start as soon as it says free; within one session (subagents included), run one build or test at a time.
+
 ## Git branch hygiene
 
 **Standing procedure once a PR has been merged** — do this without being asked whenever the user says a PR merged (or you see that it has):
