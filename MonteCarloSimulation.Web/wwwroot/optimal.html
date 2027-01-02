@@ -32,6 +32,12 @@
              The range is outside the markets fieldset, which Free doesn't see, so Free sees it locked at 80-85 -->
         <div class="submit-row">
             <button type="submit" id="optimal-submit" data-i18n="optimal.submit">Find optimal</button>
+            <!-- The game in a new tab: the recommended plan, or the inputs as they are here (game-launch.js) -->
+            <span class="play-game">
+            <button type="button" id="play-game" class="secondary-button" data-i18n="inputs.playGame">Play the game</button>
+            <span class="paid-badge" data-feature="game" hidden></span>
+            <span id="play-game-note" class="play-game-note" role="status"></span>
+            </span>
             <p class="subgroup-hint markets-free" data-free-only="optimizer-full" hidden><span data-i18n="optimal.marketsFree">167 simulated markets.</span> <span class="paid-badge" data-feature="optimizer-full" hidden></span></p>
             <fieldset class="markets-choice" data-requires="optimizer-full" data-locked="hide">
                 <legend><span data-i18n="optimal.markets">Simulated markets</span> <span class="paid-badge" data-feature="optimizer-full" hidden></span></legend>
@@ -437,6 +443,7 @@
     <script src="paywall.js"></script>
     <script src="spending-events.js"></script>
     <script src="inputs-file.js"></script>
+    <script src="game-launch.js"></script>
     <script src="saved-inputs.js"></script>
     <script src="optimal.js"></script>
 </body>

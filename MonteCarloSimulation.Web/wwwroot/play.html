@@ -31,7 +31,11 @@
          Nothing is kept but the plan, in this tab's session. -->
     <main id="play" data-step="bank">
         <!-- The uploaded file's note, why a file was refused, or why the plan couldn't be run -->
-        <p class="play-note" id="play-note" role="status" aria-live="polite"></p>
+        <div class="play-status">
+            <p class="play-note" id="play-note" role="status" aria-live="polite"></p>
+            <!-- While there's a plan or an interview: clears it all, after asking. The road has its own, by the driving controls -->
+            <button type="button" class="secondary-button" id="play-new-plan" data-i18n="play.ending.newPlan" hidden>Start a new plan</button>
+        </div>
 
         <section class="play-bank" id="play-bank" aria-labelledby="play-bank-title">
             <div class="play-frame">
@@ -124,7 +128,7 @@
                         </div>
                         <div class="road-ending-actions" id="road-ending-actions">
                             <button type="button" class="play-primary" id="road-again" data-i18n="play.ending.again">Drive again</button>
-                            <button type="button" class="secondary-button" id="road-ending-start-over" data-i18n="play.startOver" hidden>Start over</button>
+                            <button type="button" class="secondary-button" id="road-ending-start-over" data-i18n="play.startOver" hidden>Start this trip over</button>
                             <button type="button" class="secondary-button" id="road-save" data-i18n="play.ending.save">Save this plan</button>
                             <a class="secondary-button" id="road-open-runner" href="index.html" data-i18n="play.ending.openRunner">Open in the Scenario runner</a>
                             <button type="button" class="secondary-button" id="road-new-plan" data-i18n="play.ending.newPlan">Start a new plan</button>
@@ -196,7 +200,8 @@
                     <button type="button" class="secondary-button" id="road-play" disabled></button>
                     <button type="button" class="secondary-button" id="road-next" data-i18n="game.next" hidden>Next year</button>
                     <button type="button" class="secondary-button" id="road-speed"></button>
-                    <button type="button" class="secondary-button" id="road-start-over" data-i18n="play.startOver" hidden>Start over</button>
+                    <button type="button" class="secondary-button" id="road-start-over" data-i18n="play.startOver" hidden>Start this trip over</button>
+                    <button type="button" class="secondary-button" id="road-clear-plan" data-i18n="play.ending.newPlan">Start a new plan</button>
                 </div>
             </div>
             <p class="road-ahead" id="road-ahead"></p>
@@ -234,6 +239,7 @@
     <script src="date-fields.js"></script>
     <script src="life-phases.js"></script>
     <script src="inputs-file.js"></script>
+    <script src="game-launch.js"></script>
     <script src="annuity-payment.js"></script>
     <script src="scenario-link.js"></script>
     <script src="run-story.js"></script>

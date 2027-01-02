@@ -436,7 +436,7 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.DoesNotMatch(@"id=""play-file""[^>]*\sname=", html);
             Assert.All(new[]
             {
-                "play-step", "play-note", "bank-scene", "play-upload", "play-preview-note", "road-markets", "road-status", "road-scene",
+                "play-step", "play-note", "play-new-plan", "road-clear-plan", "bank-scene", "play-upload", "play-preview-note", "road-markets", "road-status", "road-scene",
                 "road-mirror", "road-dash", "road-charge", "road-spend", "road-controls", "road-play", "road-speed", "road-progress",
                 "road-previous", "road-next", "road-ending", "road-again", "road-save", "road-open-runner", "road-new-plan",
                 "play-go-inside", "advisor-scene", "thomas-panel", "thomas-tabs", "thomas-says", "thomas-answer", "thomas-inputs",
@@ -453,6 +453,10 @@ namespace MonteCarloSimulation.Web.Tests
             // Today's dollars stands left of future dollars; the arrow shows only once a year has a direction
             Assert.True(html.IndexOf(@"id=""road-spend-today""", StringComparison.Ordinal) < html.IndexOf(@"id=""road-spend""", StringComparison.Ordinal));
             Assert.Matches(@"id=""road-charge-arrow""[^>]*hidden", html);
+
+            // Nothing to clear until there's a plan or an interview (#200); the bank and the desk share this one
+            Assert.Matches(@"id=""play-new-plan""[^>]*hidden", html);
+            Assert.True(html.IndexOf(@"id=""play-new-plan""", StringComparison.Ordinal) < html.IndexOf(@"id=""play-bank""", StringComparison.Ordinal));
 
             // The decision controls wait for a trip that can take them; the station buys no less than the server allows
             foreach (string id in new[] { "road-spend-change", "road-offers", "road-start-over", "road-ending-start-over", "road-decided" })
@@ -479,7 +483,7 @@ namespace MonteCarloSimulation.Web.Tests
             var scripts = Regex.Matches(html, @"<script src=""([^""]+)""></script>").Select(m => m.Groups[1].Value).ToArray();
             Assert.Equal(new[]
             {
-                "theme.js", "i18n.js", "date-fields.js", "life-phases.js", "inputs-file.js", "annuity-payment.js", "scenario-link.js",
+                "theme.js", "i18n.js", "date-fields.js", "life-phases.js", "inputs-file.js", "game-launch.js", "annuity-payment.js", "scenario-link.js",
                 "run-story.js", "game-trip.js", "trip-player.js", "plan-request.js", "paywall.js", "play-scenes.js", "drive.js",
                 "social-security-shape.js", "thomas-script.js", "thomas.js", "drive-decisions.js", "play.js",
             }, scripts);
@@ -530,7 +534,13 @@ namespace MonteCarloSimulation.Web.Tests
             Assert.NotEmpty(fileInput);
             Assert.DoesNotContain("name=", fileInput);
 
-            var scripts = new[] { "inputs.js", "paywall.js", "inputs-file.js", "saved-inputs.js", pageScript }
+            // Play the game (#200): a button that never submits the form, its badge and the line saying why it couldn't
+            // open, above the foldable inputs
+            int playGame = html.IndexOf(@"<button type=""button"" id=""play-game""", StringComparison.Ordinal);
+            Assert.InRange(playGame, 0, html.IndexOf(@"<details id=""inputs-section""", StringComparison.Ordinal));
+            Assert.Matches(@"id=""play-game""[^>]*>[^<]+</button>\s*<span class=""paid-badge"" data-feature=""game"" hidden></span>\s*<span id=""play-game-note""[^>]* role=""status""></span>", html);
+
+            var scripts = new[] { "inputs.js", "paywall.js", "inputs-file.js", "game-launch.js", "saved-inputs.js", pageScript }
                 .Select(script => html.IndexOf($"<script src=\"{script}\"></script>", StringComparison.Ordinal)).ToList();
             Assert.True(scripts[0] >= 0);
             Assert.Equal(scripts.Order(), scripts);
