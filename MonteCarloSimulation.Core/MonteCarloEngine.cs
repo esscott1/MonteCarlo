@@ -11,6 +11,10 @@ namespace MonteCarloSimulation.Core
         public static SimulationRunOutput Run(SimulationParameters parameters, bool carryOn) =>
             Run(parameters, new Random(), carryOn ? new Random() : null);
 
+        // How many model years a plan has, so how many returns a market for it holds: its calendar years, the first and
+        // last partial unless it starts on a January 1 (RetirementTimeline)
+        public static int ModelYears(SimulationParameters parameters) => RetirementTimeline.Build(parameters).Count;
+
         // One market already drawn, run in full with the order and conversion line it names (Play the game, #190): the
         // run a decision made on the road leads to, on the same returns. It carries on past a shortfall like the Scenario
         // runner's runs. Replaying a run's own returns and pair for its own plan gives that run again, every figure.

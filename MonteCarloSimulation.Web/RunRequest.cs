@@ -30,6 +30,7 @@ namespace MonteCarloSimulation.Web
         // The Employment tab (every tier): one W-2 job, or null/0 pay for none (EmploymentRequest)
         public EmploymentRequest? Employment { get; set; }
 
+        [System.Text.Json.Serialization.JsonIgnore]
         public bool HasAnnuity => Annuities is { Count: > 0 };
 
         // The simulation /api/run runs: these inputs as the engine takes them (the app picks the order and conversion line)
@@ -65,6 +66,7 @@ namespace MonteCarloSimulation.Web
         }
 
         // The age on the Retire On date, when a suggested annuity would be bought (as the SPIA rate takes it)
+        [System.Text.Json.Serialization.JsonIgnore]
         public double AgeAtRetirement => (RetirementDate.DayNumber - Birthdate.DayNumber) / 365.25;
 
         // The Scenario runner's Optimize (/api/run/optimize): the Optimizer on these inputs, with the fewest simulated

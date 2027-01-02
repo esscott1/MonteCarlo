@@ -14,6 +14,7 @@ namespace MonteCarloSimulation.Web
         public string? Kind { get; set; }
 
         // The kind, or null when it's neither (a 400)
+        [System.Text.Json.Serialization.JsonIgnore]
         public MoneyKind? ParsedKind => string.IsNullOrWhiteSpace(Kind) || string.Equals(Kind.Trim(), "afterTax", StringComparison.OrdinalIgnoreCase)
             ? MoneyKind.AfterTax
             : string.Equals(Kind.Trim(), "taxDeferred", StringComparison.OrdinalIgnoreCase) ? MoneyKind.TaxDeferred : null;

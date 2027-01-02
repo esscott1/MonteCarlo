@@ -121,6 +121,7 @@ app.MapPost("/api/run", async (
 });
 
 app.MapRunCheck();
+app.MapGame();
 
 // The Optimal page: the annual spending that survives 80-85% of market paths per investment scenario, and the
 // Social Security claiming age that allows the most. CPU-heavy (seconds), fully separate from /api/run, so results
