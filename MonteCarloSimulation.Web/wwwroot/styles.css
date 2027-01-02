@@ -823,6 +823,19 @@ body.wide {
 }
 
 /* Optimal page: Find optimal, with the Simulated markets choice beside it */
+/* Play the game, its badge and why it couldn't open */
+.play-game {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+}
+
+.play-game-note {
+    color: var(--danger);
+    font-size: 0.9rem;
+}
+
 .submit-row {
     display: flex;
     flex-wrap: wrap;
@@ -3381,6 +3394,19 @@ a.gordon-choice {
 .play-step {
     color: var(--muted);
     font-size: 0.9rem;
+}
+
+/* The note, with Start a new plan beside it until the road, which has its own by the driving controls */
+.play-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+}
+
+.play-status .secondary-button {
+    margin: 0 0 0.6rem auto;
 }
 
 .play-note {

@@ -456,6 +456,7 @@ test.describe('a year at a time', () => {
         // Start a new plan: the bank again, and nothing kept
         await progress.focus();
         await page.keyboard.press('End');
+        page.once('dialog', (dialog) => dialog.accept());
         await page.locator('#road-new-plan').click();
         await expect(main(page)).toHaveAttribute('data-step', 'bank');
         await expect(note(page)).toBeEmpty();

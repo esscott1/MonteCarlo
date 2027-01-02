@@ -21,8 +21,9 @@
     // Setting the plan up is step 1, at the bank's door or at the advisor's desk; the road is step 2
     const STEP_NUMBER = { bank: 1, advisor: 1, road: 2 };
     const STEP_KEYS = { bank: 'play.step.bank', advisor: 'play.step.advisor', road: 'play.step.road' };
-    // Why a file was refused: some other file, a damaged one, or one from a newer version of the site
-    const REFUSALS = { notInputs: 'inputs.file.notInputs', damaged: 'inputs.file.damaged', newer: 'inputs.file.newer' };
+    // Why a file was refused: some other file, a damaged one, or one from a newer version of the site. Or a planner page
+    // sent a plan that didn't arrive.
+    const REFUSALS = { notInputs: 'inputs.file.notInputs', damaged: 'inputs.file.damaged', newer: 'inputs.file.newer', launchMissing: 'play.launch.missing' };
 
     // The kinds of input a tier can hold back, in the order the Scenario runner's note names them (saved-inputs.js)
     // What a saved plan or the Scenario runner can't hold of a trip's decisions (POST /api/game/drive's leftOut)
@@ -38,8 +39,10 @@
 
     let el = {};
     let step = 'bank';
-    let plan = null;        // { inputs, name, oldChanges, how }: the plan as set up; how: 'file' or 'thomas'
-    let pending = null;     // { name, oldChanges }: the Optimizer file an interview is completing
+    // { inputs, name, oldChanges, how, from }: the plan as set up. how: 'file', 'thomas' or 'launch' (from a planner page's
+    // Play the game); from: that page, 'runner' or 'optimizer', also when Thomas completed it; null for a file
+    let plan = null;
+    let pending = null;     // { name, oldChanges, from }: the Optimizer inputs an interview is completing
     let driven = null;      // the plan as run: within the visitor's tier
     let locked = [];        // the kinds of input the tier set back to their Free values
     let refusal = null;     // { kind: 'notInputs' | 'damaged' | 'newer', name }: the last file refused
@@ -83,8 +86,13 @@
             const saved = JSON.parse(sessionStorage.getItem(STORE) ?? 'null');
             if (saved?.version !== 2) return {};
             if (saved.plan && PlanRequest.complete(saved.plan.inputs)) {
-                const { inputs, name, oldChanges, how } = saved.plan;
-                return { plan: { inputs, name: String(name ?? ''), oldChanges: !!oldChanges, how: how === 'thomas' ? 'thomas' : 'file' } };
+                const { inputs, name, oldChanges, how, from } = saved.plan;
+                return {
+                    plan: {
+                        inputs, name: String(name ?? ''), oldChanges: !!oldChanges,
+                        how: ['thomas', 'launch'].includes(how) ? how : 'file', from: ['runner', 'optimizer'].includes(from) ? from : null,
+                    },
+                };
             }
             return saved.interview && typeof saved.interview.answers === 'object' ? { interview: saved.interview } : {};
         } catch {
@@ -99,13 +107,15 @@
         if (refusal) {
             parts.push(t(REFUSALS[refusal.kind], { file: refusal.name }));
         } else if (step === 'advisor' && pending) {
-            parts.push(t('play.file.optimizer', { file: pending.name }));
+            parts.push(pending.from ? t('play.launch.optimizer') : t('play.file.optimizer', { file: pending.name }));
             if (pending.oldChanges) parts.push(t('inputs.file.oldChanges'));
         } else if (plan && step !== 'advisor') {
             if (plan.how === 'thomas' && !plan.name) {
-                parts.push(t('play.plan.thomas'));
+                parts.push(t(plan.from ? 'play.plan.optimizerThomas' : 'play.plan.thomas'));
             } else {
-                parts.push(t('inputs.file.loaded', { file: plan.name }));
+                parts.push(plan.how === 'launch'
+                    ? t(plan.from === 'optimizer' ? 'play.plan.optimizer' : 'play.plan.runner')
+                    : t('inputs.file.loaded', { file: plan.name }));
                 if (locked.length > 0) parts.push(t('inputs.file.locked', { list: listOf(locked) }));
                 if (plan.oldChanges) parts.push(t('inputs.file.oldChanges'));
             }
@@ -129,6 +139,7 @@
         el.note.textContent = noteText();
         el.note.classList.toggle('refused', !!refusal || running?.kind === 'failed' || running?.kind === 'errors');
         el.retry.hidden = running?.kind !== 'failed';
+        el.newPlanAny.hidden = step === 'road' || (!plan && !Thomas.active());
         el.upload.disabled = running?.kind === 'working';
         el.goInside.disabled = running?.kind === 'working';
 
@@ -164,7 +175,7 @@
         refusal = null;
         running = null;
         view = null;
-        pending = file ? { name: file.name, oldChanges: file.oldChanges } : kept?.file ?? null;
+        pending = file ? { name: file.name, oldChanges: file.oldChanges, from: file.from ?? null } : kept?.file ?? null;
         PlayScenes.advisor(el.advisorScene);
         Thomas.start({ base: file?.inputs ?? kept?.base ?? null, kept });
         keep();
@@ -193,7 +204,7 @@
 
     // Thomas's plan, ready to drive: within the visitor's tier as he built it
     function driveThomasPlan(inputs) {
-        plan = { inputs, name: pending?.name ?? '', oldChanges: !!pending?.oldChanges, how: 'thomas' };
+        plan = { inputs, name: pending?.name ?? '', oldChanges: !!pending?.oldChanges, how: 'thomas', from: pending?.from ?? null };
         pending = null;
         Thomas.stop();
         keep();
@@ -203,6 +214,7 @@
     // --- The bank: a saved inputs file ---
 
     async function take(chosen) {
+        const mine = runs;
         await Paywall.ready;
         let content = null;
         if (chosen.size <= MAX_BYTES) {
@@ -210,6 +222,8 @@
                 content = await chosen.text();
             } catch { /* a file that can't be read isn't an inputs file */ }
         }
+        // Start a new plan, pressed while the file was read, leaves it behind
+        if (mine !== runs) return;
         const { file, error } = content === null ? { error: 'notInputs' } : InputsFile.parse(content);
         if (error) {
             refusal = { kind: error, name: chosen.name };
@@ -226,9 +240,20 @@
         Thomas.stop();
         pending = null;
         refusal = null;
-        plan = { inputs: file.inputs, name: chosen.name, oldChanges: !!file.oldChanges, how: 'file' };
+        plan = { inputs: file.inputs, name: chosen.name, oldChanges: !!file.oldChanges, how: 'file', from: null };
         keep();
         await run();
+    }
+
+    // A planner page's Play the game (game-launch.js): its inputs, taken as an uploaded file's would be
+    function takeLaunch({ from, file }) {
+        if (!PlanRequest.complete(file.inputs)) {
+            meetThomas({ file: { inputs: file.inputs, name: '', oldChanges: false, from } });
+            return;
+        }
+        plan = { inputs: file.inputs, name: '', oldChanges: false, how: 'launch', from };
+        keep();
+        run();
     }
 
     // Today's rate for an annuity whose payment follows it (the Scenario runner's own lookup)
@@ -808,7 +833,14 @@
         setTimeout(() => URL.revokeObjectURL(url), 10_000);
     }
 
+    // Forgets the plan, Thomas's answers and the trip's decisions, once the player says so
     function newPlan() {
+        const playing = player.state === 'driving';
+        player.pause();
+        if (!window.confirm(t('play.newPlan.ask'))) {
+            if (playing) player.resume();
+            return;
+        }
         runs++;
         plan = null;
         pending = null;
@@ -833,7 +865,7 @@
             advisorScene: id('advisor-scene'), thomasUpload: id('thomas-upload'), file: id('play-file'), retry: id('play-retry'), previewNote: id('play-preview-note'),
             road: id('play-road'), roadTitle: id('play-road-title'), markets: id('road-markets'), roadNote: id('road-note'),
             scene: id('road-scene'), ending: id('road-ending'), endingText: id('road-ending-text'), endingHint: id('road-ending-hint'),
-            again: id('road-again'), save: id('road-save'), openRunner: id('road-open-runner'), newPlan: id('road-new-plan'),
+            again: id('road-again'), save: id('road-save'), openRunner: id('road-open-runner'), newPlan: id('road-new-plan'), newPlanAny: id('play-new-plan'), clearPlan: id('road-clear-plan'),
             progress: id('road-progress'), previous: id('road-previous'), play: id('road-play'), next: id('road-next'),
             speed: id('road-speed'), ahead: id('road-ahead'), status: id('road-status'),
             cockpit: id('road-cockpit'), spendChange: id('road-spend-change'), spendLess: id('road-spend-less'), spendMore: id('road-spend-more'),
@@ -896,6 +928,8 @@
         el.again.addEventListener('click', driveAgain);
         el.save.addEventListener('click', savePlan);
         el.newPlan.addEventListener('click', newPlan);
+        el.newPlanAny.addEventListener('click', newPlan);
+        el.clearPlan.addEventListener('click', newPlan);
 
         // A code entered (or given up) in another tab: the same plan, run again as the new tier may run it
         document.addEventListener('paywall:change', () => {
@@ -937,7 +971,18 @@
         Promise.all([I18n.ready, Paywall.ready]).then(() => {
             ready = true;
             PlayScenes.bank(el.bankScene);
-            const kept = restore();
+            // A plan a planner page sent comes before one kept: this tab began with a copy of that page's session, which
+            // may hold a plan of its own
+            const { launch, missing } = GameLaunch.take();
+            if (launch) {
+                takeLaunch(launch);
+                return;
+            }
+            if (missing) {
+                refusal = { kind: 'launchMissing', name: '' };
+                keep();
+            }
+            const kept = missing ? {} : restore();
             plan = kept.plan ?? null;
             renderWords();
             if (plan) run();
