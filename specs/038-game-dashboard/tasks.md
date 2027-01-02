@@ -68,8 +68,8 @@ No setup: no new project, dependency or tool.
 
 - [X] T019 Run `node tools/i18n/review-sheet.mjs` and commit `docs/i18n-review.csv`
 - [X] T020 Update `CLAUDE.md`: Play the game's dashboard (the two dials, their scales, the arrow, the ids), the overhead life sign and `SimulationRunOutput.InflationFactors` in the result shape; note that the Game tab is unchanged
-- [ ] T021 Run every test: `dotnet test MonteCarlo.sln`, the Node tests from Git Bash, and `npm test` in `tests/browser/`; walk quickstart.md's by-hand list through the browser tests' screenshots at both widths and in dark mode
-- [ ] T022 Compare `/api/run`'s response size and fastest time with `master`'s for the default plan (Release, 99 runs), and record the two in quickstart.md
+- [X] T021 Run every test: `dotnet test MonteCarlo.sln`, the Node tests from Git Bash, and `npm test` in `tests/browser/`; walk quickstart.md's by-hand list through the browser tests' screenshots at both widths and in dark mode
+- [X] T022 Compare `/api/run`'s response size and fastest time with `master`'s for the default plan (Release, 99 runs), and record the two in quickstart.md
 
 ## Dependencies
 

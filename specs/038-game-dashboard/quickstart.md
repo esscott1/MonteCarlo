@@ -23,3 +23,14 @@ cd tests/browser && npm test
 9. As a Free visitor (no code), the preview shows the same two speedometers and the arrow, with no minus and plus.
 10. A life phase's or an event's green sign hangs over the road from a post on the left; the car drives under it, and the mile markers and returns signs are still at the roadside.
 11. Open the Scenario runner's Game tab: its one speedometer and its gauge are as before.
+
+## As measured
+
+`/api/run` for the default plan (Release, a Plus visitor, 99 runs, 40 requests a round, five rounds each, alternated with `master`, on a machine that was not idle):
+
+| | Fastest | Range of the rounds' fastest | Response |
+|---|---|---|---|
+| `master` | 231.2 ms | 231 to 295 ms | 7.25 million characters |
+| This branch | 239.4 ms | 239 to 300 ms | 7.24 million characters |
+
+The two are within the rounds' own spread. Runs aren't seeded, so a response's size varies by more from one request to the next than the new list adds (one number per model year, 38 for the default plan).
