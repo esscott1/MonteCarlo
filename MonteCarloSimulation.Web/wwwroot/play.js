@@ -62,6 +62,7 @@
     let deciding = false;     // a replay is on its way
     let resumeAfter = false;  // the trip was playing when a decision paused it
     let decisionNote = null;  // { key, values }: what the last decision did, or why it wasn't made
+    let dials = null;          // the two speedometers' scales for this trip (GameTrip.dials)
     let station = null;       // { year, offer, rate, resume } while the annuity station is open
 
     const longDate = (iso) => new Intl.DateTimeFormat(I18n.language, { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`));
@@ -301,7 +302,7 @@
 
     const shape = () => ({
         preview, classes: heldClasses(), lastMarker: trip ? player.lastMarker() : 0, endPosition: trip ? player.endPosition() : 0,
-        offers: decidable() ? offersShown() : [],
+        offers: decidable() ? offersShown() : [], dials,
     });
 
     // A new trip from the run: for a new plan, another market or a change of tier. Its decisions start empty.
@@ -318,6 +319,8 @@
         closeStation();
         baseRun = view ? GameTrip.pick(view.output.result.runs, market) : null;
         trip = view ? GameTrip.tripOf(view, baseRun, { preview, market }) : null;
+        // The speedometers' scales, kept through every replay of this trip: a decision never moves them
+        dials = trip ? GameTrip.dials(trip) : null;
         player.setTrip(trip, { restart });
         if (trip) document.dispatchEvent(new CustomEvent('play:trip', { detail: trip }));
         // What each year offers comes with the market's first replay, which has no decisions
@@ -485,7 +488,7 @@
             el.offers.hidden = el.offers.childElementCount === 0;
             el.spendChange.hidden = !offer?.spend;
             if (offer?.spend) {
-                el.desired.textContent = t('play.spend.desired', { amount: money(answer.desiredMonthly), year: year.calendarYear + 1 });
+                el.desired.textContent = t('play.spend.desired', { amount: money(answer.desiredMonthly) });
                 el.desired.dataset.monthly = String(Math.round(answer.desiredMonthly));
                 el.spendLess.disabled = answer.desiredMonthly - DriveDecisions.STEP < 0;
             }

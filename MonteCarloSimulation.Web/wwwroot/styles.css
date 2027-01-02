@@ -3311,6 +3311,8 @@ a.gordon-choice {
     --play-charge-high: #2e9d5b;
     --play-charge-middle: #f5b81f;
     --play-charge-low: #e5484d;
+    --play-up: #4ade80;
+    --play-down: #ff7b7b;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -3340,6 +3342,8 @@ a.gordon-choice {
         --play-charge-high: #3fb872;
         --play-charge-middle: #e0a91b;
         --play-charge-low: #f2686c;
+        --play-up: #4ade80;
+        --play-down: #ff7b7b;
     }
 }
 
@@ -3370,6 +3374,8 @@ a.gordon-choice {
     --play-charge-high: #3fb872;
     --play-charge-middle: #e0a91b;
     --play-charge-low: #f2686c;
+    --play-up: #4ade80;
+    --play-down: #ff7b7b;
 }
 
 .play-step {
@@ -3731,9 +3737,47 @@ a.gordon-choice {
     min-width: 0;
 }
 
-.road-spend {
-    text-align: right;
+/* The two speedometers, today's dollars left of future dollars */
+.road-dials {
+    flex: 2 1 22rem;
+    display: flex;
+    justify-content: flex-end;
+    align-items: flex-start;
+    gap: 0.5rem 1.2rem;
+    min-width: 0;
 }
+
+.road-spend {
+    flex: 0 1 17rem;
+    text-align: center;
+}
+
+.road-dial-caption {
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--play-dash-muted);
+}
+
+.road-dial-label {
+    font-size: 9px;
+    font-weight: 700;
+    fill: var(--play-dash-muted);
+}
+
+/* Whether the balance rose or fell: the arrow's shape says which, its colour too */
+.road-charge-arrow {
+    font-size: 1rem;
+    line-height: 1;
+}
+
+.road-charge-arrow[hidden] {
+    display: none;
+}
+
+.road-charge-arrow[data-direction="up"] { color: var(--play-up); }
+.road-charge-arrow[data-direction="down"] { color: var(--play-down); }
 
 .road-year {
     flex: 0 1 auto;
@@ -3780,7 +3824,7 @@ a.gordon-choice {
 .road-dial {
     width: 8rem;
     display: block;
-    margin-left: auto;
+    margin: 0 auto;
 }
 
 .road-dial-arc {
@@ -3814,7 +3858,7 @@ a.gordon-choice {
 /* Decisions on the road (pull request C): the spend's − and +, the year's exits, what a decision did */
 .road-spend-change {
     display: flex;
-    justify-content: flex-end;
+    justify-content: center;
     align-items: center;
     gap: 0.45rem;
     margin-top: 0.3rem;
@@ -3847,6 +3891,12 @@ a.gordon-choice {
 .road-desired {
     font-size: 0.82rem;
     color: var(--play-dash-muted);
+}
+
+@media (min-width: 601px) {
+    .road-desired {
+        white-space: nowrap;
+    }
 }
 
 .road-offers {
@@ -4029,6 +4079,15 @@ a.gordon-choice {
 
     .road-dial {
         width: 5.5rem;
+    }
+
+    .road-dials {
+        flex-basis: 100%;
+        justify-content: space-around;
+    }
+
+    .road-spend {
+        flex: 1 1 0;
     }
 
     .road-gauge-main {

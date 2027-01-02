@@ -24,6 +24,8 @@ const fillIn = (key, values, lang = 'en') => Object.entries(values).reduce((s, [
 // A return as the sign shows it, to a tenth of a percent; below zero only when the shown figure is
 const tenths = (value) => Math.round(value * 1000);
 const shown = (value) => `${tenths(value) < 0 ? '-' : '+'}${(Math.abs(tenths(value)) / 10).toFixed(1)}%`;
+// Where a speedometer's needle or mark points: -90 at 0 dollars, 0 straight up, 90 at the maximum or more
+const angle = async (page, id) => Number(/rotate\((-?[\d.]+) /.exec(await page.locator(`#${id}`).getAttribute('transform'))[1]) + 0;
 const dollars = (value) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(Math.round(value));
 
 async function openPlay(page) {
@@ -60,6 +62,9 @@ function expectedRun(data, market) {
         return {
             calendarYear: y.calendarYear, age: y.calendarYear - birthYear, short, spent, balance: Math.max(0, y.balance),
             monthlySpent: spent / months, monthlyDesired: y.withdrawal / months,
+            // Today's dollars: the engine's inflation factor for the year taken out
+            monthlySpentToday: spent / months / data.output.inflationFactors[y.year],
+            monthlyDesiredToday: y.withdrawal / months / data.output.inflationFactors[y.year],
             stocks: y.stockReturn, bonds: y.bondReturn, cash: y.cashReturn,
             socialSecurity: y.socialSecurityIncome > 0 ? y.socialSecurityIncome / y.socialSecurityMonths : 0,
             income: y.socialSecurityIncome > 0 || y.annuityIncome > 0 || (y.wageIncome ?? 0) > 0
@@ -73,7 +78,7 @@ function expectedRun(data, market) {
         wall = i;
     }
     const bands = data.output.balanceBands;
-    return { failed: run.failed, endingBalance: run.endingBalance, start: bands[0].middle, endYear: Number(bands[bands.length - 1].date.slice(0, 4)), years, wall };
+    return { failed: run.failed, endingBalance: run.endingBalance, start: bands[0].middle, startMonthly: data.parameters.withdrawal / 12, endYear: Number(bands[bands.length - 1].date.slice(0, 4)), years, wall };
 }
 
 // A plan with nothing but its balances, its spending and Social Security: no job, no money arriving, no annuity, no events
@@ -132,6 +137,7 @@ test.describe('a year at a time', () => {
         const run = expectedRun(data, 'p50');
         expect(run.years.length).toBeGreaterThan(20);
         let recharged = 0;
+        const arrows = { up: 0, down: 0 };
 
         for (let i = 0; i < run.years.length; i++) {
             const year = run.years[i];
@@ -186,6 +192,28 @@ test.describe('a year at a time', () => {
             await expect(spend).toHaveAttribute('data-spent', String(Math.round(year.monthlySpent)));
             await expect(spend).toHaveAttribute('data-desired', String(Math.round(year.monthlyDesired)));
             await expect(page.locator('#road-desired-text')).toHaveText(fillIn('play.desired', { desired: dollars(year.monthlyDesired) }));
+            // The same month in today's dollars, on the speedometer left of it; each on its own scale, the same all trip
+            const today = page.locator('#road-spend-today');
+            await expect(today).toHaveAttribute('data-spent', String(Math.round(year.monthlySpentToday)));
+            await expect(today).toHaveAttribute('data-desired', String(Math.round(year.monthlyDesiredToday)));
+            await expect(page.locator('#road-today-spent-text')).toHaveText(fillIn('game.monthly', { spent: dollars(year.monthlySpentToday) }));
+            await expect(page.locator('#road-today-desired-text')).toHaveText(fillIn('play.desiredToday', { desired: dollars(year.monthlyDesiredToday) }));
+            await expect(today).toHaveAttribute('data-max', String(Math.round(2 * run.startMonthly)));
+            await expect(spend).toHaveAttribute('data-max', String(Math.round(4 * run.startMonthly)));
+            // The arrow beside the balance: up or down against the year before, none in the first year or when equal
+            const change = i === 0 ? 0 : Math.round(year.balance) - Math.round(run.years[i - 1].balance);
+            const arrow = page.locator('#road-charge-arrow');
+            if (change === 0) {
+                await expect(arrow).toBeHidden();
+                await expect(charge).not.toHaveAttribute('data-direction');
+            } else {
+                arrows[change > 0 ? 'up' : 'down']++;
+                await expect(arrow).toBeVisible();
+                await expect(arrow).toHaveText(change > 0 ? '▲' : '▼');
+                await expect(arrow).toHaveAttribute('data-direction', change > 0 ? 'up' : 'down');
+                await expect(arrow).toHaveAttribute('aria-label', text('en', change > 0 ? 'play.balance.up' : 'play.balance.down'));
+                await expect(charge).toHaveAttribute('data-direction', change > 0 ? 'up' : 'down');
+            }
             if (year.socialSecurity > 0) {
                 recharged++;
                 await expect(page.locator('#road-recharge')).toContainText(fillIn('game.source.amount', {
@@ -198,6 +226,70 @@ test.describe('a year at a time', () => {
             }));
         }
         expect(recharged, 'years Social Security recharged').toBeGreaterThan(10);
+        expect(arrows.up + arrows.down, 'years with an arrow').toBeGreaterThan(10);
+    });
+
+    // #197: two speedometers whose scales never move. Today's dollars runs to twice the starting monthly spend, so a plan
+    // without events reads that spend, needle straight up, all the way; future dollars runs to four times it and rises
+    // with inflation.
+    test('two speedometers: today\'s dollars holds the starting spend in the middle while future dollars rises', async ({ plusPage: page }) => {
+        await openPlay(page);
+        const { data } = await drive(page, barePlan({ spending: '8000' }));
+        const run = expectedRun(data, 'p50');
+        // Each says which dollars it is in (the English is the page's own; the Spanish is checked with the language)
+        await expect(page.locator('#road-today-caption')).toHaveAttribute('data-i18n', 'play.dial.today');
+        await expect(page.locator('#road-future-caption')).toHaveAttribute('data-i18n', 'play.dial.future');
+        await expect(page.locator('#road-today-caption')).not.toBeEmpty();
+        await expect(page.locator('#road-future-caption')).not.toBeEmpty();
+        // Today's dollars stands left of future dollars
+        const [left, right] = [await page.locator('#road-spend-today').boundingBox(), await page.locator('#road-spend').boundingBox()];
+        expect(left.x + left.width).toBeLessThanOrEqual(right.x + 1);
+
+        let steady = 0;
+        let before = -91;
+        for (let i = 0; i < run.years.length - 1 && (run.wall < 0 || i < run.wall); i++) {
+            const year = run.years[i];
+            await next(page).click();
+            await expect(scene(page)).toHaveAttribute('data-year', String(year.calendarYear));
+            for (const [id, label] of [['road-today-min', '0'], ['road-today-max', '16K'], ['road-future-min', '0'], ['road-future-max', '32K']]) {
+                await expect(page.locator(`#${id}`)).toHaveText(label);
+            }
+            // The planned spend, in today's dollars: $8,000 and the middle of the scale, every year
+            await expect(page.locator('#road-spend-today')).toHaveAttribute('data-desired', '8000');
+            expect(await angle(page, 'road-today-mark')).toBe(0);
+            if (!year.short) {
+                steady++;
+                await expect(page.locator('#road-spend-today')).toHaveAttribute('data-spent', '8000');
+                expect(await angle(page, 'road-today-needle')).toBe(0);
+            }
+            // In future dollars it only rises, and sits at its share of the scale
+            const future = await angle(page, 'road-desired-mark');
+            expect(future).toBeGreaterThan(before);
+            expect(future).toBeCloseTo(-90 + 180 * year.monthlyDesired / 32000, 1);
+            before = future;
+        }
+        expect(steady, 'years that met their plan').toBeGreaterThan(10);
+    });
+
+    test('a spend above a speedometer\'s maximum rests at the right end, the figure under it the real one', async ({ plusPage: page }) => {
+        const file = barePlan({ spending: '1000' });
+        file.inputs.shared.events = [{ kind: 'other', name: 'Round the world', date: '2028-01-01', monthlyChange: '2500', futureDollars: false }];
+        await openPlay(page);
+        const { data } = await drive(page, file);
+        const run = expectedRun(data, 'p50');
+        await next(page).click();
+        await expect(page.locator('#road-today-max')).toHaveText('2K');
+        await expect(page.locator('#road-future-max')).toHaveText('4K');
+        expect(await angle(page, 'road-today-mark')).toBe(0);
+        await next(page).click();
+        await expect(scene(page)).toHaveAttribute('data-year', '2028');
+        expect(await angle(page, 'road-today-mark')).toBe(90);
+        expect(await angle(page, 'road-today-needle')).toBe(90);
+        await expect(page.locator('#road-spend-today')).toHaveAttribute('data-desired', '3500');
+        await expect(page.locator('#road-today-spent-text')).toHaveText(fillIn('game.monthly', { spent: dollars(run.years[1].monthlySpentToday) }));
+        await expect(page.locator('#road-spend-today')).toHaveAttribute('data-max', '2000');
+        // Future dollars has room left: 3,500 and a year's inflation, under 4,000
+        expect(await angle(page, 'road-desired-mark')).toBeLessThan(90);
     });
 
     test('a negative return is red, and a class the plan doesn\'t hold has no line', async ({ plusPage: page }) => {
@@ -262,6 +354,63 @@ test.describe('a year at a time', () => {
         await expect(page.locator('#road-status')).toContainText('Travel');
         // The phases are named by the plan's own ages: slow-go from 72
         await expect(page.locator('#road-scene [data-sign="phase"][data-key="slowGo"]')).toHaveAttribute('data-year', String(1969 + 72 + 1));
+    });
+
+    // #197: a year's phases and events hang over the road on a gantry (a post at the left-hand roadside, an arm across,
+    // the board over the lanes); every other sign stays at the roadside
+    test('life phase and event signs hang over the road from a post on the left; the other signs stay at the roadside', async ({ plusPage: page }) => {
+        const file = example();
+        file.inputs.shared.events.push({ kind: 'other', name: 'A very long name for an event, forty ch', date: '2029-01-01', monthlyChange: '100', futureDollars: false });
+        await openPlay(page);
+        const { data } = await drive(page, file);
+        const run = expectedRun(data, 'p50');
+        const view = await scene(page).boundingBox();
+        const middle = view.x + view.width / 2;
+        const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+        let seen = 0;
+
+        for (let i = 0; i < 8; i++) {
+            const year = run.years[i];
+            await next(page).click();
+            await expect(scene(page)).toHaveAttribute('data-year', String(year.calendarYear));
+            const mirror = await page.locator('#road-mirror').boundingBox();
+            const dash = await page.locator('#road-dash').boundingBox();
+            for (const gantry of await page.locator('#road-scene [data-overhead="true"]:not([display="none"])').all()) {
+                seen++;
+                const board = await gantry.locator('.drive-board').boundingBox();
+                const post = await gantry.locator('.drive-gantry-post').boundingBox();
+                const arm = await gantry.locator('.drive-gantry-arm').boundingBox();
+                // The board is over the road's middle, the post left of it, the arm from the post across to the board
+                expect(Math.abs(board.x + board.width / 2 - middle)).toBeLessThan(2);
+                expect(post.x + post.width).toBeLessThan(board.x);
+                expect(arm.x).toBeCloseTo(post.x, 0);
+                expect(arm.x + arm.width).toBeGreaterThan(middle);
+                expect(arm.y).toBeLessThanOrEqual(board.y);
+                // It hangs: the board's lower edge is above the post's foot, on the road
+                expect(board.y + board.height).toBeLessThan(post.y + post.height);
+                // Its words stay inside the board
+                for (const line of await gantry.locator('text').all()) {
+                    const words = await line.boundingBox();
+                    if (!words || words.width === 0) continue;
+                    expect(words.x).toBeGreaterThanOrEqual(board.x);
+                    expect(words.x + words.width).toBeLessThanOrEqual(board.x + board.width);
+                }
+                expect(overlaps(board, dash)).toBe(false);
+                if (mirror) expect(overlaps(board, mirror)).toBe(false);
+            }
+            // Every other sign in view stands clear of the road's middle
+            for (const kind of ['marker', 'returns', 'rough']) {
+                for (const roadside of await page.locator(`#road-scene g[data-sign="${kind}"]:not([display="none"])`).all()) {
+                    const box = await roadside.boundingBox();
+                    expect(box.x > middle || box.x + box.width < middle, `${kind} beside the road`).toBe(true);
+                }
+            }
+        }
+        expect(seen, 'overhead signs in view').toBeGreaterThan(5);
+        await expect(page.locator('#road-scene g[data-sign][data-overhead]')).toHaveCount(0);
+        // The long name is on an overhead board, whole in its tooltip
+        const long = page.locator('#road-scene [data-overhead="true"] [data-sign="event"][data-year="2029"]').filter({ hasText: 'A very long name' });
+        await expect(long.locator('title')).toHaveText('A very long name for an event, forty ch');
     });
 
     test('a plan that lasts ends at the finish, with its four buttons', async ({ plusPage: page }) => {
@@ -402,9 +551,19 @@ test.describe('a year at a time', () => {
         }, 'es'));
         await expect(note(page)).toHaveText(fillIn('inputs.file.loaded', { file: 'plan.json' }, 'es'));
         await expect(marketButton(page, 'p50')).toHaveText(text('es', 'game.market.p50'));
+        // The two speedometers and the balance's arrow, in Spanish
+        await expect(page.locator('#road-today-caption')).toHaveText(text('es', 'play.dial.today'));
+        await expect(page.locator('#road-future-caption')).toHaveText(text('es', 'play.dial.future'));
+        await expect(page.locator('#road-today-desired-text')).toHaveText(fillIn('play.desiredToday', { desired: dollars(year.monthlyDesiredToday) }, 'es'));
+        const rose = Math.round(year.balance) - Math.round(run.years[1].balance);
+        if (rose !== 0) await expect(page.locator('#road-charge-arrow')).toHaveAttribute('aria-label', text('es', rose > 0 ? 'play.balance.up' : 'play.balance.down'));
+        const arrowColour = () => page.evaluate(() => getComputedStyle(document.querySelector('#road-charge-arrow')).color);
+        const lightArrow = await arrowColour();
 
         await setTheme(page, 'dark');
         await expect(scene(page)).toHaveAttribute('data-year', String(year.calendarYear));
+        // The arrow's green or red is the dashboard's own, the same on its dark surface in both modes
+        if (rose !== 0) expect(await arrowColour()).toBe(lightArrow);
         expect(await page.evaluate(() => getComputedStyle(document.querySelector('#road-dash')).backgroundColor)).not.toBe(light);
         await setLanguage(page, 'en');
         await setTheme(page, 'light');
@@ -418,7 +577,21 @@ test.describe('a year at a time', () => {
         const run = expectedRun(data, 'p50');
         await next(page).click();
         await next(page).click();
-        for (const id of ['road-scene', 'road-mirror', 'road-charge', 'road-spend', 'road-progress', 'road-status']) await expect(page.locator(`#${id}`)).toBeVisible();
+        for (const id of ['road-scene', 'road-mirror', 'road-charge', 'road-spend-today', 'road-spend', 'road-progress', 'road-status']) await expect(page.locator(`#${id}`)).toBeVisible();
+        // The balance gauge and the two speedometers are whole, inside the window, and none covers another
+        const boxes = [];
+        for (const id of ['road-charge', 'road-spend-today', 'road-spend']) boxes.push(await page.locator(`#${id}`).boundingBox());
+        boxes.forEach((box, n) => {
+            expect(box.x).toBeGreaterThanOrEqual(0);
+            expect(box.x + box.width).toBeLessThanOrEqual(380);
+            boxes.slice(n + 1).forEach((other) => expect(box.x + box.width <= other.x + 1 || other.x + other.width <= box.x + 1 || box.y + box.height <= other.y + 1 || other.y + other.height <= box.y + 1).toBe(true));
+        });
+        // An overhead sign's board stays inside the windshield
+        const overhead = page.locator('#road-scene [data-overhead="true"]:not([display="none"]) .drive-board').first();
+        await expect(overhead).toBeVisible();
+        const board = await overhead.boundingBox();
+        expect(board.x).toBeGreaterThanOrEqual(0);
+        expect(board.x + board.width).toBeLessThanOrEqual(380);
         await expect(sign(page, 'marker', run.years[1].calendarYear)).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
         // The marker stands inside the windshield
@@ -490,6 +663,27 @@ test.describe('a year at a time', () => {
         await expect(main(page)).toHaveAttribute('data-step', 'bank');
         await expect(page.locator('#play-retry')).toBeHidden();
     });
+});
+
+// #197: the overhead sign seen close to, which a year at a time never gets: the progress bar puts the car just short of it
+test('close to, an overhead sign is large over the road, inside the windshield and clear of the mirror', async ({ plusPage: page }) => {
+    await openPlay(page);
+    const { data } = await drive(page, example());
+    const run = expectedRun(data, 'p50');
+    // Travel's sign stands 0.65 of the way through 2030
+    const at = run.years.findIndex((y) => y.calendarYear === 2030);
+    await page.locator('#road-progress').fill(String(at + 0.62));
+    await expect(scene(page)).toHaveAttribute('data-year', '2030');
+    const gantry = page.locator('#road-scene [data-overhead="true"][data-year="2030"]');
+    await expect(gantry).toBeVisible();
+    const view = await scene(page).boundingBox();
+    const board = await gantry.locator('.drive-board').boundingBox();
+    const mirror = await page.locator('#road-mirror').boundingBox();
+    expect(board.width).toBeGreaterThan(view.width * 0.18);
+    expect(Math.abs(board.x + board.width / 2 - (view.x + view.width / 2))).toBeLessThan(2);
+    expect(board.y).toBeGreaterThanOrEqual(mirror.y + mirror.height);
+    expect(board.y + board.height).toBeLessThan(view.y + view.height * 0.5);
+    await expect(gantry.locator('[data-sign="event"]')).toContainText('Travel');
 });
 
 test('a short plan drives to its finish; Pause, Play and the speed work', async ({ plusPage: page }) => {

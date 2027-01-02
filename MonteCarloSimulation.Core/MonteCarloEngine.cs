@@ -59,6 +59,7 @@ namespace MonteCarloSimulation.Core
                 AllRates = runs.SelectMany(r => r.Years.Select(y => y.RateOfReturn)).ToList(),
                 LastSuccessfulRun = runs.LastOrDefault(r => !r.Failed)?.Years,
                 BalanceBands = BalanceBands.Build(parameters, timeline, runs),
+                InflationFactors = timeline.Select(year => year.InflationFactor).ToList(),
                 WithdrawalStrategy = order,
                 RothConversionTarget = target,
                 SpendingBelowZeroYear = RetirementTimeline.SpendingBelowZeroYear(parameters, timeline)

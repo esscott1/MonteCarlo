@@ -272,8 +272,9 @@ instead.
   trip seen through the windshield. Park outside the bank and either upload the inputs saved on the Scenario runner or
   the Spending Optimizer, or go inside, where Thomas the advisor asks for the plan a question at a time: the essentials
   first, then each default to keep or change (he's scripted, part of the game, and no advisor). Then drive:
-  each year's mile marker and returns sign come up the road, the rear-view mirror shows the year just passed, and the
-  dashboard has the charge gauge and the speedometer. On the way, Plus and Pro can decide: spend $100 a month less
+  each year's mile marker and returns sign come up the road, a life phase or event hangs on a sign over it, the
+  rear-view mirror shows the year just passed, and the dashboard has the charge gauge (with an arrow for a balance
+  that rose or fell) and two speedometers, the month's spend in today's dollars and in future dollars. On the way, Plus and Pro can decide: spend $100 a month less
   or more, take the off-ramp (stop working) or the on-ramp (go back), take the Social Security turn, or pull into the
   annuity station and buy one at today's rate. A decision made in a year changes the plan from the next January 1,
   and the same market is driven on with it, so the years already passed read the same; the trip's end lists the
