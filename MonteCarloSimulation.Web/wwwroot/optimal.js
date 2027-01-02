@@ -438,7 +438,7 @@ optimalForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     optimalSubmit.disabled = true;
     // A saved file waits: this search's answer goes into the form
-    savedInputs.busy(true);
+    setSearching(true);
     // A Free visitor's locked inputs hold their Free values once /api/me has answered (paywall.js)
     await Paywall.ready;
     view = { kind: 'calculating' };
@@ -498,7 +498,7 @@ optimalForm.addEventListener('submit', async (e) => {
         stop();
     } finally {
         optimalSubmit.disabled = false;
-        savedInputs.busy(false);
+        setSearching(false);
     }
 });
 
@@ -721,6 +721,33 @@ const savedInputs = SavedInputs.init({
     },
 });
 
+// A search under way: a saved file waits for it, and so does Play the game
+function setSearching(on) {
+    savedInputs.busy(on);
+    document.getElementById('play-game').disabled = on;
+}
+
+// The recommendation on screen, when it's complete and was found for the inputs as they are now: the request they'd send
+// is the one behind it (readRequest gives the visitor's own mix while the fields show a chosen one)
+const currentRecommendation = () => (view?.done && view.optimum && JSON.stringify(readRequest()) === JSON.stringify(lastRequest) ? view : null);
+
+// Play the game (#200): the game in a new tab, driving the whole recommended plan. With no recommendation, or one the
+// inputs have moved on from, Thomas asks there for what this page doesn't: the spend and the Social Security start.
+function initPlayGame() {
+    const note = document.getElementById('play-game-note');
+    document.getElementById('play-game').addEventListener('click', async () => {
+        note.textContent = '';
+        await Paywall.ready;
+        if (!optimalForm.reportValidity()) return;
+        const shared = readSharedInputs();
+        const found = currentRecommendation();
+        const plan = found
+            ? { page: 'runner', inputs: GameLaunch.recommended({ shared, optimum: found.optimum, mix: found.mix, rateSex: lastRequest.annuitySex }) }
+            : { page: 'optimizer', inputs: { shared, optimizer: readOptimizerInputs() } };
+        if (!GameLaunch.open({ from: 'optimizer', day: DateFields.today(), ...plan })) note.textContent = t('inputs.playGame.blocked');
+    });
+}
+
 // Access changed in another tab (paywall.js): the teaser card's note follows
 document.addEventListener('paywall:change', render);
 
@@ -754,6 +781,7 @@ Inputs.initFormFootnotes(optimalForm);
 optimalForm.elements['considerAnnuities'].addEventListener('change', renderPurchaseNotes);
 document.getElementById('annuity-remove').addEventListener('click', removePurchase);
 initRunInSimulator();
+initPlayGame();
 initSurvivalRange();
 initOptimizeMix();
 

@@ -67,6 +67,10 @@
             <button type="submit" data-i18n="runner.submit">Run</button>
             <span id="run-status" class="run-status" aria-live="polite"></span>
             <button type="button" id="share-scenario" class="secondary-button share-scenario" data-i18n="runner.share.top" hidden>Share scenario</button>
+            <!-- The game in a new tab, with the inputs as they are here (game-launch.js) -->
+            <button type="button" id="play-game" class="secondary-button" data-i18n="inputs.playGame">Play the game</button>
+            <span class="paid-badge" data-feature="game" hidden></span>
+            <span id="play-game-note" class="play-game-note" role="status"></span>
             <p id="withdrawal-hint" class="withdrawal-hint" data-i18n="runner.withdrawalTitle">Monthly spending in today's dollars.</p>
         </div>
 
@@ -558,6 +562,7 @@
     <script src="paywall.js"></script>
     <script src="spending-events.js"></script>
     <script src="inputs-file.js"></script>
+    <script src="game-launch.js"></script>
     <script src="saved-inputs.js"></script>
     <script src="scenario-link.js"></script>
     <script src="chart.js"></script>

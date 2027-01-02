@@ -280,7 +280,11 @@ instead.
   and the same market is driven on with it, so the years already passed read the same; the trip's end lists the
   decisions beside how that market ends with the plan as it was set up. At the end the plan as driven can be saved or
   opened in the Scenario runner. A Free visitor gets the Game tab's preview: the first 3 years of the 50th
-  percentile, without decisions. The file is read in the browser and kept for the tab's session only.
+  percentile, without decisions. The file is read in the browser and kept for the tab's session only. **Start a new
+  plan**, in view at every step, forgets the plan, Thomas's answers and the decisions after asking. The Scenario runner
+  and the Spending Optimizer each have a **Play the game** button that opens the game in a new tab with the inputs on
+  that page: from the Optimizer the whole recommended plan, or, when there's none for those inputs, with Thomas asking
+  for the Social Security start and the monthly spend.
 - **The Free Optimizer** runs 167 simulated markets and takes one Social Security amount, the benefit at 67; the
   amounts at 62 and 70 follow SSA's rules (70% and 124% of it). Its answer is a teaser: the recommended monthly spend
   as a $500 range ("about $6,000–$6,500 a month"), without the exact amount, the best claiming age, the comparison of

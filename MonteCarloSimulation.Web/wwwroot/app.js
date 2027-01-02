@@ -2185,6 +2185,7 @@ function setRunning(change) {
 
 function refreshUpload() {
     savedInputs.busy(running > 0 || !!optimizing);
+    document.getElementById('play-game').disabled = running > 0 || !!optimizing;
 }
 
 const { plainMoney } = Inputs;
@@ -2254,10 +2255,12 @@ function fillSavedAnnuity(annuity) {
     return cola || !annuity.cola;
 }
 
+const readInputs = () => ({ shared: Inputs.readShared(form), runner: readRunnerInputs() });
+
 const savedInputs = SavedInputs.init({
     form,
     page: 'runner',
-    read: () => ({ shared: Inputs.readShared(form), runner: readRunnerInputs() }),
+    read: readInputs,
     fill: ({ shared, runner }) => {
         const left = Inputs.fillShared(form, shared, Paywall.can);
         if (runner) left.push(...fillRunnerInputs(runner));
@@ -2286,6 +2289,20 @@ const savedInputs = SavedInputs.init({
         };
     },
 });
+
+// Play the game (#200): the game in a new tab, driving the inputs as they are here, run or not. It doesn't wait for an
+// annuity's payment, since a tab opened after a wait may be blocked: the game looks up the same rates itself.
+function initPlayGame() {
+    const note = document.getElementById('play-game-note');
+    document.getElementById('play-game').addEventListener('click', async () => {
+        note.textContent = '';
+        // A Free visitor's locked inputs hold their Free values from here on
+        await Paywall.ready;
+        if (!form.reportValidity()) return;
+        const opened = GameLaunch.open({ from: 'runner', page: 'runner', day: DateFields.today(), inputs: readInputs() });
+        if (!opened) note.textContent = t('inputs.playGame.blocked');
+    });
+}
 
 // Access changed in another tab (paywall.js): the results' notes about the tax detail follow
 document.addEventListener('paywall:change', renderView);
@@ -2335,6 +2352,7 @@ Inputs.initFormFootnotes(form);
 initSummaryToggle();
 initSeeResults();
 initShareScenario();
+initPlayGame();
 initOptimize();
 initOptimizeSocialSecurity();
 initEditFlyout();
