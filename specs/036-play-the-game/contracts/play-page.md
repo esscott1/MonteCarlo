@@ -28,7 +28,7 @@ What the page promises its tests and the other pages. Text is never pinned: test
 
 ## Decisions (C)
 
-- `#road-spend-change` (hidden when the year offers none): `#road-spend-less`, `#road-spend-more` under the speedometer; `#road-desired[data-monthly]` the desired monthly spend from next year, in today's dollars.
+- `#road-spend-change` (hidden when the year offers none): `#road-spend-less`, `#road-spend-more` under the speedometer; `#road-desired[data-monthly]` the year's planned monthly spend with its spending events, as `#road-spend-today[data-desired]`, plus what was decided this year (which starts next January), in today's dollars.
 - `#road-offers`: one button per open offer for the year, `data-offer` = `stopWork`, `keepWorking`, `returnToWork`, `claim` (with `data-monthly`, `data-age`), `annuity`; hidden when none. `#road-turn-note` under them says what driving past the Social Security turn means.
 - `#road-decision-note` (`aria-live`): what the last decision did, while the car is in its year; that a decision couldn't be made (`.refused`); or that the years shown are only watched again.
 - `dialog#station`: `#station-rate`, `#station-amount`, `#station-paid-with`, `#station-holds`, `#station-cola` with `#station-cola-rule`, `#station-payment[data-payment]`, `#station-buy`, `#station-leave`; Esc leaves.

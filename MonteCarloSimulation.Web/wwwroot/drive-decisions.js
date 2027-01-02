@@ -68,5 +68,9 @@ window.DriveDecisions = (() => {
     // year is the plan's last, lies before the last decision, or there's no answer yet
     const offerIn = (answer, year) => answer?.offers?.find((offer) => offer.year === year) ?? null;
 
-    return { STEP, pathOf, create, body, offerIn };
+    // The monthly spend shown between − and +, in today's dollars: the year's own, as the speedometer above gives it with
+    // the plan's spending events in it, plus what was decided this year, which starts next January
+    const plannedMonthly = (year, decidedNow) => Math.max(0, year.monthlyDesiredToday + decidedNow);
+
+    return { STEP, pathOf, create, body, offerIn, plannedMonthly };
 })();
