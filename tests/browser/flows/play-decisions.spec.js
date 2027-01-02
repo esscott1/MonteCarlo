@@ -236,6 +236,40 @@ test.describe('with the game', () => {
         expect(await scale()).toEqual(['10000', '20000', '10K', '20K']);
     });
 
+    // Medicare, a mortgage paid off and the like change what a year plans to spend: the amount between − and + says the
+    // same as the speedometer above it in every year, and a press adds to that
+    test('the amount between minus and plus includes the plan\'s spending events', async ({ plusPage: page }) => {
+        const file = plan();
+        file.inputs.shared.events = [
+            { kind: 'medicare', premium: '1100', costs: '450', futureDollars: false },
+            { kind: 'mortgage', date: '2029-06-01', monthlyChange: '-1800', futureDollars: true },
+        ];
+        await drive(page, file);
+        const between = page.locator('#road-desired');
+        const dial = page.locator('#road-spend-today');
+        const seen = [];
+        for (let year = 2027; year <= 2031; year++) {
+            await goToYear(page, year);
+            const desired = await dial.getAttribute('data-desired');
+            seen.push(Number(desired));
+            await expect(between).toHaveAttribute('data-monthly', desired);
+            await expect(between).toHaveText(fillIn('play.spend.desired', { amount: dollars(Number(desired)) }));
+        }
+        // 2028 has Medicare alone for the whole year; the mortgage takes more off from 2029
+        expect(seen[1]).toBe(4350);
+        expect(seen[2]).toBeLessThan(seen[1]);
+        expect(seen[3]).toBeLessThan(seen[2]);
+
+        // A press shows at once, on top of the events, and the speedometer has it next year
+        await decided(page, () => page.locator('#road-spend-less').click());
+        await expect(between).toHaveAttribute('data-monthly', String(seen[4] - 100));
+        await expect(dial).toHaveAttribute('data-desired', String(seen[4]));
+        await goToYear(page, 2032);
+        const after = await dial.getAttribute('data-desired');
+        await expect(between).toHaveAttribute('data-monthly', after);
+        expect(Number(after)).toBeLessThan(seen[4]);
+    });
+
     test('the off-ramp stops work at the year\'s end, and the on-ramp goes back to it', async ({ plusPage: page }) => {
         const job = { monthlyPay: '6000', startDate: '2027-01-01', lastDay: '2030-06-30' };
         const first = await drive(page, plan({ birthdate: '1969-07-07', socialSecurityStart: '2036-07-07', job }));

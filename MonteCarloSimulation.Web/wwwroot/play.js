@@ -406,7 +406,10 @@
     // What a decision just made did, from the answer that holds it
     function noteFor(decision) {
         if (decision.kind === 'spend') {
-            return { key: 'play.decision.spendNow', year: decision.year, values: { year: decision.year + 1, amount: money(answer.desiredMonthly) } };
+            // What next year plans to spend, its spending events included, as its speedometer will show
+            const coming = trip.years.find((each) => each.calendarYear === decision.year + 1);
+            const amount = coming?.monthlyDesiredToday ?? answer.desiredMonthly;
+            return { key: 'play.decision.spendNow', year: decision.year, values: { year: decision.year + 1, amount: money(amount) } };
         }
         return { key: null, year: decision.year, text: () => decisionText(decisions.all().filter((each) => each.year === decision.year && each.kind === decision.kind).pop() ?? decision) };
     }
@@ -488,8 +491,9 @@
             el.offers.hidden = el.offers.childElementCount === 0;
             el.spendChange.hidden = !offer?.spend;
             if (offer?.spend) {
-                el.desired.textContent = t('play.spend.desired', { amount: money(answer.desiredMonthly) });
-                el.desired.dataset.monthly = String(Math.round(answer.desiredMonthly));
+                const planned = DriveDecisions.plannedMonthly(year, decisions.spendIn(year.calendarYear));
+                el.desired.textContent = t('play.spend.desired', { amount: money(planned) });
+                el.desired.dataset.monthly = String(Math.round(planned));
                 el.spendLess.disabled = answer.desiredMonthly - DriveDecisions.STEP < 0;
             }
         }

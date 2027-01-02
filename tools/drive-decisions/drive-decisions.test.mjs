@@ -97,3 +97,10 @@ test('the request body and a year\'s offer', () => {
     assert.equal(DriveDecisions.offerIn(answer, 2029), null);
     assert.equal(DriveDecisions.offerIn(null, 2030), null);
 });
+
+test('the spend between minus and plus is the year\'s own, its events included, plus what was decided in it', () => {
+    assert.equal(DriveDecisions.plannedMonthly({ monthlyDesiredToday: 4350 }, 0), 4350);
+    assert.equal(DriveDecisions.plannedMonthly({ monthlyDesiredToday: 4350 }, -100), 4250);
+    // Events that already take everything off: never below 0
+    assert.equal(DriveDecisions.plannedMonthly({ monthlyDesiredToday: 50 }, -100), 0);
+});
