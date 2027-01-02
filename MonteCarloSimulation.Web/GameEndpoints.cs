@@ -42,6 +42,10 @@ namespace MonteCarloSimulation.Web
                 if (road.Errors.Count > 0) return Invalid(road.Errors);
 
                 var (planAsDriven, parameters, leftOut) = road.Driven();
+                // A decision buys only what the visitor's tier has: an annuity, and its COLA, as the Annuity tab would
+                // (every tier with the game has both today; the page doesn't offer the station or the box without them)
+                if (request.Decisions is { Count: > 0 } && FreeTier.LockedAnnuity(planAsDriven, access) is { Count: > 0 } lockedBuy)
+                    return FreeTier.Refused(new() { ["decisions"] = lockedBuy.Values.First() });
                 var without = MonteCarloEngine.Replay(asSetUp, path);
                 var run = request.Decisions is { Count: > 0 } ? MonteCarloEngine.Replay(parameters, path) : without;
 

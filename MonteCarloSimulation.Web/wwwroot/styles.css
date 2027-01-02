@@ -3571,6 +3571,8 @@ a.gordon-choice {
 .drive-rough-sign text { fill: var(--play-warning-text); }
 .drive-plus .drive-board { fill: var(--button); }
 .drive-plus text { fill: var(--button-text); }
+.drive-offer .drive-board { fill: var(--button); stroke: var(--button-text); stroke-width: 2; }
+.drive-offer text { fill: var(--button-text); }
 .drive-bricks { fill: var(--game-wall); }
 .drive-mortar { fill: none; stroke: var(--game-mortar); stroke-width: 2; }
 .drive-crash { fill: none; stroke: var(--play-warning); stroke-width: 7; stroke-linecap: round; display: none; }
@@ -3807,6 +3809,180 @@ a.gordon-choice {
 .road-dash .road-short {
     color: var(--play-charge-low);
     font-weight: 700;
+}
+
+/* Decisions on the road (pull request C): the spend's − and +, the year's exits, what a decision did */
+.road-spend-change {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.45rem;
+    margin-top: 0.3rem;
+}
+
+.road-spend-change[hidden],
+.road-offers[hidden] {
+    display: none;
+}
+
+.road-spend-change button {
+    width: 2rem;
+    height: 2rem;
+    border: 1px solid var(--play-dash-text);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--play-dash-text);
+    font: inherit;
+    font-size: 1.15rem;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.road-spend-change button:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.road-desired {
+    font-size: 0.82rem;
+    color: var(--play-dash-muted);
+}
+
+.road-offers {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.4rem;
+    margin-top: 0.5rem;
+}
+
+.road-turn-note {
+    flex: 1 0 100%;
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--muted);
+    text-align: center;
+}
+
+.road-decision-note {
+    margin: 0.4rem 0 0;
+    font-size: 0.9rem;
+    text-align: center;
+}
+
+.road-decision-note:empty {
+    margin: 0;
+}
+
+.road-decision-note.refused {
+    color: var(--danger);
+}
+
+.road-cockpit[aria-busy="true"] .road-dash {
+    cursor: progress;
+}
+
+.road-decided {
+    margin-top: 0.5rem;
+    text-align: left;
+    font-size: 0.9rem;
+}
+
+.road-decided[hidden] {
+    display: none;
+}
+
+.road-decided-title {
+    font-weight: 700;
+}
+
+.road-decisions {
+    max-height: 6.5rem;
+    margin: 0.2rem 0 0.3rem;
+    padding-left: 1.2rem;
+    overflow-y: auto;
+}
+
+.road-left-out {
+    color: var(--muted);
+}
+
+/* The annuity station */
+.station {
+    width: min(30rem, 92vw);
+    box-sizing: border-box;
+    padding: 1rem 1.2rem;
+    border: 2px solid var(--button);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+}
+
+.station::backdrop {
+    background: rgb(0 0 0 / 0.45);
+}
+
+.station h2 {
+    margin: 0 0 0.4rem;
+    font-size: 1.2rem;
+}
+
+.station p {
+    margin: 0.35rem 0;
+}
+
+.station label {
+    display: block;
+    margin: 0.55rem 0;
+}
+
+.station label > span {
+    display: block;
+    margin-bottom: 0.15rem;
+    font-weight: 700;
+}
+
+.station .station-cola-label > span {
+    display: inline;
+    font-weight: 400;
+}
+
+.station-cola-label[hidden] {
+    display: none;
+}
+
+.station input[type="number"],
+.station select {
+    min-height: 2.2rem;
+    padding: 0 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+}
+
+.station-holds,
+.station-rate {
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+.station-rule {
+    color: var(--danger);
+    font-size: 0.9rem;
+}
+
+.station-payment {
+    font-weight: 700;
+}
+
+.station-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.8rem;
 }
 
 .road-controls {
