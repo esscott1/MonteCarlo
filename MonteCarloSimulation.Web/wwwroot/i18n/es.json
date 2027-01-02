@@ -1445,7 +1445,7 @@
   "play.station.leave": "Salir sin comprar",
   "play.spend.desired": "Gasto previsto desde {year}: {amount} al mes, en dólares de hoy",
   "play.spend.eventName": "Cambio de gasto",
-  "play.offer.stopWork": "Tomar la salida: dejar de trabajar al final de {year}",
+  "play.offer.stopWork": "Tomar la salida: dejar de trabajar al final de {year} (su plan: {date})",
   "play.offer.keepWorking": "Seguir trabajando después del {date}",
   "play.offer.returnToWork": "Tomar la entrada: volver a trabajar desde enero de {year}",
   "play.offer.claim": "Tomar el desvío del Seguro Social: {amount} al mes desde enero de {year}, a los {age} años",
@@ -1487,5 +1487,6 @@
   "play.station.holds": "Al final de {year} este mercado deja cerca de {taxDeferred} en impuestos diferidos y {afterTax} después de impuestos.",
   "play.station.payment": "Pagaría {amount} al mes.",
   "play.station.paymentCola": "Pagaría {amount} al mes al principio, y subiría 2% cada enero.",
-  "play.station.amountRange": "Ingrese al menos $10,000."
+  "play.station.amountRange": "Ingrese al menos $10,000.",
+  "play.station.amountMax": "Este mercado deja {amount} de ese dinero al final de {year}: no ingrese más que eso."
 }

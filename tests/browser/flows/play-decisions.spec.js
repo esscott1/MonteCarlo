@@ -88,12 +88,24 @@ test.describe('with the game', () => {
         // Nothing decided: no Start over, no note
         await expect(page.locator('#road-start-over')).toBeHidden();
         await expect(decisionNote(page)).toBeEmpty();
+
+        // Without a job there are no ramps; driving past every exit asks for nothing and changes nothing
+        const replays = [];
+        page.on('request', (r) => { if (isDrive({ url: () => r.url(), request: () => r })) replays.push(r); });
+        for (const kind of ['stopWork', 'keepWorking', 'returnToWork']) await expect(offer(page, kind)).toHaveCount(0);
+        await expect(page.locator('#road-scene [data-sign="off-ramp"], #road-scene [data-sign="on-ramp"], #road-scene [data-sign="keep-working"]')).toHaveCount(0);
+        await toTheEnd(page);
+        expect(replays).toHaveLength(0);
+        await expect(page.locator('#road-decided')).toBeHidden();
+        await expect(page.locator('#road-ending-start-over')).toBeHidden();
+        await expect(page.locator('#road-ending-text')).toContainText(dollars(same.endingBalance));
     });
 
     test('spending more changes the plan from next January, and the years driven stay as they were', async ({ plusPage: page }) => {
         const first = await drive(page, plan());
         await expect(page.locator('#road-spend-change')).toBeVisible();
         await expect(page.locator('#road-desired')).toHaveAttribute('data-monthly', '5000');
+        await expect(page.locator('#road-spend-less')).toBeEnabled();
         await next(page).click();
         const spentBefore = await page.locator('#road-spend').getAttribute('data-spent');
 
@@ -173,10 +185,13 @@ test.describe('with the game', () => {
         const job = { monthlyPay: '6000', startDate: '2027-01-01', lastDay: '2030-06-30' };
         const first = await drive(page, plan({ birthdate: '1969-07-07', socialSecurityStart: '2036-07-07', job }));
         await expect(sign(page, 'off-ramp', 2027)).toHaveCount(1);
-        await expect(offer(page, 'stopWork')).toHaveText(fillIn('play.offer.stopWork', { year: '2027' }));
+        // The off-ramp names the last day the plan itself has
+        await expect(offer(page, 'stopWork')).toHaveText(fillIn('play.offer.stopWork', { year: '2027', date: 'June 30, 2030' }));
         await setLanguage(page, 'es');
-        await expect(offer(page, 'stopWork')).toHaveText(fillIn('play.offer.stopWork', { year: '2027' }, 'es'));
+        await expect(offer(page, 'stopWork')).toHaveText(fillIn('play.offer.stopWork', { year: '2027', date: '30 de junio de 2030' }, 'es'));
         await setLanguage(page, 'en');
+        // The go-go years start after the planned last day
+        await expect(page.locator('#road-scene [data-sign="phase"][data-key="goGo"]')).toHaveAttribute('data-year', '2031');
         expect(yearOf(first.answer.run, 2028).wageIncome).toBeGreaterThan(0);
 
         const stopped = await decided(page, () => offer(page, 'stopWork').click());
@@ -185,6 +200,8 @@ test.describe('with the game', () => {
         expect(yearOf(stopped.answer.run, 2027)).toEqual(yearOf(first.answer.run, 2027));
         expect(yearOf(stopped.answer.run, 2028).wageIncome).toBe(0);
         await expect(decisionNote(page)).toHaveText(fillIn('play.decision.stopWork', { year: '2027' }));
+        // The phases follow the plan as driven
+        await expect(page.locator('#road-scene [data-sign="phase"][data-key="goGo"]')).toHaveAttribute('data-year', '2028');
         // One work decision a year
         await expect(offer(page, 'stopWork')).toHaveCount(0);
         await expect(sign(page, 'off-ramp', 2027)).toHaveCount(0);
@@ -252,6 +269,33 @@ test.describe('with the game', () => {
         await expect(offer(page, 'claim')).toHaveCount(0);
     });
 
+    test('the turn says when the plan itself takes it, warns while working before 67, and is gone once the plan has claimed', async ({ plusPage: page }) => {
+        // Born July 1969, working to the end of 2034, the plan claiming in July 2036: the turn opens in 2031 (62 the next January)
+        const job = { monthlyPay: '6000', startDate: '2027-01-01', lastDay: '2034-12-31' };
+        const first = await drive(page, plan({ birthdate: '1969-07-07', socialSecurityStart: '2036-07-07', job }));
+        expect(first.answer.offers.find((each) => each.year === 2030).claim).toBeNull();
+        expect(first.answer.claimOffers.map((each) => each.age)).toEqual([62, 63, 64, 65, 66, 67, 68, 69, 70]);
+        await goToYear(page, 2030);
+        await expect(offer(page, 'claim')).toHaveCount(0);
+        await goToYear(page, 2031);
+        const early = first.answer.offers.find((each) => each.year === 2031).claim;
+        expect(early).toMatchObject({ start: '2032-01-01', age: 62, working: true });
+        await expect(offer(page, 'claim')).toBeVisible();
+        await expect(page.locator('#road-turn-note')).toContainText(text('en', 'play.turn.working'));
+        await expect(page.locator('#road-turn-note')).toContainText(fillIn('play.turn.wait', { amount: dollars(early.waitMonthly), date: 'January 1, 2033' }));
+
+        // Not working any more in 2035, and next year the plan's own claim comes before another turn would
+        await goToYear(page, 2035);
+        const late = first.answer.offers.find((each) => each.year === 2035).claim;
+        expect(late).toMatchObject({ working: false, waitStart: '2036-07-07', plannedStart: '2036-07-07', waitMonthly: 2500 });
+        await expect(page.locator('#road-turn-note')).toHaveText(fillIn('play.turn.planned', { amount: '$2,500', date: 'July 7, 2036' }));
+        // Once the plan has claimed there is no turn
+        expect(first.answer.offers.find((each) => each.year === 2036).claim).toBeNull();
+        await goToYear(page, 2036);
+        await expect(offer(page, 'claim')).toHaveCount(0);
+        await expect(sign(page, 'turn', 2036)).toHaveCount(0);
+    });
+
     test('the annuity station prices a purchase, waits while it is open, and buys it for next January', async ({ plusPage: page }) => {
         const first = await drive(page, plan());
         const station = page.locator('#station');
@@ -281,6 +325,11 @@ test.describe('with the game', () => {
         await expect(page.locator('#station-payment')).toHaveText(text('en', 'play.station.amountRange'));
         await expect(page.locator('#station-buy')).toBeDisabled();
 
+        // Nor more than the chosen money this market leaves
+        await page.locator('#station-amount').fill(String(Math.ceil(held.taxableBalance / 10000) * 10000 + 10000));
+        await expect(page.locator('#station-payment')).toHaveText(fillIn('play.station.amountMax', { amount: dollars(held.taxableBalance), year: '2027' }));
+        await expect(page.locator('#station-buy')).toBeDisabled();
+
         // $200,000 of Tax Deferred money, with rising payments (64 when the plan starts: past 59½)
         await page.locator('#station-amount').fill('200000');
         await page.locator('#station-cola').check();
@@ -307,6 +356,19 @@ test.describe('with the game', () => {
         const saved = JSON.parse(fs.readFileSync(await download.path(), 'utf8'));
         expect(saved.inputs.runner.annuities).toHaveLength(1);
         expect(saved.inputs.runner.annuities[0]).toMatchObject({ purchaseDate: '2028-01-01' });
+    });
+
+    test('a plan that already holds three annuities has no station', async ({ plusPage: page }) => {
+        const file = plan();
+        const own = { type: 'spia', price: '50000', paidWith: 'taxDeferred', purchaseDate: '2029-01-01', startDate: '', cola: false, ownQuote: true, monthlyPayment: '300' };
+        file.inputs.runner.annuities = [own, { ...own, purchaseDate: '2030-01-01' }, { ...own, purchaseDate: '2031-01-01' }];
+        const first = await drive(page, file);
+        expect(first.answer.offers.every((each) => each.annuity === null)).toBe(true);
+        await expect(offer(page, 'annuity')).toHaveCount(0);
+        await expect(page.locator('#road-scene [data-sign="station"]')).toHaveCount(0);
+        // The plan's own are bought on their dates
+        expect(yearOf(first.answer.run, 2029).annuityIncome).toBeGreaterThan(0);
+        await expect(page.locator('#road-spend-change')).toBeVisible();
     });
 
     test('before 59½, rising payments can\'t be bought with Tax Deferred money', async ({ plusPage: page }) => {

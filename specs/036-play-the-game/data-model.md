@@ -77,30 +77,41 @@ One of `worst`, `p10`, `p50`, `p90`, `best` (`GameTrip.MARKETS`), and the run it
 
 ## Offer (which decisions are open in a year)
 
-Worked out by `drive-decisions.js` from the plan as driven so far and the year:
+Worked out by the server (`GameDecisions.Offers`, **as built**: the plan first had `drive-decisions.js` work them out, which would have put the rules in two places) from the plan as driven so far, and sent with every replay as `offers`, one entry per year from the last decision's year on. The page posts once with no decisions when a trip starts, to have them; `drive-decisions.js` only reads them (`offerIn`).
 
 | Offer | Open when |
 |---|---|
 | `spend` | every year but the last |
-| `stopWork` | the year has pay and is not the plan's last |
-| `keepWorking` | the job's last day falls in this year |
-| `returnToWork` | the plan has a job, the year has no pay, the age reached is under 70 |
-| `claim` | the age reached is 62 to 69 and Social Security hasn't started; at 70 it is taken without asking |
-| `annuity` | fewer than three annuities, and the age on next January 1 (nearest birthday) is 55 to 80, the ages the Optimizer buys at |
+| `work: stopWork` | the job (or the return to it) pays past December 31 of the year |
+| `work: keepWorking` | the last day of work falls in this year, before the plan's last day |
+| `work: returnToWork` | the plan has a job, its last day is in an earlier year, and the age reached in the year is under 70 |
+| `claim` | next January 1 is from the 62nd to the 70th birthday and before the plan's own start date, and the plan has a benefit. Driving past leaves the plan's own date, so nothing is taken without asking |
+| `annuity` | fewer than three annuities, and the age on next January 1 (nearest birthday) is 55 to 80, the ages the Optimizer buys at. The page shows it only with the `annuity` feature |
 
-No offer in the preview, and none in the year the trip ends.
+One work decision a year. No offer in the preview, and none in the year the trip ends.
+
+```text
+{ year, spend: true,
+  work:    { kind: 'stopWork' | 'keepWorking' | 'returnToWork', lastDay } | null,   // lastDay: the plan's, null once stopped
+  claim:   { start, age, monthly, waitStart, waitMonthly, plannedStart, working } | null,
+  annuity: { date, age } | null }
+```
+
+`claim.monthly` is what taking the turn pays, `waitMonthly` what next year's turn would (or the plan's own claim, when that comes first: `waitStart` = `plannedStart`), in whole dollars of today; `working` is true when pay is still coming the next year and the claim is before 67 (the earnings test isn't modeled, so the page warns).
 
 ## Decision
 
 ```text
 { year,                     // the calendar year it was made in; it takes hold the next January 1
-  kind: 'spend',        monthlyChange }                 // today's dollars, a multiple of 100, the year's total change
+  kind: 'spend',        monthlyChange, name? }          // today's dollars, a multiple of 100, the year's total change;
+                                                        // name (up to 40 characters, "Spending change" without one):
+                                                        // the name of the event it becomes, in the page's language
 | kind: 'stopWork' | 'keepWorking' | 'returnToWork'
 | kind: 'claim'
 | kind: 'annuity',      amount, paidWith: 'taxDeferred' | 'afterTax', cola }
 ```
 
-- At most one decision of each kind a year (a second `spend` in a year replaces the first; `annuity` may repeat up to the three a plan holds).
+- At most one spend, one work decision and one claim a year (the page adds a year's − and + presses into its one `spend`, and drops it when they cancel out; `annuity` may repeat up to the three a plan holds).
 - The list is ordered by year. "Start over" and a new market empty it.
 
 **What each becomes in the plan** (`GameDecisions.Apply`, C#)
@@ -109,9 +120,9 @@ No offer in the preview, and none in the year the trip ends.
 |---|---|
 | `spend` | a spending event from January 1, Y+1: `monthlyChange × 12` a year, in today's dollars |
 | `stopWork` | the job's (or the current return's) last day is December 31, Y |
-| `keepWorking` | the job's last day becomes the plan's last day, until a `stopWork` |
+| `keepWorking` | a last day of December 31, Y becomes the plan's last day. A last day earlier in Y stays (the year is already driven) and work goes on from January 1, Y+1 to the plan's last day as a `WorkPeriod`, so the months between are without pay and `leftOut` has `returnToWork`. Until a `stopWork` |
 | `returnToWork` | a `WorkPeriod` from January 1, Y+1 to the plan's last day, until a `stopWork` |
-| `claim` | the Social Security start is the birthday in Y+1 (or at 70: the 70th birthday); the amount is `SocialSecurityCurve.FromClaim(plan's claim)` read at that age |
+| `claim` | Social Security starts on January 1, Y+1 (**as built**: the plan said the birthday in Y+1, which would have moved the claim inside a year the decision must not change only by luck of the birthday, and made "turn at 62" depend on it); the amount is `SocialSecurityCurve.FromClaim(plan's claim)` read at the age in whole months on that date, rounded to whole dollars |
 | `annuity` | a SPIA, a planned purchase dated January 1, Y+1, paid with the named money; the payment is today's best rate at the age on that date × amount ÷ 100,000 (× 0.9 with the rising payment, which Tax Deferred money allows only from 59½) |
 
 **Validation** (400, keyed `decisions[i].<field>`): the year inside the plan and not its last; in order; the kind open in that year by the table above, judged on the plan as driven up to it; a spend change that is a multiple of 100 and doesn't take the desired spend below 0; an annuity amount of at least 10,000 and no more than three annuities in all. The station on the page limits the amount to what the chosen money holds in the year shown; the server doesn't check it against a balance, since the engine buys as much as the market's balance allows, as for any planned purchase, and the year's sign says when it bought part.
@@ -122,6 +133,12 @@ No offer in the preview, and none in the year the trip ends.
 { run,             // one run: years, laterYears, shortYears, failureYear, as /api/run sends a run
   planAsDriven,    // a /api/run body holding the decisions the planner can hold
   leftOut,         // [ 'returnToWork' | 'spendChanges' ] , empty when nothing was
-  claimOffers,     // [{ age, monthly }] for 62-70 from the plan's claim, today's dollars: the turn's signs
+  claimOffers,     // [{ age, monthly }] for 62-70 from the plan's claim, today's dollars
+  offers,          // what each year offers, from the last decision's year on (above)
+  desiredMonthly,  // the monthly spend in today's dollars after every spend change
   asSetUp: { endingBalance, shortYears, failureYear } }   // the same market with no decisions, for the ending
 ```
+
+**Spend changes beyond the planner's events.** A plan holds 7 spending events. The first spend changes that fit become `other` events in `planAsDriven`; later ones are still driven (the engine's parameters hold them) and `leftOut` has `spendChanges`.
+
+**Per-annuity lists.** After an annuity is bought, every year of the replay lists one more annuity (`annuityIncomeEach`, `annuityPaymentsEach`, `annuityPurchasedEach`, `annuityPurchaseShareEach` gain a trailing 0 in the years before it's bought); every other figure of those years is unchanged.

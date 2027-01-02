@@ -28,11 +28,14 @@ What the page promises its tests and the other pages. Text is never pinned: test
 
 ## Decisions (C)
 
-- `#road-spend-less`, `#road-spend-more` under the speedometer; `#road-desired` the desired monthly spend.
-- `#road-offers`: one button per open offer for the year, `data-offer` = `stopWork`, `keepWorking`, `returnToWork`, `claim`, `annuity`; empty when none.
-- `dialog#station`: the rate line, `#station-amount`, `#station-paid-with`, `#station-cola`, `#station-buy`, `#station-leave`.
-- `#road-decisions`: the list of decisions made, in the ending.
-- While a replay is awaited the scene keeps `data-state` and sets `aria-busy="true"`; the trip doesn't pass the end of the current year until it arrives.
+- `#road-spend-change` (hidden when the year offers none): `#road-spend-less`, `#road-spend-more` under the speedometer; `#road-desired[data-monthly]` the desired monthly spend from next year, in today's dollars.
+- `#road-offers`: one button per open offer for the year, `data-offer` = `stopWork`, `keepWorking`, `returnToWork`, `claim` (with `data-monthly`, `data-age`), `annuity`; hidden when none. `#road-turn-note` under them says what driving past the Social Security turn means.
+- `#road-decision-note` (`aria-live`): what the last decision did, while the car is in its year; that a decision couldn't be made (`.refused`); or that the years shown are only watched again.
+- `dialog#station`: `#station-rate`, `#station-amount`, `#station-paid-with`, `#station-holds`, `#station-cola` with `#station-cola-rule`, `#station-payment[data-payment]`, `#station-buy`, `#station-leave`; Esc leaves.
+- `#road-start-over` beside the trip's buttons and `#road-ending-start-over` in the ending, shown once a decision is made; both ask first, as choosing another market does (the browser's `confirm`).
+- `#road-decided` in the ending, shown when decisions were made: `#road-decisions` (each `li[data-decision][data-year]`), `#road-as-set-up` (the same market with the plan as set up), `#road-left-out` (what a saved plan can't hold).
+- The signs `off-ramp`, `keep-working`, `on-ramp`, `turn` (`data-monthly`, `data-age`) and `station` stand in the years that offer them; none in years before the last decision.
+- While a replay is awaited `#road-cockpit` has `aria-busy="true"` and a playing trip is paused, so it doesn't pass the end of the current year; it plays on when the answer arrives.
 
 ## Events
 

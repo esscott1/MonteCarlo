@@ -450,7 +450,7 @@
         el.offers.textContent = '';
         if (!offer) return;
         const next = year + 1;
-        if (offer.work?.kind === 'stopWork') el.offers.append(offerButton('stopWork', t('play.offer.stopWork', { year })));
+        if (offer.work?.kind === 'stopWork') el.offers.append(offerButton('stopWork', t('play.offer.stopWork', { year, date: longDate(offer.work.lastDay) })));
         if (offer.work?.kind === 'keepWorking') el.offers.append(offerButton('keepWorking', t('play.offer.keepWorking', { date: longDate(offer.work.lastDay) })));
         if (offer.work?.kind === 'returnToWork') el.offers.append(offerButton('returnToWork', t('play.offer.returnToWork', { year: next })));
         if (offer.claim) {
@@ -573,9 +573,13 @@
         el.stationColaRule.hidden = !refused;
         el.stationColaRule.textContent = refused ? t('runner.annuity.colaBefore59', { date: longDate(halfway) }) : '';
 
-        const inRange = Number.isFinite(amount) && amount >= 10_000;
+        // No more than the chosen money this market leaves at the year's end
+        const most = holds ? (taxDeferred ? holds.taxDeferred : holds.afterTax) : Infinity;
+        const tooMuch = Number.isFinite(amount) && amount > most;
+        const inRange = Number.isFinite(amount) && amount >= 10_000 && !tooMuch;
         const payment = typeof per100k === 'number' && inRange ? AnnuityPayment.monthly(per100k, amount, cola) : null;
-        el.stationPayment.textContent = !inRange ? t('play.station.amountRange')
+        el.stationPayment.textContent = tooMuch ? t('play.station.amountMax', { amount: money(most), year })
+            : !inRange ? t('play.station.amountRange')
             : payment === null ? ''
                 : t(cola ? 'play.station.paymentCola' : 'play.station.payment', { amount: money(payment) });
         el.stationPayment.dataset.payment = payment === null ? '' : String(payment);

@@ -1163,7 +1163,7 @@
   "thomas.sum.annuities": "{count} annuities, for {amount} in all.",
   "play.spend.desired": "Planned spend from {year}: {amount} a month, in today's dollars",
   "play.spend.eventName": "Spending change",
-  "play.offer.stopWork": "Take the off-ramp: stop working at the end of {year}",
+  "play.offer.stopWork": "Take the off-ramp: stop working at the end of {year} (your plan: {date})",
   "play.offer.keepWorking": "Keep working past {date}",
   "play.offer.returnToWork": "Take the on-ramp: back to work from January {year}",
   "play.offer.claim": "Take the Social Security turn: {amount} a month from January {year}, at age {age}",
@@ -1205,5 +1205,6 @@
   "play.station.holds": "At the end of {year} this market leaves about {taxDeferred} in Tax Deferred and {afterTax} after-tax.",
   "play.station.payment": "It would pay {amount} a month.",
   "play.station.paymentCola": "It would pay {amount} a month at first, rising 2% each January.",
-  "play.station.amountRange": "Enter at least $10,000."
+  "play.station.amountRange": "Enter at least $10,000.",
+  "play.station.amountMax": "This market leaves {amount} of that money at the end of {year}: enter no more than that."
 }
