@@ -31,5 +31,5 @@
 
 ## 6. One button or several
 
-- **Decision**: One Start a new plan button above the steps, plus the ending's own.
-- **Rationale**: One place to find it, and one rule for when it shows. It stays clear of the dashboard from issue #197.
+- **Decision**: One Start a new plan button above the bank and the desk, one in the road's row of driving controls, plus the ending's own.
+- **Rationale**: The first design had a single button above every step. Built, it was out of view while driving: at 1280 x 900 the player scrolls down to the controls. All three do the same thing.

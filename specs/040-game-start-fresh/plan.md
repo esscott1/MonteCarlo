@@ -6,7 +6,7 @@
 
 ## Summary
 
-The game gets one **Start a new plan** button above its steps, shown whenever it holds a plan or an interview, which asks and then clears everything. The Scenario runner and the Spending Optimizer each get a **Play the game** button. It writes the page's inputs in the saved inputs file's own format and opens the game in a new tab, which takes them exactly as it takes an uploaded file. With a recommendation that still matches the page, the Optimizer's button sends the whole recommended plan as a Scenario runner file; otherwise it sends the Optimizer's own file, which already makes Thomas ask the two questions.
+The game gets a **Start a new plan** button, above the bank and the desk whenever it holds a plan or an interview and by the driving controls on the road, which asks and then clears everything. The Scenario runner and the Spending Optimizer each get a **Play the game** button. It writes the page's inputs in the saved inputs file's own format and opens the game in a new tab, which takes them exactly as it takes an uploaded file. With a recommendation that still matches the page, the Optimizer's button sends the whole recommended plan as a Scenario runner file; otherwise it sends the Optimizer's own file, which already makes Thomas ask the two questions.
 
 Browser-only work: no change to the engine, the endpoints or the file format.
 
@@ -44,7 +44,7 @@ Checked again after the design: no change, and no violations to justify.
 
 ## Design
 
-1. **Start a new plan** (`play.html`, `play.js`): `#play-new-plan` beside `#play-note`, above all three steps, hidden while the game holds nothing. It and the ending's `#road-new-plan` both call `newPlan()`, which pauses a playing trip, asks, and resumes if the player declines. Start over becomes "Start this trip over", and its question says the plan stays.
+1. **Start a new plan** (`play.html`, `play.js`): `#play-new-plan` beside `#play-note`, above the bank and the desk, hidden while the game holds nothing; `#road-clear-plan` beside Start this trip over on the road. They and the ending's `#road-new-plan` all call `newPlan()`, which pauses a playing trip, asks, and resumes if the player declines. Start over becomes "Start this trip over", and its question says the plan stays.
 2. **The launch** (new `game-launch.js`, `window.GameLaunch`, no text): `open()` puts the launch in this tab's session, opens the game within the click, then removes its own copy; the new tab starts with a copy of the session. `take()`, on the game page, reads and removes it. `recommended()` turns a recommendation into a Scenario runner plan. See [contracts/game-launch.md](contracts/game-launch.md).
 3. **The game's start** (`play.js`): a launch is looked for before the kept plan. One that arrives replaces whatever session was copied. One that was expected but didn't arrive says so at the bank and never shows an older plan.
 4. **Scenario runner** (`index.html`, `app.js`): `#play-game` in `.withdrawal-focus`, using the same `read` that Save inputs uses.

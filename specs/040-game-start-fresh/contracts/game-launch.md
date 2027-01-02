@@ -18,6 +18,7 @@ No text. Loaded after `inputs-file.js`, before the page's own script, on `index.
 |---|---|---|
 | Scenario runner, Optimizer | `#play-game` | A `button type="button"`, for every tier, disabled while a run or search works. An invalid input shows its message and nothing opens |
 | Scenario runner, Optimizer | `#play-game-note` | `role="status"`. Says when the new tab couldn't be opened; cleared at the next press |
-| Game | `#play-new-plan` | Shown while a plan or interview is held, at every step. Asks with `play.newPlan.ask` |
+| Game | `#play-new-plan` | Shown at the bank and the desk while a plan or interview is held. Asks with `play.newPlan.ask` |
+| Game | `#road-clear-plan` | The same button on the road, by the driving controls, for the whole trip |
 | Game | `#road-new-plan` | The ending's button, which now asks the same question |
 | Game | `#road-start-over`, `#road-ending-start-over` | "Start this trip over"; the question says the plan stays |
