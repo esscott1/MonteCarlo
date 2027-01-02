@@ -1,0 +1,63 @@
+{
+  "format": "financial-freedom-planner-inputs",
+  "version": 3,
+  "page": "runner",
+  "saved": "2027-01-01",
+  "inputs": {
+    "shared": {
+      "balancesAsOf": "2027-01-01",
+      "birthdate": "1961-03-15",
+      "filingStatus": "single",
+      "planThroughAge": "95",
+      "assets": {
+        "stockAllocation": "60",
+        "stockReturn": "8",
+        "stockStdDev": "19",
+        "bondAllocation": "30",
+        "bondReturn": "4.5",
+        "bondStdDev": "4",
+        "cashAllocation": "10",
+        "cashReturn": "3.5",
+        "cashStdDev": "1",
+        "stockBondCorrelation": "0.1"
+      },
+      "taxDeferred": "180000",
+      "roth": {
+        "basis": "0",
+        "gain": "0"
+      },
+      "brokerage": {
+        "basis": "20000",
+        "gain": "5000"
+      },
+      "allowRothConversions": true,
+      "moneyArriving": [
+        {
+          "amount": "0",
+          "years": "0",
+          "kind": "afterTax"
+        }
+      ],
+      "job": {
+        "monthlyPay": "0",
+        "startDate": "2027-01-01",
+        "lastDay": ""
+      },
+      "standardDeduction": "16000",
+      "lifePhases": {
+        "slowGoAge": "75",
+        "laterLifeAge": "85"
+      },
+      "events": []
+    },
+    "runner": {
+      "monthlySpending": "5500",
+      "iterations": "99",
+      "socialSecurity": {
+        "startDate": "2028-03-15",
+        "monthlyAmount": "2100"
+      },
+      "annuities": []
+    }
+  }
+}
