@@ -10,7 +10,7 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Record the counts on `origin/master`, for T011: the number of tests `node --test ".github/scripts/*.test.mjs" "tools/*/*.test.mjs"` runs, and the total `npx playwright test --list` reports in `tests/browser/` (`npm ci` there first if the packages are missing)
+- [X] T001 Record the counts on `origin/master`, for T011: the number of tests `node --test ".github/scripts/*.test.mjs" "tools/*/*.test.mjs"` runs, and the total `npx playwright test --list` reports in `tests/browser/` (`npm ci` there first if the packages are missing)
 
 ## Phase 2: Foundational
 
@@ -22,11 +22,11 @@ None: the stories share no code.
 
 **Independent Test**: `git ls-files .claude/skills/uat .claude/agents/game-uat.md .claude/agents/tester.md tests/uat` lists 18 files, each the same as its draft.
 
-- [ ] T002 [P] [US1] Copy `MAIN/.claude/skills/uat/SKILL.md` to `.claude/skills/uat/SKILL.md`
-- [ ] T003 [P] [US1] Copy `MAIN/.claude/agents/game-uat.md` and `MAIN/.claude/agents/tester.md` to `.claude/agents/`
-- [ ] T004 [P] [US1] Copy `MAIN/tests/uat/personas/` (the README, `01` to `11`, `x1` to `x3`: 15 files) to `tests/uat/personas/`
-- [ ] T005 [US1] Compare each of the 18 copies with its draft (`git diff --no-index --ignore-cr-at-eol`, quickstart step 1): no difference. Check `.gitignore` ignores none of them (`git status --short` shows all 18) and that no `docs/uat/` file is among them
-- [ ] T006 [US1] Search the 18 files for anything that mustn't be committed (FR-010): an access code, a secret, a real person's details, a price. The personas' balances and spending are a made-up household's figures, which is what a saved inputs file holds
+- [X] T002 [P] [US1] Copy `MAIN/.claude/skills/uat/SKILL.md` to `.claude/skills/uat/SKILL.md`
+- [X] T003 [P] [US1] Copy `MAIN/.claude/agents/game-uat.md` and `MAIN/.claude/agents/tester.md` to `.claude/agents/`
+- [X] T004 [P] [US1] Copy `MAIN/tests/uat/personas/` (the README, `01` to `11`, `x1` to `x3`: 15 files) to `tests/uat/personas/`
+- [X] T005 [US1] Compare each of the 18 copies with its draft (`git diff --no-index --ignore-cr-at-eol`, quickstart step 1): no difference. Check `.gitignore` ignores none of them (`git status --short` shows all 18) and that no `docs/uat/` file is among them
+- [X] T006 [US1] Search the 18 files for anything that mustn't be committed (FR-010): an access code, a secret, a real person's details, a price. The personas' balances and spending are a made-up household's figures, which is what a saved inputs file holds
 
 **Checkpoint**: the files are staged by path and match the drafts.
 
@@ -36,8 +36,8 @@ None: the stories share no code.
 
 **Independent Test**: `node --test "tools/uat-personas/*.test.mjs"` passes; with one persona cut short it fails naming that file.
 
-- [ ] T007 [US2] Write `tools/uat-personas/uat-personas.test.mjs` to [contracts/persona-check.md](contracts/persona-check.md): load `MonteCarloSimulation.Web/wwwroot/inputs-file.js` in a `node:vm` context as `tools/inputs-file/inputs-file.test.mjs` does; one test per persona (`01` to `10` open with `file.page` `runner`, `11` with `optimizer`); one per refused file (`x1` `notInputs`, `x2` `damaged`, `x3` `newer`); one that the folder's `.json` files are exactly `01-` to `11-` and `x1-` to `x3-`; one that the README table's first column and the folder's files agree both ways. Each failure's message names the file. A header comment says what it checks and that `ci.yml` runs it. No BOM
-- [ ] T008 [US2] Run it: every test passes, in under 5 seconds (SC-005). Then prove it fails as it should, restoring the folder after each (`git checkout -- tests/uat/personas` once the files are committed, or copy again from `MAIN`): cut `04-comfortable-couple.json` short; set `x3-newer-version.json`'s version to 3; delete `09-all-stocks.json`; remove a row from the README's table. Each run names the file (SC-003)
+- [X] T007 [US2] Write `tools/uat-personas/uat-personas.test.mjs` to [contracts/persona-check.md](contracts/persona-check.md): load `MonteCarloSimulation.Web/wwwroot/inputs-file.js` in a `node:vm` context as `tools/inputs-file/inputs-file.test.mjs` does; one test per persona (`01` to `10` open with `file.page` `runner`, `11` with `optimizer`); one per refused file (`x1` `notInputs`, `x2` `damaged`, `x3` `newer`); one that the folder's `.json` files are exactly `01-` to `11-` and `x1-` to `x3-`; one that the README table's first column and the folder's files agree both ways. Each failure's message names the file. A header comment says what it checks and that `ci.yml` runs it. No BOM
+- [X] T008 [US2] Run it: every test passes, in under 5 seconds (SC-005). Then prove it fails as it should, restoring the folder after each (`git checkout -- tests/uat/personas` once the files are committed, or copy again from `MAIN`): cut `04-comfortable-couple.json` short; set `x3-newer-version.json`'s version to 3; delete `09-all-stocks.json`; remove a row from the README's table. Each run names the file (SC-003)
 
 **Checkpoint**: the check passes on the drafts and fails, by name, on each of the four breaks.
 
@@ -47,9 +47,9 @@ None: the stories share no code.
 
 **Independent Test**: the counts of T001 against the branch's.
 
-- [ ] T009 [US3] Run `node --test ".github/scripts/*.test.mjs" "tools/*/*.test.mjs"`: all pass, and the count is T001's plus the persona check's tests only
-- [ ] T010 [US3] In `tests/browser/`, `npx playwright test --list`: the same total as T001. Search `tests/browser/` and the .NET test projects for `tests/uat` or `uat/personas`: no match
-- [ ] T011 [US3] Run the full set before the PR: `dotnet test MonteCarlo.sln`, the Node tests (T009) and `npm test` in `tests/browser/`. Report each group's result
+- [X] T009 [US3] Run `node --test ".github/scripts/*.test.mjs" "tools/*/*.test.mjs"`: all pass, and the count is T001's plus the persona check's tests only
+- [X] T010 [US3] In `tests/browser/`, `npx playwright test --list`: the same total as T001. Search `tests/browser/` and the .NET test projects for `tests/uat` or `uat/personas`: no match
+- [X] T011 [US3] Run the full set before the PR: `dotnet test MonteCarlo.sln`, the Node tests (T009) and `npm test` in `tests/browser/`. Report each group's result
 
 **Checkpoint**: three test sets pass; the only new tests are the persona check's.
 
@@ -59,15 +59,15 @@ None: the stories share no code.
 
 **Independent Test**: from either document alone, say how to start each of the three runs and where the report goes.
 
-- [ ] T012 [P] [US4] `CLAUDE.md`: where it describes the tests, add the acceptance-testing paragraph: `/uat game`, `/uat pages` (or `tests`) and `/uat all`, and that `/uat` alone asks; the `game-uat` agent (plays "Play the game" with the personas; bugs, player feedback, parity gaps) and the `tester` agent (every automated test, then the pages by hand); both change nothing and file nothing; they need a browser tool in the session (the Playwright MCP server, each machine's own) and the Plus code from the owner; `tests/uat/personas/` and its check `tools/uat-personas/uat-personas.test.mjs`; reports go to `docs/uat/`, which stays local. In the Saved inputs paragraph, after "A new or changed input needs a new file version", add that the personas then gain the input. Keep the file's CRLF
-- [ ] T013 [P] [US4] `README.md`: a short mention beside its notes on skills, naming `/uat`, the two agents and the personas, and linking `.claude/skills/uat/SKILL.md`. Keep the file's line endings and BOM state
-- [ ] T014 [US4] Consistency pass (story 4, scenario 3): the words, the agents' names, the folders, the ports (5091 by hand, 5291 for the browser suite) and the "issue #n"/"PR #n" rule agree across the skill, both agents, the persona README, `CLAUDE.md` and the README; the constitution needs no change. Edit a draft only if they contradict, and list each such edit for the PR description (FR-002)
+- [X] T012 [P] [US4] `CLAUDE.md`: where it describes the tests, add the acceptance-testing paragraph: `/uat game`, `/uat pages` (or `tests`) and `/uat all`, and that `/uat` alone asks; the `game-uat` agent (plays "Play the game" with the personas; bugs, player feedback, parity gaps) and the `tester` agent (every automated test, then the pages by hand); both change nothing and file nothing; they need a browser tool in the session (the Playwright MCP server, each machine's own) and the Plus code from the owner; `tests/uat/personas/` and its check `tools/uat-personas/uat-personas.test.mjs`; reports go to `docs/uat/`, which stays local. In the Saved inputs paragraph, after "A new or changed input needs a new file version", add that the personas then gain the input. Keep the file's CRLF
+- [X] T013 [P] [US4] `README.md`: a short mention beside its notes on skills, naming `/uat`, the two agents and the personas, and linking `.claude/skills/uat/SKILL.md`. Keep the file's line endings and BOM state
+- [X] T014 [US4] Consistency pass (story 4, scenario 3): the words, the agents' names, the folders, the ports (5091 by hand, 5291 for the browser suite) and the "issue #n"/"PR #n" rule agree across the skill, both agents, the persona README, `CLAUDE.md` and the README; the constitution needs no change. Edit a draft only if they contradict, and list each such edit for the PR description (FR-002)
 
 **Checkpoint**: both documents answer the independent test.
 
 ## Phase 7: Polish
 
-- [ ] T015 Walk [quickstart.md](quickstart.md) steps 1, 2, 3, 5 and 6; step 4 (the skill by hand) is the owner's to try in a session started in the worktree
+- [X] T015 Walk [quickstart.md](quickstart.md) steps 1, 2, 3, 5 and 6; step 4 (the skill by hand) is the owner's to try in a session started in the worktree
 - [ ] T016 Just before the PR: compare the drafts in `MAIN` with the committed copies again (T005's command). Show the owner any difference; none is resolved without them
 - [ ] T017 After the owner says the PR merged, and with their OK (FR-012): compare `MAIN`'s 18 untracked drafts with `origin/master`'s copies, list them, remove them from `MAIN`, then fast-forward `master` there. Not part of the branch
 
